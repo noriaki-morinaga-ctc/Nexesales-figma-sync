@@ -94,9 +94,7 @@ export const buildSalesPlanColumnDefs = ({
         headerName: '当月計画',
         field: 'col1',
         width: 64,
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col1'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         tooltipValueGetter: (params: any) => {
           if (params.data.col1_formula) {
             const rowIndex = params.node?.rowIndex ?? -1;
@@ -288,9 +286,7 @@ export const buildSalesPlanColumnDefs = ({
             field: 'col2',
             width: 64,
             hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col2'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             tooltipValueGetter: (params: any) => {
               if (params.data.col2_formula) {
                 const rowIndex = params.node?.rowIndex ?? -1;
@@ -361,9 +357,7 @@ export const buildSalesPlanColumnDefs = ({
             headerName: '前年比',
             field: 'col3',
             width: 56,
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col3'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             tooltipValueGetter: (params: any) => {
               if (params.data.col3_formula) {
                 return '数式: 当月計画 ÷ 前年実績';
@@ -461,9 +455,7 @@ export const buildSalesPlanColumnDefs = ({
         field: 'col4',
         width: 64,
         hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col4'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         cellStyle: (params: any) => getCellStyle(params),
         onCellValueChanged: (params: any) => {
           const newData = [...salesPlanDataRef.current];
@@ -650,9 +642,7 @@ export const buildSalesPlanColumnDefs = ({
             field: 'col7',
             width: 64,
             hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col7'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             valueGetter: (params: any) => {
               if (params.data.col7_formula && params.node?.rowIndex === 0) {
                 let sum = 0;
@@ -706,9 +696,7 @@ export const buildSalesPlanColumnDefs = ({
             headerName: '前年比',
             field: 'col8',
             width: 56,
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col8'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             tooltipValueGetter: (params: any) => {
               if (params.data.col8_formula) {
                 return '数式: 合計函数 ÷ 前年函数';
@@ -794,9 +782,7 @@ export const buildSalesPlanColumnDefs = ({
         field: 'col9',
         width: 64,
         hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col9'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         valueFormatter: (params: any) => {
           if (params.node?.rowPinned) return params.value;
           const v = params.value;
@@ -832,9 +818,7 @@ export const buildSalesPlanColumnDefs = ({
         field: 'col10',
         width: 64,
         hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col10'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         tooltipValueGetter: (params: any) => {
           if (params.data.col10_formula) {
             const rowIndex = params.node?.rowIndex ?? -1;
@@ -951,9 +935,7 @@ export const buildSalesPlanColumnDefs = ({
             headerName: '専用機PM/提携機PC',
             field: 'col11',
             width: 88,
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col11'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             tooltipValueGetter: (params: any) => {
               if (params.data.col11_formula) {
                 const rowIndex = params.node?.rowIndex ?? -1;
@@ -1074,9 +1056,7 @@ export const buildSalesPlanColumnDefs = ({
         headerName: '直近変動率',
         field: 'col13',
         width: 72,
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col13'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         // 比率(%)を小数第1位まで表示（小数第2位を四捨五入）。"－"・空は素通し
         valueFormatter: (params: any) => {
           const v = params.value;
@@ -1115,9 +1095,7 @@ export const buildSalesPlanColumnDefs = ({
             headerName: '稼働台数（コラム）',
             field: 'col14',
             width: 80,
-            editable: (params: any) =>
-              !params.node?.rowPinned &&
-              isCellEditable(params.node?.rowIndex ?? -1, 'col14'),
+            editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
             tooltipValueGetter: (params: any) => {
               if (params.data.col14_formula) {
                 const rowIndex = params.node?.rowIndex ?? -1;
@@ -1332,9 +1310,7 @@ export const buildSalesPlanColumnDefs = ({
         autoHeaderHeight: true,
         width: 168,
         hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
-        editable: (params: any) =>
-          !params.node?.rowPinned &&
-          isCellEditable(params.node?.rowIndex ?? -1, 'col20'),
+        editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         cellStyle: (params: any) => getCellStyle(params),
         onCellValueChanged: (params: any) => {
           const newData = salesPlanDataRef.current.map((row, idx) =>

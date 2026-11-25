@@ -35,7 +35,11 @@ import {
   CellColorLegend,
   viewportGridHeight,
 } from '@/components/grid';
-import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import {
+  FORM_LABEL_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  TEXT_INPUT_CLASS,
+} from '@/styles/commonStyles';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 
@@ -51,8 +55,7 @@ import {
 // コメント履歴（右ペイン）。支払詳細の各画面で共通の履歴・体裁を使う。
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
-import { usePaymentRounds } from '@/features/payment/shared/payment-detail/usePaymentRounds';
-import { PaymentRoundConfirmDialog } from '@/features/payment/shared/payment-detail/PaymentRoundConfirmDialog';
+import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
 
 // 支払根拠資料ペイン（根拠資料表示・登録の統合ペイン）と、その表示用モック画像。
 import {
@@ -136,6 +139,7 @@ import { DeleteDetailDialog } from './components/DeleteDetailDialog';
 import { PaymentDetailFooter } from './components/PaymentDetailFooter';
 import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/paymentFooterActions';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 
@@ -151,13 +155,17 @@ export default function PaymentDetailVending() {
   });
 
   // 切替・追加の挙動は支払詳細(商流販売店紐づけなし)と共通のフックで扱う。
-  const rounds = usePaymentRounds({
+  const rounds = usePaymentDetailGuard({
     initialOptions: PAYMENT_ROUND_OPTIONS,
     // 追加した回は空の支払情報・明細から始める。
     // 引用で追加した回は、直後に引用元の内容で上書きする（handleApplyQuoteSource）。
     onRoundAdded: (round) => {
       roundStore.current[round] = createEmptyRound();
     },
+    // 回を切り替えたら（入力があれば確認の「はい」の後）、入力中の内容は破棄し、対象の回の保存内容を表示する
+    //（「＋支払回数追加」で追加した回は空の入力画面）。
+    onRoundSwitched: (round) =>
+      applyRound(roundStore.current[round] ?? createEmptyRound()),
   });
   // 現在表示している支払回（"1" 起点）。
   const invoiceCount = rounds.round;
@@ -338,6 +346,8 @@ export default function PaymentDetailVending() {
     // 保存確定で連動セル（管理区分→管理コード）のキャッシュも破棄する（→ 02 §7.3）
     clearLinkedCellCache();
     gridRef.current?.api?.refreshCells({ force: true });
+    // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
+    rounds.resetInput();
     toast.success('保存が完了しました。');
   };
 
@@ -582,16 +592,6 @@ export default function PaymentDetailVending() {
     },
     [resetPaymentChangedCells, resetPrepaymentChangedCells]
   );
-
-  // 確認ダイアログの「はい」：入力中の内容は破棄し、対象の回を表示する。
-  // 表示するのは対象回の保存内容（「＋支払回数追加」で追加した回は空の入力画面）。
-  const handleConfirmRound = useCallback(() => {
-    const target = rounds.pending;
-    if (!target) return;
-    // 追加の場合はここで回が選択肢へ加わり、onRoundAdded が空の回を保存内容へ登録する。
-    rounds.confirmPending();
-    applyRound(roundStore.current[target.count] ?? createEmptyRound());
-  }, [rounds, applyRound]);
 
   // 明細追加ボタン：表示中グリッドの最下行に空行を追加する（グリッド上で直接入力する。→ 02 §8「行の追加位置」・UX-112）。
   const handleAddClick = useCallback(() => {
@@ -1182,7 +1182,8 @@ export default function PaymentDetailVending() {
   );
 
   return (
-    <div className="min-w-300">
+    // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
+    <div className="min-w-300" {...rounds.inputHandlers}>
       <div className="px-6 pt-3 pb-0">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="支払詳細(自販機)" />
@@ -1253,21 +1254,41 @@ export default function PaymentDetailVending() {
           title="支払情報サマリ"
           open={isSummaryOpen}
           onOpenChange={setIsSummaryOpen}
-          headerActions={
-            /* 表示切替（青枠ボタン群） */
-            <SegmentToggle
-              ariaLabel="支払情報サマリの表示"
-              className="w-fit"
-              options={[
-                { value: 'summary', label: '管理項目別合計値' },
-                {
-                  value: 'split-from-other',
-                  label: '他部門から分割/振替された経費明細',
-                },
-              ]}
-              value={summaryView}
-              onChange={setSummaryView}
-            />
+          titleActions={
+            // 表示の切替はタイトル行の左（→ 02 §6）。表示単位（円／千円）は管理項目別合計値のときだけ、
+            // 切替の並びの最後に置く（金額列のみ千円換算し、列ヘッダーの単位表記も追従させる）。
+            <div className="flex shrink-0 items-center gap-2">
+              <SegmentToggle
+                ariaLabel="支払情報サマリの表示"
+                className="w-fit"
+                options={[
+                  { value: 'summary', label: '管理項目別合計値' },
+                  {
+                    value: 'split-from-other',
+                    label: '他部門から分割/振替された経費明細',
+                  },
+                ]}
+                value={summaryView}
+                onChange={setSummaryView}
+              />
+              {summaryView === 'summary' && (
+                <>
+                  <HeaderDivider />
+                  <span className="text-sm text-blue-900 whitespace-nowrap font-bold">
+                    表示単位
+                  </span>
+                  <SegmentToggle
+                    ariaLabel="表示単位"
+                    options={[
+                      { value: 'yen', label: '円' },
+                      { value: 'thousand', label: '千円' },
+                    ]}
+                    value={summaryAmountUnit}
+                    onChange={setSummaryAmountUnit}
+                  />
+                </>
+              )}
+            </div>
           }
         >
           <div className="w-full p-3">
@@ -1278,23 +1299,6 @@ export default function PaymentDetailVending() {
               // 合計値の行は id を持たず全行が同じ行IDになり最後の合計行しか残らない。
               // key を分けてグリッドごと作り直す。
               <React.Fragment key="summary">
-                {/* 表示単位トグル（円／千円）。金額列のみ千円換算し、列ヘッダーの単位表記も
-                    追従させる。グリッド直上に右寄せ配置（支払詳細(追加口請求書有)の
-                    支払情報サマリと同じ）。 */}
-                <div className="flex items-center justify-end gap-2 mb-2">
-                  <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
-                    表示単位
-                  </label>
-                  <SegmentToggle
-                    ariaLabel="表示単位"
-                    options={[
-                      { value: 'yen', label: '円' },
-                      { value: 'thousand', label: '千円' },
-                    ]}
-                    value={summaryAmountUnit}
-                    onChange={setSummaryAmountUnit}
-                  />
-                </div>
                 {/* 管理項目別合計値グリッド。
                     高さはリサイズハンドルで調整した値（JS動的値のため inline style） */}
                 <div
@@ -1391,10 +1395,7 @@ export default function PaymentDetailVending() {
         <div className="w-full mt-2 space-y-2">
           {/* 支払回数（横位置は支払先に揃える） */}
           <PaymentRoundBar
-            roundOptions={rounds.options}
-            invoiceCount={invoiceCount}
-            onSelectRound={rounds.selectRound}
-            onAddRound={rounds.requestAddRound}
+            {...rounds.roundBarProps}
             onQuotePaymentInfo={handleQuotePaymentInfo}
           />
           {/* 支払情報カード（支払先・日付・備考） */}
@@ -1438,7 +1439,9 @@ export default function PaymentDetailVending() {
           >
             <div className="p-4">
               {/* 1行目: 支払先 / ステータス */}
-              <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+              <div
+                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+              >
                 {/* 支払先（コード/名称で検索する単一選択・2列分結合） */}
                 <div className="flex items-center gap-2 col-span-2">
                   <label
@@ -1473,7 +1476,9 @@ export default function PaymentDetailVending() {
               </div>
 
               {/* 2行目: 発生日 / 計上月 / 支払予定日 */}
-              <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+              <div
+                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+              >
                 {/* 発生日（カレンダー付） */}
                 <div className="flex items-center gap-2">
                   <label
@@ -1528,7 +1533,9 @@ export default function PaymentDetailVending() {
               </div>
 
               {/* 3行目: 申請日 / 申請事業場 / 申請部署 / 申請者 */}
-              <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+              <div
+                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+              >
                 <LabelField label="申請日" value={applicationDate} />
                 <LabelField label="申請事業場" value={applicantOffice} />
                 <LabelField label="申請部署" value={applicantDept} />
@@ -1558,72 +1565,69 @@ export default function PaymentDetailVending() {
             title="支払明細情報"
             open={isPaymentDetailOpen}
             onOpenChange={setIsPaymentDetailOpen}
+            titleActions={
+              // 表示の切替（経費明細／ロケ契約料前払金）はタイトル行の左（→ 02 §6）
+              <SegmentToggle
+                ariaLabel="支払明細の表示"
+                className="w-fit shrink-0"
+                options={[
+                  { value: 'payment', label: '経費明細' },
+                  { value: 'prepayment', label: 'ロケ契約料前払金' },
+                ]}
+                value={detailGridView}
+                onChange={setDetailGridView}
+              />
+            }
           >
-            {/* 上段＝合計金額サマリーバー＋グリッド切替トグル／下段＝明細追加 */}
-            <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-                  <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
-                    合計金額
-                  </span>
-                  <div className="flex items-stretch divide-x divide-gray-200">
-                    {summaryItems.map((item) => (
-                      <div
-                        key={item.label}
-                        className="flex w-40 flex-col items-end px-3"
+            {/* 本文の先頭＝合計金額サマリーバー */}
+            <div className="flex px-3 pt-3 pb-2">
+              <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
+                <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
+                  合計金額
+                </span>
+                <div className="flex items-stretch divide-x divide-gray-200">
+                  {summaryItems.map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex w-40 flex-col items-end px-3"
+                    >
+                      <span className="text-xs text-gray-500 whitespace-nowrap">
+                        {item.label}
+                      </span>
+                      <span
+                        className={`text-sm font-bold whitespace-nowrap ${
+                          item.emphasize ? 'text-blue-700' : 'text-gray-900'
+                        }`}
                       >
-                        <span className="text-xs text-gray-500 whitespace-nowrap">
-                          {item.label}
-                        </span>
-                        <span
-                          className={`text-sm font-bold whitespace-nowrap ${
-                            item.emphasize ? 'text-blue-700' : 'text-gray-900'
-                          }`}
-                        >
-                          {item.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-
-                {/* グリッド切替（経費明細／ロケ契約料前払金）：合計金額バーの右端・下揃え */}
-                <SegmentToggle
-                  ariaLabel="支払明細の表示"
-                  className="ml-auto w-fit self-end"
-                  options={[
-                    { value: 'payment', label: '経費明細' },
-                    { value: 'prepayment', label: 'ロケ契約料前払金' },
-                  ]}
-                  value={detailGridView}
-                  onChange={setDetailGridView}
-                />
-              </div>
-
-              {/* 下段・右端：明細追加（ラベルは表示中グリッドで切り替える） */}
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  className="btn-toolbar-outline"
-                  onClick={handleAddClick}
-                  aria-label={
-                    detailGridView === 'prepayment'
-                      ? '前払金明細追加'
-                      : '経費明細追加'
-                  }
-                >
-                  <Plus className="h-4 w-4" />
-                  {detailGridView === 'prepayment'
-                    ? '前払金明細追加'
-                    : '経費明細追加'}
-                </button>
               </div>
             </div>
 
-            {/* 色の凡例（手売りの支払詳細と同じ部品 → 02 CellColorLegend・UX-084） */}
-            <CellColorLegend
-              className="mx-3 mb-2"
-              items={DETAIL_COLOR_LEGEND}
-            />
+            {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
+            <div className="flex items-center justify-end gap-2 px-3 pb-2">
+              {/* 色の凡例（手売りの支払詳細と同じ部品 → 02 CellColorLegend・UX-084） */}
+              <CellColorLegend items={DETAIL_COLOR_LEGEND} />
+              <HeaderDivider />
+              {/* 明細追加（ラベルは表示中グリッドで切り替える） */}
+              <button
+                className="btn-toolbar-outline"
+                onClick={handleAddClick}
+                aria-label={
+                  detailGridView === 'prepayment'
+                    ? '前払金明細追加'
+                    : '経費明細追加'
+                }
+              >
+                <Plus className="h-4 w-4" />
+                {detailGridView === 'prepayment'
+                  ? '前払金明細追加'
+                  : '経費明細追加'}
+              </button>
+            </div>
             <div
               className="expense-item-grid w-full px-3 pt-0 pb-2"
               // 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
@@ -1717,16 +1721,13 @@ export default function PaymentDetailVending() {
           setConfirmAction(action);
         }}
         onSave={handleSave}
+        onNextSlip={rounds.handleNextSlip}
       />
 
       {/* 支払回数の切替・追加の確認ポップアップ（支払詳細の各画面で共通）。
           「はい」で入力中の内容を破棄し、対象の回の保存内容を表示する
           （→ 20260804_第26回 決定事項23・24）。 */}
-      <PaymentRoundConfirmDialog
-        pending={rounds.pending}
-        onConfirm={handleConfirmRound}
-        onCancel={rounds.cancelPending}
-      />
+      {rounds.roundConfirmDialog}
 
       {/* 画面遷移の確認ダイアログ（一覧へ戻る／販売計画書No リンクで共用）。
           文言は遷移先ごとに NAVIGATION_CONFIRM_MAP から取る。 */}

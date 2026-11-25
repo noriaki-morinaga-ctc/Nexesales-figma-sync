@@ -42,6 +42,7 @@ import {
   GRID_MONTH_TEXT_FILTER,
   GRID_NUMBER_FILTER,
   CopyDeleteCellRenderer,
+  rowActionsColumnWidths,
   asCellStyle,
 } from '@/components/grid';
 
@@ -77,6 +78,7 @@ import {
   campaignClassNameOf,
   campaignCodeOfName,
 } from '@/utils/common/comboFieldOptions';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 拡売費データ／グリッド操作ハンドルは共有型（types/nonProductExpense）へ集約。
 // 既存の import 元互換のため、ここから再エクスポートする。
@@ -86,7 +88,6 @@ import type {
 } from '@/types/nonProductExpense';
 import { hasPriorYearActual } from '@/utils/sales-plan/plan-detail/nonProductExpenseRow';
 import { insertRowsAfter } from '@/utils/common/addedRowOrder';
-import { PlanRateMenu, type PlanRateLinkItem } from './PlanDetailHeaderMenus';
 
 export type { NonProductExpenseData, NonProductExpenseGridHandle };
 
@@ -127,9 +128,6 @@ const isFixedRow = (row?: NonProductExpenseData) =>
 interface PlanNonProductExpensePaneProps {
   // 拡売費の明細の初期値（画面が取得して渡す）
   initialRows: NonProductExpenseData[];
-  // 年契基本分・センターフィ等の右ペインを開く項目。販売計画(詳細)と同じく見出しの行の「率設定」メニューに出す。
-  // 開いた右ペインは販売計画(詳細)から開いた場合と同じく編集できる（課題1780）。
-  rateLinks?: PlanRateLinkItem[];
   // 見出しの行の先頭に置く「販売計画(詳細)｜拡売費計画」の切替（親が持つ。UX-106）
   sectionSwitch?: React.ReactNode;
   onOpenAddExpense?: () => void;
@@ -233,7 +231,6 @@ export const PlanNonProductExpensePane = forwardRef<
     onRowsChange,
     rateLinkedRows = EMPTY_ROWS,
     onRateLinkedPostingMonthChange,
-    rateLinks,
     sectionSwitch,
   }: PlanNonProductExpensePaneProps,
   ref
@@ -764,7 +761,7 @@ export const PlanNonProductExpensePane = forwardRef<
         ),
         placeholder: '管理区分を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
     },
@@ -781,7 +778,7 @@ export const PlanNonProductExpensePane = forwardRef<
         ),
         placeholder: '管理区分名称を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
     },
@@ -805,7 +802,7 @@ export const PlanNonProductExpensePane = forwardRef<
           placeholder: '管理コードを選択',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
     },
@@ -842,7 +839,7 @@ export const PlanNonProductExpensePane = forwardRef<
           placeholder: '管理コード名称を選択',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
     },
@@ -869,7 +866,7 @@ export const PlanNonProductExpensePane = forwardRef<
         ),
         placeholder: '施策区分を選択（任意）',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignClassChanged,
     },
@@ -886,7 +883,7 @@ export const PlanNonProductExpensePane = forwardRef<
         ),
         placeholder: '施策区分名称を選択（任意）',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignClassChanged,
     },
@@ -909,7 +906,7 @@ export const PlanNonProductExpensePane = forwardRef<
           placeholder: '施策コードを選択（任意）',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignCodeChanged,
     },
@@ -942,7 +939,7 @@ export const PlanNonProductExpensePane = forwardRef<
           placeholder: '施策コード名称を選択（任意）',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignCodeChanged,
     },
@@ -984,7 +981,7 @@ export const PlanNonProductExpensePane = forwardRef<
           comboOptions: metaBrandComboOptions(),
           placeholder: 'メタブランドを選択',
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // コピー由来カラーバー（左端）を編集可否に応じたセルスタイルに重畳
         cellStyle: (params: any) => ({
           ...(!params.data?.isTotal && hasSummaryProduct(params.data)
@@ -1013,7 +1010,7 @@ export const PlanNonProductExpensePane = forwardRef<
           ),
           placeholder: 'サマリ商品名を選択',
         }),
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellStyle: editableCellStyle(),
         onCellValueChanged: handleSummaryProductChanged,
       },
@@ -1024,10 +1021,8 @@ export const PlanNonProductExpensePane = forwardRef<
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        // 「︙」のメニューだけを出す列（→ UX-087）
-        width: 45,
-        minWidth: 45,
-        maxWidth: 45,
+        // 行の操作（コピー・削除の2個）を並べる列（→ UX-126）
+        ...rowActionsColumnWidths(2),
         cellRenderer: CopyDeleteCellRenderer,
         cellRendererParams: COPY_DELETE_PARAMS,
         // 合計行は操作列も含めて合計行のスタイル（白・太字・下の濃い線）に揃える
@@ -1081,32 +1076,27 @@ export const PlanNonProductExpensePane = forwardRef<
     // 拡売費計画のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065）
     <div className="mb-4">
       {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
-          左：販売計画(詳細)｜拡売費計画 ｜ 拡売費計画(コピー元)・凡例。右：率設定・拡売費追加。
-          右の拡売費計画(コピー元)は左の内訳ではないため、「›」でなく縦の区切り線でつなぐ（→ 02 §10.4・UI/UX UX-119） */}
+          左（表示の切替）：販売計画(詳細)｜拡売費計画。右：凡例 ｜ 拡売費計画(コピー元)・拡売費追加（右端）（→ 02 §6「カードの見出しの行の左右」・UI/UX UX-135）。
+          率設定は開閉カード「販売計画」のタイトル行の右に出す（重複させない → PlanDetailCardMenus。UI/UX分科会 第2回 決定3・4） */}
       <div className="flex flex-wrap items-center gap-2 pb-3">
         {sectionSwitch}
-        {sectionSwitch && <HeaderDivider />}
-        {/* 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定） */}
-        <button
-          type="button"
-          onClick={() => onOpenReference?.()}
-          className="btn-toolbar-outline"
-        >
-          <Copy className="h-4 w-4" />
-          拡売費計画(コピー元)
-        </button>
-        {/* コピー由来カラーバーの凡例（青=コピー元 / 緑=拡売費コピー / 橙=新規） */}
-        <CopySourceLegend
-          referenceLabel="拡売費計画(コピー元)"
-          detailLabel="拡売費コピー"
-          className="ml-2"
-        />
 
         <div className="ml-auto flex items-center gap-2">
-          {/* 率設定：年契基本分・センターフィ等の右ペインを開く（販売計画(詳細)と同じ並び。課題1780） */}
-          {rateLinks && rateLinks.length > 0 && (
-            <PlanRateMenu items={rateLinks} />
-          )}
+          {/* コピー由来カラーバーの凡例（青=コピー元 / 緑=拡売費コピー / 橙=新規。表のすぐ上の行の右・拡売費追加の左 → 02 §6・UX-135） */}
+          <CopySourceLegend
+            referenceLabel="拡売費計画(コピー元)"
+            detailLabel="拡売費コピー"
+          />
+          <HeaderDivider />
+          {/* 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定）。コピーの元を開く更新系のため右（拡売費追加の左） */}
+          <button
+            type="button"
+            onClick={() => onOpenReference?.()}
+            className="btn-toolbar-outline"
+          >
+            <Copy className="h-4 w-4" />
+            拡売費計画(コピー元)
+          </button>
           {/* 拡売費追加（右端） */}
           <button
             type="button"

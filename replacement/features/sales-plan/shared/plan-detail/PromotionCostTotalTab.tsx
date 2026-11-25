@@ -51,6 +51,8 @@ import {
   aggItemFilterValue,
   aggItemFirstRowFilterValue,
   aggRowBorderBottom,
+  AGG_ITEM_BACKGROUND,
+  AGG_ROW_CLASS_RULES,
   isAggPrimaryRow,
 } from './aggregationTableStyle';
 
@@ -1348,12 +1350,12 @@ export function PromotionCostTotalTab({
             // （grid.css。項目は左上・太字 → 02 §7「集計表の項目と計画／実績の行」・UX-095）
             cellClass: AGG_ITEM_CELL_CLASS,
             cellStyle: (params) => {
-              const stripeColor = GRID_COLORS.background;
               // ドリルダウン階層に応じて1文字ずつインデントを追加
               // 0=拡売費合計 / 1=区分計（売上連動・固定費・ロケ補填等）/ 2=口明細
               const drillLevel = params.data?.drillLevel ?? 0;
               return {
-                backgroundColor: stripeColor,
+                // 種類別の列は薄い灰青（UX-133。備考は入力できるので白のまま）
+                backgroundColor: AGG_ITEM_BACKGROUND,
                 // ドリルダウン階層ごとに1文字インデント（先頭の開閉ボタン／スペーサ分の余白は cellRenderer 側で確保）
                 paddingLeft: `${drillLevel}em`,
                 // 結合したセルは項目全体を占めるため、下端（項目の境目）は濃い線
@@ -1743,9 +1745,9 @@ export function PromotionCostTotalTab({
               />
             </div>
           )}
-
-          {/* 凡例：選択実績セル（表内と同じ「左上の三角」で表現／年間集計と統一）。
-              並び順は「サンプル → 説明」で年間集計と揃える */}
+        </div>
+        <div className="flex items-center gap-4">
+          {/* 凡例は表のすぐ上の行の右（→ 02 §6・UX-135）。選択実績セル（表内と同じ「左上の三角」／年間集計と統一。並びは「サンプル → 説明」） */}
           <div className="flex items-center gap-1 text-sm">
             <span
               className="text-black px-2 py-1 font-medium"
@@ -1757,7 +1759,6 @@ export function PromotionCostTotalTab({
               ：選択実績セル
             </span>
           </div>
-
           {/* 赤字の凡例（差率行の100%超過セル）。文字色は hex 直書きせず、
               セル本体と同じ GRID_COLORS.overText を使用する */}
           <div className="flex items-center gap-1 text-sm">
@@ -1821,6 +1822,8 @@ export function PromotionCostTotalTab({
             statusBar={GRID_STATUS_BAR}
             suppressMovableColumns={true}
             suppressRowTransform={true}
+            // 項目の中の行は線なし・予算／前年実績の行は灰色の文字（集計表の共通の書式 → aggregationTableStyle・UX-133）
+            rowClassRules={AGG_ROW_CLASS_RULES}
             suppressHorizontalScroll={false}
             alwaysShowHorizontalScroll={true}
             {...gridColumnStateProps}

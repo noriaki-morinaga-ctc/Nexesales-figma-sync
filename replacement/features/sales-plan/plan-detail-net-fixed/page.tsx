@@ -30,6 +30,7 @@ import {
 const NET_FIXED_PATTERN: PlanDetailPattern = {
   screenTitle: '計画詳細(NET固定)',
   tradingSystem: 'NET固定',
+  simulationMenuId: 'sales-plan-simulation-net-fixed',
   planPattern: 'netFixed',
   aggExpandStateKey: 'PlanNetFixed.agg',
   commentFieldId: 'sales-plan-wholesale-comment',

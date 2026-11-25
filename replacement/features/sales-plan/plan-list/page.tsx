@@ -47,7 +47,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { generateSampleData } from '@/mocks/sales-plan/plan-list';
 import { VENDING_PATTERN } from './constants';
-import type { SalesPlanData, StoreDetail } from './planList.types';
+import type { SalesPlanData } from './planList.types';
+import { storeDetailCellRendererParams } from './storeDetailGrid';
 import { usePlanListGridExtras } from './usePlanListGridExtras';
 import { buildPlanListColumnDefs } from './utilsColumns';
 
@@ -82,10 +83,8 @@ const ORG_CASCADE_CONFIG: OrgCascadeConfig = {
 
 // 行ID（→ 画面設計標準 4.7）。いずれも一意かつ編集しない値を使う。
 //  ・計画一覧／商品販売計画登録：行データの id
-//  ・計画一覧の展開行（三次店・一次店の組み合わせ）：同じ計画内で重複しない三次店
+//  ・計画一覧の展開行（三次店・一次店の組み合わせ）：三次店コード＋一次店コード（→ ./storeDetailGrid）
 const getPlanRowId = (params: GetRowIdParams<SalesPlanData>) => params.data.id;
-const getStoreDetailRowId = (params: GetRowIdParams<StoreDetail>) =>
-  params.data.tertiaryStore;
 
 interface PlanListProps {
   // true の場合、作成パターンフィルターを「自販機」のみに設定して表示する（自販機モード）
@@ -104,7 +103,7 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
   const navigate = useAppNavigation();
   // AG Grid参照
   const gridRef = useRef<any>(null);
-  // 右クリックのフィルタ解除・セルのコピーのボタン（試作 → ./usePlanListGridExtras）
+  // 右クリックのフィルタの解除で残す列（→ ./usePlanListGridExtras）
   const gridExtras = usePlanListGridExtras(jihanki);
 
   // 作成パターンフィルターを jihanki に応じて設定する。
@@ -282,42 +281,6 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
     toast.success(`${approvedCount}件の一括承認が完了しました。`);
   };
 
-  // Master Detail用の設定
-  const detailCellRendererParams = useMemo(
-    () => ({
-      detailGridOptions: {
-        columnDefs: [
-          {
-            headerName: '三次店',
-            field: 'tertiaryStore',
-            flex: 1,
-            cellClass: 'cell-left',
-          },
-          {
-            headerName: '一次店',
-            field: 'primaryStore',
-            flex: 1,
-            cellClass: 'cell-left',
-          },
-        ],
-        defaultColDef: {
-          resizable: true,
-        },
-        getRowId: getStoreDetailRowId,
-        domLayout: 'autoHeight',
-      },
-      getDetailRowData: (params: any) => {
-        // 全ての組み合わせ（代表含む全件）を表示
-        if (params.data.storeDetails && params.data.storeDetails.length > 1) {
-          params.successCallback(params.data.storeDetails);
-        } else {
-          params.successCallback([]);
-        }
-      },
-    }),
-    []
-  );
-
   // 複数の三次店・一次店組み合わせがある場合のみ展開可能にする
   const isRowMaster = useCallback((dataItem: SalesPlanData) => {
     return !!dataItem.storeDetails && dataItem.storeDetails.length > 1;
@@ -492,8 +455,13 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
             .sales-plan-list-grid .ag-details-row {
               background-color: var(--grid-detail-row-bg);
             }
-            .sales-plan-list-grid .ag-details-grid .ag-cell {
-              padding-left: 0.5rem;
+            /* 開いた中の表の列を一覧の列と同じ位置にそろえるため、詳細行の余白を無くす（→ ./storeDetailGrid） */
+            .sales-plan-list-grid .ag-details-row {
+              padding: 0;
+            }
+            /* 中の表は行の数だけの高さにする（自動の高さ〔autoHeight〕の最低の高さ 150px を外す。AG Grid 公式の説明どおりの指定） */
+            .sales-plan-list-grid .ag-details-grid .ag-center-cols-viewport {
+              min-height: unset !important;
             }
             /* headerClass="header-wrap-pre-line" を付けた列のヘッダーを、
                headerName の \\n の位置で改行して表示する
@@ -549,7 +517,10 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
               masterDetail={true}
               // 開閉アイコンは閉じている時∨・開いている時∧（折り畳みカードと統一）
               icons={GRID_MASTER_DETAIL_ICONS}
-              detailCellRendererParams={detailCellRendererParams}
+              // 開いた中の表（三次店・一次店の組み合わせ）は一覧の列と同じ位置に並べる。
+              // 横スクロールで一覧と一緒に動くよう、展開行を表の中に埋め込む（AG Grid 公式 embedFullWidthRows → ./storeDetailGrid）
+              detailCellRendererParams={storeDetailCellRendererParams}
+              embedFullWidthRows={true}
               isRowMaster={isRowMaster}
               detailRowAutoHeight={true}
               // 列状態（列幅・並び順・ソート）の保存／復元（共通フック）
@@ -557,7 +528,6 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
               statusBar={GRID_STATUS_BAR}
               {...gridExtras.gridProps}
             />
-            {gridExtras.overlay}
           </div>
         </CollapsibleCard>
       </div>

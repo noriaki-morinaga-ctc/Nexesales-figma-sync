@@ -1,0 +1,123 @@
+import type { LucideIcon } from 'lucide-react';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { RowActionMenu } from './GridComponents';
+
+// 明細の行の操作（コピー・削除・分割など）を出す共通部品（UI/UX UX-126。UI/UX分科会 第2回 決定10 → 02 §7「行の操作」）。
+// 表が持つ操作が3個までのときはアイコンを行に並べ、4個以上のときは「︙」のメニュー（RowActionMenu）にまとめる。
+// 個数は表ごとに固定（その表が持つ操作の数）。行によって押せない操作は消さずに灰色にし、理由をツールチップに出す。
+// 列の幅は rowActionsColumnWidth(操作の数) を width・minWidth・maxWidth に使う（右端に pinned: 'right'）。
+
+/** 並べるのは3個まで。4個以上は「︙」のメニューにまとめる */
+export const ROW_ACTIONS_MAX_INLINE = 3;
+
+/** 操作の色（メニューと同じ。分割＝青・コピー＝緑・削除＝赤・戻す〔振替元へ戻す〕＝橙・そのほか＝グレー） */
+export type RowActionTone = 'blue' | 'green' | 'red' | 'orange' | 'gray';
+
+export interface RowAction {
+  /** 操作の名前（ツールチップ・メニューの項目名） */
+  label: string;
+  /** アイコン（lucide-react） */
+  icon: LucideIcon;
+  /** 色 */
+  tone: RowActionTone;
+  /** 押したときの処理 */
+  onClick: () => void;
+  /** 押せない理由（文字があれば灰色で押せず、理由をツールチップ・項目名に添える） */
+  disabledReason?: string | null;
+  /** 理由を出さずに押せなくする */
+  disabled?: boolean;
+}
+
+// 色ごとのクラス（並べるアイコン・メニューの項目）
+const INLINE_TONE_CLASS: Record<RowActionTone, string> = {
+  blue: 'text-blue-600 hover:bg-blue-50 hover:text-blue-800 focus:ring-blue-500',
+  green:
+    'text-green-600 hover:bg-green-50 hover:text-green-800 focus:ring-green-500',
+  red: 'text-red-600 hover:bg-red-50 hover:text-red-800 focus:ring-red-500',
+  orange:
+    'text-orange-500 hover:bg-orange-50 hover:text-orange-700 focus:ring-orange-500',
+  gray: 'text-gray-600 hover:bg-gray-100 hover:text-gray-800 focus:ring-gray-500',
+};
+const MENU_TONE_CLASS: Record<RowActionTone, string> = {
+  blue: 'text-blue-600 focus:text-blue-600',
+  green: 'text-green-600 focus:text-green-600',
+  red: 'text-red-600 focus:text-red-600',
+  orange: 'text-orange-500 focus:text-orange-500',
+  gray: 'text-gray-700 focus:text-gray-700',
+};
+
+// 操作の列の幅（px。AG Grid の列の幅は表示したい幅をそのまま書く → 02 §7「列の幅」）。
+// 「︙」1つと、アイコン1つは 45。アイコンを1つ足すごとに 23（アイコン 1.5rem＋間 0.25rem）。
+export function rowActionsColumnWidth(count: number): number {
+  const shown = count > ROW_ACTIONS_MAX_INLINE ? 1 : Math.max(count, 1);
+  return 45 + (shown - 1) * 23;
+}
+
+// 操作の列の width・minWidth・maxWidth（どれも rowActionsColumnWidth(操作の数)）。列の定義に ...rowActionsColumnWidths(数) で書く。
+// 3つとも同じにして、保存した列の幅（useGridColumnState）が残っていても操作の数の幅にそろえる。
+export function rowActionsColumnWidths(count: number) {
+  const width = rowActionsColumnWidth(count);
+  return { width, minWidth: width, maxWidth: width };
+}
+
+interface RowActionsProps {
+  /** その表が持つ操作（行によって押せないものも消さずに渡す） */
+  actions: RowAction[];
+  /** 読み上げの対象（例：サマリ商品名）。アイコンの aria-label を「〇〇をコピー」にする */
+  subject?: string;
+}
+
+export function RowActions({ actions, subject }: RowActionsProps) {
+  if (actions.length > ROW_ACTIONS_MAX_INLINE) {
+    return (
+      <RowActionMenu>
+        {actions.map((a) => {
+          const off = a.disabled || !!a.disabledReason;
+          const Icon = a.icon;
+          return (
+            <DropdownMenuItem
+              key={a.label}
+              onClick={off ? undefined : a.onClick}
+              // 行の操作（コピー・削除など）は値を変えるため「入力あり」にする（→ ui/use-input-activity）
+              data-input-activity-edit={off ? undefined : ''}
+              disabled={off}
+              title={a.disabledReason ?? undefined}
+              className={off ? 'text-gray-400' : MENU_TONE_CLASS[a.tone]}
+            >
+              <Icon className="h-4 w-4" />
+              {a.disabledReason ? `${a.label}（${a.disabledReason}）` : a.label}
+            </DropdownMenuItem>
+          );
+        })}
+      </RowActionMenu>
+    );
+  }
+  return (
+    <div className="flex h-full items-center justify-center gap-1">
+      {actions.map((a) => {
+        const off = a.disabled || !!a.disabledReason;
+        const Icon = a.icon;
+        return (
+          <button
+            key={a.label}
+            type="button"
+            onClick={off ? undefined : a.onClick}
+            data-input-activity-edit={off ? undefined : ''}
+            disabled={off}
+            aria-label={subject ? `${subject}を${a.label}` : a.label}
+            title={
+              a.disabledReason ? `${a.label}（${a.disabledReason}）` : a.label
+            }
+            className={`rounded p-1 transition-colors focus:ring-2 focus:outline-none ${
+              off
+                ? 'cursor-not-allowed text-gray-300'
+                : INLINE_TONE_CLASS[a.tone]
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}

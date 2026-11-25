@@ -28,10 +28,12 @@ interface CollapsibleCardProps {
   // クリックしてもカードは開閉せず、HTMLのbuttonネスト制約にも違反しない。
   // 指定時はシェブロンが操作要素の右側（バー右端）に配置される。
   headerActions?: React.ReactNode;
-  // タイトルのすぐ右に置く操作要素。グリッドのチェックボックス（行選択）と連動する
-  // 一括操作（一括承認など）を置き、選択した行への操作だと分かるようにタイトルに寄せる。
+  // タイトルのすぐ右に置く表示の切替（値を変えず見え方だけ変えるもの。実数表示／差分表示・原価軸・表示単位など）。
+  // 一括操作などの更新系は置かず headerActions へ（→ 02 §6「カードの見出しの行の左右」・UX-135）。
   // headerActions と同じく開閉トリガーの外側に描画され、押してもカードは開閉しない。
   titleActions?: React.ReactNode;
+  // タイトルの文字に足すクラス（例：複数のカードでタイトルの幅をそろえ、titleActions の位置を縦にそろえる min-w-*）
+  titleClassName?: string;
   // 折り畳んでいる間だけタイトルの右に出す要約（検索条件カードで、値が入っている項目を
   // buildSearchSummary（ui/search-summary.ts）で並べた文字列を渡す）。入りきらない分は
   // 末尾を「…」で省略し、ホバーで全文を出す。空文字・省略時は何も出さない。
@@ -69,6 +71,7 @@ export function CollapsibleCard({
   fillParent = false,
   headerActions,
   titleActions,
+  titleClassName,
   collapsedSummary,
   children,
 }: CollapsibleCardProps) {
@@ -109,6 +112,7 @@ export function CollapsibleCard({
               CARD_TITLE_CLASS,
               // 要約を出すカードはタイトルを縮めず、要約の側を省略する
               collapsedSummary && 'shrink-0',
+              titleClassName,
             )}
           >
               {title}
@@ -117,8 +121,8 @@ export function CollapsibleCard({
           </CollapsibleTrigger>
           {titleActions && (
             <>
-              {/* タイトルとの間は gap-2 に ml-2 を足して 1rem 空け、タイトルと詰まって見えないようにする */}
-              <div className="ml-2 flex items-center gap-2">{titleActions}</div>
+              {/* タイトルとの間は gap-2 に ml-6 を足して 2rem 空け、タイトルとタイトル行の操作を見分けやすくする（UX-134。以前は 1rem） */}
+              <div className="ml-6 flex items-center gap-2">{titleActions}</div>
               {/* タイトル側の操作と右端の間の余白も開閉トリガーにする（バーの任意の場所で開閉）。
                   見た目は空のため、キーボード操作・読み上げの対象からは外す。 */}
               <CollapsibleTrigger
@@ -153,6 +157,7 @@ export function CollapsibleCard({
               CARD_TITLE_CLASS,
               // 要約を出すカードはタイトルを縮めず、要約の側を省略する
               collapsedSummary && 'shrink-0',
+              titleClassName,
             )}
           >
             {title}
@@ -161,8 +166,11 @@ export function CollapsibleCard({
           <Chevron />
         </CollapsibleTrigger>
       )}
-      {/* 開閉のアニメーションは globals.css の .collapsible-card-content（UX-046） */}
+      {/* 開閉のアニメーションは globals.css の .collapsible-card-content（UX-046）。
+          閉じても中身を消さずに残す（Radix 公式の forceMount）。開くたびに中の表（AG Grid）を作り直すと
+          その間アニメーションが止まり、開く動きがぎこちなくなるため（UX-141）。閉じた中身は CSS で高さ 0・非表示にする */}
       <CollapsibleContent
+        forceMount
         className={cn(
           'collapsible-card-content',
           fillParent && 'flex flex-col flex-1 min-h-0'

@@ -12,7 +12,6 @@ import {
   Send,
   Check,
   Undo2,
-  ArrowRight,
   Ban,
   PlusCircle,
   Megaphone,
@@ -105,8 +104,8 @@ import type {
   ExpenseBasicInfo,
 } from '@/types/paymentDetail';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
-import { usePaymentRounds } from '@/features/payment/shared/payment-detail/usePaymentRounds';
-import { PaymentRoundConfirmDialog } from '@/features/payment/shared/payment-detail/PaymentRoundConfirmDialog';
+import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
+import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import type {
   DetailTableHandle,
   EntryBreakdowns,
@@ -673,7 +672,7 @@ export default function PaymentDetailWithInvoice() {
 
   // 支払回数（支払詳細(自販機)と同様、タブバーと支払明細情報の間に配置）。
   // 切替・追加の挙動は支払詳細(商流販売店紐づけなし)と共通のフックで扱う。
-  const rounds = usePaymentRounds({
+  const rounds = usePaymentDetailGuard({
     initialOptions: PAYMENT_ROUND_OPTIONS,
     // 既定で表示する支払回数は3回目（モックのため）。データ元の違う明細（請求EDI・AIC入力・手入力）が
     // 混在する回を開いた時点で見せるためで、業務の決まりではない（→ WITH_INVOICE_DEFAULT_ROUND）。
@@ -816,9 +815,8 @@ export default function PaymentDetailWithInvoice() {
   // 引用明細選択 画面（下ペイン）。引用ボタンから開く。
   const [isQuoteSelectionPaneShown, setIsQuoteSelectionPaneShown] =
     useState(false);
-  // 親画面に未保存の入力があるか。引用ボタン押下時に保存を促すために持つ
-  //（→ 20260814_第28回 決定事項6）。
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // 親画面に未保存の入力があるか（rounds.hasUnsavedChanges）は usePaymentDetailGuard が持つ。
+  // 引用ボタン押下時に保存を促すために使う（→ 20260814_第28回 決定事項6）。
   // 未保存のまま引用ボタンを押した場合に出す、保存を促すポップアップ。
   const [isQuoteUnsavedOpen, setIsQuoteUnsavedOpen] = useState(false);
   // 引用明細選択の検索条件（対象年月 From-To・支払先）。
@@ -906,8 +904,8 @@ export default function PaymentDetailWithInvoice() {
     expenseTableRef.current?.relistByMgmtClass();
     // 保存・申請したら、拡売費一覧のコピー・明細追加の帯を外す（帯のみ。編集セルの強調は対象外）。
     expenseTableRef.current?.clearSavedMarks();
-    // 保存・申請で未保存の状態を解消する（→ 20260814_第28回 決定事項6）。
-    setHasUnsavedChanges(false);
+    // 保存・申請で未保存の状態・入力ありを解消する（→ 20260814_第28回 決定事項6）。
+    rounds.resetInput();
   };
 
   // 引用ボタン押下：引用明細選択ペイン（下ペイン）を開くだけとする。
@@ -919,7 +917,7 @@ export default function PaymentDetailWithInvoice() {
     // 未保存の入力があるときは、下ペインを表示する前に保存を促す。
     // ポップアップからは保存を実行せず、閉じたうえで画面の保存ボタンを押してもらう
     //（保存の経路を2つにしないため → 20260814_第28回 決定事項6）。
-    if (hasUnsavedChanges) {
+    if (rounds.hasUnsavedChanges) {
       setIsQuoteUnsavedOpen(true);
       return;
     }
@@ -1078,7 +1076,7 @@ export default function PaymentDetailWithInvoice() {
       ...prev,
       [invoiceCount]: { destIds: [...splitDraftDestIds], allocations },
     }));
-    setHasUnsavedChanges(true);
+    rounds.markUnsaved();
     setIsSplitPaneShown(false);
     toast.success(
       hasAnySplit(allocations)
@@ -1339,7 +1337,11 @@ export default function PaymentDetailWithInvoice() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
+    <div
+      className="flex h-full w-full overflow-hidden bg-gray-100"
+      {...rounds.inputHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -1379,10 +1381,7 @@ export default function PaymentDetailWithInvoice() {
                 {/* 支払回数（共通部品。項目名は下のカードの支払先に縦にそろえる → UX-113） */}
                 <div className="mb-2">
                   <PaymentRoundBar
-                    roundOptions={rounds.options}
-                    invoiceCount={invoiceCount}
-                    onSelectRound={rounds.selectRound}
-                    onAddRound={rounds.requestAddRound}
+                    {...rounds.roundBarProps}
                     onQuotePaymentInfo={handleQuote}
                   />
                 </div>
@@ -1440,7 +1439,7 @@ export default function PaymentDetailWithInvoice() {
                     basicInfo={EXPENSE_BASIC_INFO}
                     onOpenAddExpense={() => handleOpenAddDetail('expense')}
                     // 明細を編集したら未保存とし、引用ボタン押下時に保存を促す。
-                    onEdited={() => setHasUnsavedChanges(true)}
+                    onEdited={() => rounds.markUnsaved()}
                     onBreakdownChange={handleExpenseBreakdownChange}
                     // コピー・明細追加した行を左端の帯で示し、凡例を出す
                     //（一番下に追加されても分かるようにする。販売計画側の表現を踏襲）。
@@ -1814,16 +1813,9 @@ export default function PaymentDetailWithInvoice() {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細(自販機)と同じ）。
-                  現時点では画面遷移は行わない（表示のみ）。 */}
-              <button
-                type="button"
-                className="btn-action-base btn-action-outline"
-                aria-label="次の伝票へ"
-              >
-                <ArrowRight className="h-4 w-4" />
-                次の伝票へ
-              </button>
+              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
+                  入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
+              <NextSlipButton onClick={rounds.handleNextSlip} />
               {/* 支払無し：当月は支払が発生しない伝票にする。理由はコメント欄へ書く
                   （→ 20260724_第23回_共通 決定事項8）。押下でステータスが
                   未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。 */}
@@ -1912,11 +1904,7 @@ export default function PaymentDetailWithInvoice() {
       {/* 支払回数の切替・追加の確認ポップアップ（支払詳細の各画面で共通）。
           「はい」で入力中の内容を破棄し、対象の回を再マウントして表示する
           （→ 20260804_第26回 決定事項23・24）。 */}
-      <PaymentRoundConfirmDialog
-        pending={rounds.pending}
-        onConfirm={rounds.confirmPending}
-        onCancel={rounds.cancelPending}
-      />
+      {rounds.roundConfirmDialog}
 
       {/* 未保存のまま引用ボタンを押した場合のポップアップ。
           保存はこのポップアップからは行わず、閉じたうえで画面の保存ボタンを押してもらう

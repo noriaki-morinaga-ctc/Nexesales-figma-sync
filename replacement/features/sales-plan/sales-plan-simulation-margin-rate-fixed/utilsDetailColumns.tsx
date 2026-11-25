@@ -13,6 +13,8 @@ import {
   copySourceLeftBorder,
   GRID_NUMBER_TEXT_FILTER,
   GRID_MONTH_TEXT_FILTER,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import { DeltaCell } from '@/components/ui/delta-cell';
 import {
@@ -47,6 +49,7 @@ import {
   parseMetric,
 } from './utils';
 import { buildSimulationDetailColumnParts } from '@/features/sales-plan/shared/simulation/simulationDetailColumnParts';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 明細表から受け取る状態・処理
 interface DetailColumnDeps {
@@ -292,7 +295,7 @@ export const buildDetailColumnDefs = ({
       cellStyle: requiredCellStyle,
       editable: baseEditable,
       cellEditor: SingleComboboxCellEditor,
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       // 使用中の企画は企画名を併記する（対象年月ごとに管理するため行の対象年月で作る）
       cellEditorParams: (params: any) => ({
         comboOptions: campaignComboOptions(
@@ -300,7 +303,6 @@ export const buildDetailColumnDefs = ({
           allDataRef.current,
           params.data?.targetMonth
         ),
-        width: '22rem',
       }),
       valueSetter: campaignValueSetter,
       onCellValueChanged: handleCampaignChanged,
@@ -339,7 +341,7 @@ export const buildDetailColumnDefs = ({
       cellStyle: requiredCellStyle,
       editable: baseEditable,
       cellEditor: SingleComboboxCellEditor,
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       valueFormatter: (params: any) =>
         params.node?.rowPinned ? '' : formatEmptyAsDash(params),
       valueSetter: probabilityValueSetter,
@@ -395,7 +397,7 @@ export const buildDetailColumnDefs = ({
         })),
         placeholder: '商品区分を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
       headerTooltip:
         '商品区分[自動表示]前年同月実績の商品区分(定番商品/新商品/特殊商品/ギフト)を取得表示',
@@ -632,7 +634,8 @@ export const buildDetailColumnDefs = ({
       // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
       suppressColumnsToolPanel: true,
       colId: 'actions',
-      width: 80,
+      // 行の操作（コピー・削除の2個）を並べる列（→ UX-126）
+      ...rowActionsColumnWidths(2),
       pinned: 'right',
       lockPinned: true,
       cellClass: 'ag-cell-center',
@@ -671,35 +674,31 @@ export const buildDetailColumnDefs = ({
         // 確度が反映済の行はコピー・削除を非活性にする（編集アイコンは廃止し、コピー・削除のみ）
         const isReflected = params.data.probability === '反映済';
 
+        // 行の操作は共通部品 RowActions（2個なのでアイコンを並べる。UX-126 → 02 §7「行の操作」）
         return (
-          <div className="flex items-center justify-center gap-1">
-            <button
-              onClick={isReflected ? undefined : handleCopyForPane}
-              disabled={isReflected}
-              className={`p-1 rounded transition-colors ${
-                isReflected
-                  ? 'text-gray-300 cursor-not-allowed'
-                  : 'text-green-600 hover:text-green-800 hover:bg-green-50 focus:ring-2 focus:ring-green-500 focus:outline-none'
-              }`}
-              aria-label={`${params.data.summaryProduct}をコピー`}
-              title="コピー"
-            >
-              <Copy className="w-4 h-4" />
-            </button>
-            <button
-              onClick={isReflected ? undefined : handleDelete}
-              disabled={isReflected}
-              className={`p-1 rounded transition-colors ${
-                isReflected
-                  ? 'text-gray-300 cursor-not-allowed'
-                  : 'text-red-600 hover:text-red-800 hover:bg-red-50 focus:ring-2 focus:ring-red-500 focus:outline-none'
-              }`}
-              aria-label={`${params.data.summaryProduct}を削除`}
-              title="削除"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
+          <RowActions
+            subject={params.data.summaryProduct}
+            actions={[
+              {
+                label: 'コピー',
+                icon: Copy,
+                tone: 'green',
+                onClick: handleCopyForPane,
+                disabledReason: isReflected
+                  ? '反映済の行はコピーできません'
+                  : null,
+              },
+              {
+                label: '削除',
+                icon: Trash2,
+                tone: 'red',
+                onClick: handleDelete,
+                disabledReason: isReflected
+                  ? '反映済の行は削除できません'
+                  : null,
+              },
+            ]}
+          />
         );
       },
     },

@@ -12,6 +12,7 @@ import {
   GRID_NUMBER_TEXT_FILTER,
   numberOnlyCellEditorProps,
   requiredEmptyCellStyle,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
@@ -66,6 +67,10 @@ import {
   managementCodeEditable,
   ownBurdenAmount,
 } from './utilsRows';
+import {
+  COMBO_CELL_EDITOR_POPUP,
+  fixedListCellEditor,
+} from '@/components/ui/combo-cell-editor-col-def';
 
 // 経費明細グリッドの列定義。
 // ・"コード:名称" の1値は「コード列」「名称列」の2列に分けて表示する（同じ field を参照し
@@ -101,7 +106,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       // 必須の項目が空なら赤の破線枠（手売りと同じ → UI/UX UX-089）
       cellStyle: (params) => {
@@ -128,7 +133,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
@@ -149,7 +154,7 @@ export const buildDetailColumnDefs = (
           rowManagementCategory(params.data as ExpenseItemData | undefined)
         ),
       }),
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: (params) => {
         if (!rowManagementCategory(params.data))
@@ -178,7 +183,7 @@ export const buildDetailColumnDefs = (
           rowManagementCategory(params.data as ExpenseItemData | undefined)
         ),
       }),
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: (params) => ({
         backgroundColor: rowManagementCategory(params.data)
@@ -311,8 +316,7 @@ export const buildDetailColumnDefs = (
       headerName: '税区分',
       field: 'taxCategory',
       editable: true,
-      cellEditor: 'agSelectCellEditor',
-      cellEditorParams: { values: TAX_CATEGORY_OPTIONS },
+      ...fixedListCellEditor(TAX_CATEGORY_OPTIONS),
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
     {
@@ -327,7 +331,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: COST_BEARING_DEPT_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       valueGetter: (params) => {
         const d = params.data as ExpenseItemData | undefined;
@@ -360,7 +364,7 @@ export const buildDetailColumnDefs = (
         comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
         clearable: true,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
@@ -384,7 +388,7 @@ export const buildDetailColumnDefs = (
         comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
         clearable: true,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
@@ -402,7 +406,7 @@ export const buildDetailColumnDefs = (
         comboOptions: MEASURE_CODE_COMBO_OPTIONS,
         clearable: true,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
@@ -420,7 +424,7 @@ export const buildDetailColumnDefs = (
         comboOptions: MEASURE_CODE_COMBO_OPTIONS,
         clearable: true,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: { backgroundColor: EDITABLE_CELL_BG },
     },
@@ -463,7 +467,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: SALES_STORE_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       // 値の読み書きは splitDestName に対して行うため field は持たない。
       // 分割元・通常行は基本情報の販売店を表示する（初期値として保持済み・入力不可）。
@@ -492,7 +496,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: TERTIARY_STORE_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: destEditableCellStyle,
     },
@@ -509,7 +513,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: PRIMARY_STORE_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: destEditableCellStyle,
     },
@@ -526,7 +530,7 @@ export const buildDetailColumnDefs = (
         ...COMBO_CELL_EDITOR_PARAMS,
         comboOptions: SALES_REP_COMBO_OPTIONS,
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       suppressKeyboardEvent: suppressEditNavKeys,
       cellStyle: destEditableCellStyle,
     },
@@ -550,10 +554,8 @@ export const buildDetailColumnDefs = (
       filter: false,
       resizable: false,
       editable: false,
-      // 「︙」のメニューだけを出す列のため幅を固定（手売りの支払詳細と同じ幅。自動列幅調整の対象外にする → UX-087）
-      width: 45,
-      minWidth: 45,
-      maxWidth: 45,
+      // 行の操作（分割・コピー・削除の3個）を並べる列のため幅を固定（自動列幅調整の対象外にする → UX-126）
+      ...rowActionsColumnWidths(3),
       suppressAutoSize: true,
       cellRenderer: RowMenuCellRenderer,
       // 中央寄せはレンダラー側で行い、cellStyle に display:flex を持たせない（→ 02 §7）
@@ -645,7 +647,8 @@ export const buildPrepaymentColumnDefs = (columnDefs: ColDef[]): ColDef[] => {
     ...baseCols,
     ...AMORTIZATION_INFO_COLUMN_DEFS,
     ...AMORTIZATION_JOURNAL_COLUMN_DEFS,
-    ...(actionsCol ? [actionsCol] : []),
+    // 当グリッドは分割を出さない（コピー・削除の2個）ため、操作の列の幅を2個分にする（→ UX-126）
+    ...(actionsCol ? [{ ...actionsCol, ...rowActionsColumnWidths(2) }] : []),
   ];
 };
 

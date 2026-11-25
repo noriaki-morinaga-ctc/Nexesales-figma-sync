@@ -3,7 +3,8 @@ import { GRID_COLORS } from '@/components/grid';
 
 // 販売計画(集計)の年間集計・拡売費集計の表で共通の書式（UI/UX UX-095）。
 // 項目（行を結合したセル）は左上・太字、計画／実績の行は名前も数値も太字、
-// 項目と項目のあいだは濃い線（項目の中の行どうしは薄い線）。
+// 項目と項目のあいだは濃い線（項目の中の行どうしは線なし）、項目の列は薄い灰青、
+// 予算・前年実績の行は灰色の文字（UI/UX分科会 第2回 決定11＝ASD木村の案1・UX-133）。
 
 /** 太字で強調するサブ項目（計画／実績の行） */
 export const AGG_PRIMARY_SUB_ITEM = '計画／実績';
@@ -44,11 +45,32 @@ interface AggRowData {
 export const isAggPrimaryRow = (data: AggRowData | undefined) =>
   data?.subItem === AGG_PRIMARY_SUB_ITEM;
 
-/** 行の下の線（項目の最後の行は濃い線、それ以外は薄い線） */
+/**
+ * 行の下の線（項目の最後の行は濃い線、それ以外は線なし〔透明〕）。
+ * 項目の中の行には線を引かず、項目の境目の線だけで区切る（UI/UX分科会 第2回 決定11＝案1・UX-133）
+ */
 export const aggRowBorderBottom = (data: AggRowData | undefined) =>
   data?.isLastInGroup
     ? `1px solid ${GRID_COLORS.strongDivider}`
-    : `1px solid ${GRID_COLORS.gridLine}`;
+    : '1px solid transparent';
+
+/** 項目の列（行を結合したセル）の背景：薄い灰青（UX-133） */
+export const AGG_ITEM_BACKGROUND = GRID_COLORS.aggItemBackground;
+
+/** 灰色の文字にするサブ項目（予算・前年実績の行。UX-133） */
+const AGG_SUB_ROW_ITEMS = ['予算', '前年実績'];
+
+/**
+ * 行に付けるクラス（AG Grid 公式 rowClassRules。grid.css）。
+ * agg-row-inner：項目の中の行（最後の行以外）は行の線を引かない。
+ * agg-row-sub：予算・前年実績の行は文字を灰色にする。
+ */
+export const AGG_ROW_CLASS_RULES = {
+  'agg-row-inner': (p: { data?: AggRowData }) =>
+    !!p.data && !p.data.isLastInGroup,
+  'agg-row-sub': (p: { data?: AggRowData }) =>
+    AGG_SUB_ROW_ITEMS.includes(p.data?.subItem ?? ''),
+};
 
 // ── 項目の列での絞り込み（UX-097） ──
 // 項目名・備考は項目の先頭の行（計画／実績）にしか無いため、そのままでは項目で絞り込むと

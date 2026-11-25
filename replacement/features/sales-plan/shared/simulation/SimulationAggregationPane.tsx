@@ -1,13 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ColDef, ColGroupDef } from 'ag-grid-community';
-import {
-  Calendar,
-  TrendingUp,
-  CalendarRange,
-  ClipboardList,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { RotateCcw } from 'lucide-react';
+import { ChevronRight, RotateCcw } from 'lucide-react';
 
 import {
   PLAN_DETAIL_DIGITS,
@@ -20,12 +13,9 @@ import {
   BUTTON_STYLES,
   BUTTON_BASE,
 } from '@/styles/commonStyles';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { RightPane } from '@/components/ui/right-pane';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -50,6 +40,12 @@ import {
   SimulationPeriodPicker,
 } from '@/features/sales-plan/shared/simulation/SimulationPeriodPicker';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
+import {
+  PlanAggDisplayUnitToggle,
+  PlanAggregationConditionBar,
+} from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
+import type { ExpenseMonthBasis } from '@/utils/sales-plan/common/aggregationCalc';
 import { KpiCard } from '@/features/sales-plan/shared/common/KpiCard';
 
 interface UnifiedAggregationData {
@@ -126,6 +122,9 @@ export function SimulationAggregationPane({
   // 「A口のみ集計」チェック状態（初期＝チェックなし）。true で拡売費A口2費目
   // （売上連動拡売費A口・拡売費(固定費)A口。計画詳細と同じ）のみ集計する。
   const [isAOnlyPromo, setIsAOnlyPromo] = useState(false);
+  // 拡売費集計対象（対象月／計上月）。集計の計算にはまだ使わない（以前のラジオと同じく選択の表示だけ）
+  const [expenseMonthBasis, setExpenseMonthBasis] =
+    useState<ExpenseMonthBasis>('target');
   // 表示単位（円／千円）。金額の桁が大きいため既定は千円。
   const [displayUnit, setDisplayUnit] = useState<'yen' | 'thousand'>(
     'thousand'
@@ -1884,133 +1883,77 @@ export function SimulationAggregationPane({
       open={isOpen}
       onOpenChange={setIsOpen}
       className="mb-4"
-    >
-      <div className="p-4">
-        {/* 第1行 */}
-        <div className="flex items-center gap-3 mb-3">
-          {/* 対象期間（集計エリアの1行目に常時表示） */}
-          <SimulationPeriodPicker
-            fromId={AGGREGATION_PERIOD_FROM_ID}
-            ariaLabelPrefix="集計の対象期間"
-            shouldAllowPastMonths
-            fromPeriod={fromPeriod}
-            toPeriod={toPeriod}
-            onFromPeriodChange={onFromPeriodChange}
-            onToPeriodChange={onToPeriodChange}
-          />
-
-          {/* 集計対象選択（押下で右ペインを表示。集計単位①×②・除外・プレビューを設定） */}
-          <button
-            type="button"
-            onClick={handleToggleAggFilterPane}
-            className={`flex items-center gap-2 h-8 px-3 rounded-lg border-2 border-blue-600 text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors whitespace-nowrap ${
-              showAggFilterPane
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-blue-600 hover:bg-blue-50'
-            }`}
+      // タイトル行の左：表示の切替（詳細｜グラフ › 対象期間合計｜企画単位集計 ｜ 表示単位）。
+      // 手売りの販売計画(集計)と同じ並び（UI/UX分科会 第2回 決定4・6 → 02 §6「カードの見出しの行の左右」）
+      titleActions={
+        <>
+          {/* 企画単位集計を選んでいる間は「詳細」「グラフ」を両方とも非活性にする（10/27 第4回 決定事項6）。
+              共通部品 SegmentToggle は非活性を持たないため、fieldset の disabled で中のボタンを押せなくする */}
+          <fieldset
+            disabled={isCampaignTabSelected}
+            className={
+              isCampaignTabSelected
+                ? 'cursor-not-allowed opacity-50'
+                : undefined
+            }
           >
-            <SlidersHorizontal className="w-4 h-4" />
-            集計対象選択
-          </button>
-
-          <div className="flex items-center justify-end ml-auto">
-            {/* タブボタン群 */}
-            <div className="flex border-2 border-blue-600 rounded-lg overflow-hidden">
-              <button
-                onClick={() => setActiveTab('detail')}
-                disabled={isCampaignTabSelected}
-                className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeTab === 'detail'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-blue-600 hover:bg-blue-50 disabled:hover:bg-white'
-                }`}
-              >
-                詳細
-              </button>
-              <div className="w-px bg-blue-600" />
-              <button
-                onClick={() => setActiveTab('graph')}
-                disabled={isCampaignTabSelected}
-                className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeTab === 'graph'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-blue-600 hover:bg-blue-50 disabled:hover:bg-white'
-                }`}
-              >
-                グラフ
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 第2行 */}
-        <div className="flex items-center gap-3">
-          {/* 拡売費集計対象選択 */}
-          <div className="flex items-center gap-2">
-            <label
-              className={`${FORM_LABEL_CLASS} whitespace-nowrap w-35 px-2 py-1`}
-            >
-              拡売費集計対象選択
-            </label>
-            <RadioGroup
-              defaultValue="target-month"
-              className="flex items-center gap-4"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="target-month" id="target-month" />
-                <Label
-                  htmlFor="target-month"
-                  className="cursor-pointer text-sm font-normal"
-                >
-                  対象月
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="posting-month" id="posting-month" />
-                <Label
-                  htmlFor="posting-month"
-                  className="cursor-pointer text-sm font-normal"
-                >
-                  計上月
-                </Label>
-              </div>
-            </RadioGroup>
-          </div>
-
-          {/* 拡売費の集計：A口のみチェックボックス（チェックで拡売費A口2費目のみ集計） */}
-          <div className="flex items-center gap-2">
-            <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-              拡売費の集計
-            </label>
-            <Checkbox
-              id="a-only-promo"
-              checked={isAOnlyPromo}
-              onCheckedChange={(checked) => setIsAOnlyPromo(checked === true)}
-            />
-            <Label
-              htmlFor="a-only-promo"
-              className="cursor-pointer text-sm font-normal whitespace-nowrap"
-            >
-              A口のみ
-            </Label>
-          </div>
-
-          {/* 表示単位トグル（円／千円） */}
-          <div className="flex items-center gap-2">
-            <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-              表示単位
-            </label>
             <SegmentToggle
-              ariaLabel="表示単位"
+              ariaLabel="シミュレーション（集計）の表示"
               options={[
-                { value: 'yen', label: '円' },
-                { value: 'thousand', label: '千円' },
+                { value: 'detail', label: '詳細' },
+                { value: 'graph', label: 'グラフ' },
               ]}
-              value={displayUnit}
-              onChange={setDisplayUnit}
+              value={activeTab}
+              onChange={setActiveTab}
             />
-          </div>
-        </div>
+          </fieldset>
+          {/* 対象期間合計／企画単位集計の切替（詳細・グラフで同じ選択を使う。以前は本文のアイコン付きタブ） */}
+          <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
+          <SegmentToggle
+            ariaLabel="集計の切り口"
+            options={[
+              { value: 'monthly', label: '対象期間合計' },
+              { value: 'campaign', label: '企画単位集計' },
+              ...(showCumulativeYearly
+                ? [
+                    { value: 'cumulative', label: '累計' },
+                    { value: 'yearly', label: '年間' },
+                  ]
+                : []),
+            ]}
+            value={detailTableTab}
+            onChange={setDetailTableTab}
+          />
+          <HeaderDivider />
+          <PlanAggDisplayUnitToggle
+            value={displayUnit}
+            onChange={setDisplayUnit}
+          />
+        </>
+      }
+    >
+      {/* 本文の先頭：条件の帯（対象期間・集計対象・拡売費集計対象・拡売費の集計。手売りの販売計画(集計)と同じ帯） */}
+      <div className="px-4 pt-3 pb-3">
+        <PlanAggregationConditionBar
+          leading={
+            <SimulationPeriodPicker
+              fromId={AGGREGATION_PERIOD_FROM_ID}
+              ariaLabelPrefix="集計の対象期間"
+              shouldAllowPastMonths
+              fromPeriod={fromPeriod}
+              toPeriod={toPeriod}
+              onFromPeriodChange={onFromPeriodChange}
+              onToPeriodChange={onToPeriodChange}
+            />
+          }
+          isAggTargetSpecified={false}
+          aggFilterPaneOpen={showAggFilterPane}
+          onToggleAggFilterPane={handleToggleAggFilterPane}
+          expenseMonthBasis={expenseMonthBasis}
+          onExpenseMonthBasisChange={setExpenseMonthBasis}
+          isAOnlyPromo={isAOnlyPromo}
+          onAOnlyPromoChange={setIsAOnlyPromo}
+        />
       </div>
 
       {/* タブ内容（集計対象設定は画面右ペインで開く） */}
@@ -2023,43 +1966,6 @@ export function SimulationAggregationPane({
               onValueChange={setDetailTableTab}
               className="w-full"
             >
-              <TabsList
-                className={`grid w-full grid-cols-2 mb-4 bg-transparent p-0 h-auto gap-1`}
-              >
-                <TabsTrigger
-                  value="monthly"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span className="font-medium">対象期間合計</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="campaign"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <ClipboardList className="w-4 h-4" />
-                  <span className="font-medium">企画単位集計</span>
-                </TabsTrigger>
-                {showCumulativeYearly && (
-                  <>
-                    <TabsTrigger
-                      value="cumulative"
-                      className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                    >
-                      <TrendingUp className="w-4 h-4" />
-                      <span className="font-medium">累計</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="yearly"
-                      className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                    >
-                      <CalendarRange className="w-4 h-4" />
-                      <span className="font-medium">年間</span>
-                    </TabsTrigger>
-                  </>
-                )}
-              </TabsList>
-
               <TabsContent value="monthly">
                 {renderChartPatternSection(
                   'mx-4',
@@ -2149,43 +2055,6 @@ export function SimulationAggregationPane({
               onValueChange={setDetailTableTab}
               className="w-full"
             >
-              <TabsList
-                className={`grid w-full grid-cols-2 mb-4 bg-transparent p-0 h-auto gap-1`}
-              >
-                <TabsTrigger
-                  value="monthly"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span className="font-medium">対象期間合計</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="campaign"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <ClipboardList className="w-4 h-4" />
-                  <span className="font-medium">企画単位集計</span>
-                </TabsTrigger>
-                {showCumulativeYearly && (
-                  <>
-                    <TabsTrigger
-                      value="cumulative"
-                      className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                    >
-                      <TrendingUp className="w-4 h-4" />
-                      <span className="font-medium">累計</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="yearly"
-                      className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                    >
-                      <CalendarRange className="w-4 h-4" />
-                      <span className="font-medium">年間</span>
-                    </TabsTrigger>
-                  </>
-                )}
-              </TabsList>
-
               <TabsContent value="monthly">
                 <style>{`
                       .sales-plan-aggregation-monthly .ag-cell-right {

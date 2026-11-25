@@ -16,7 +16,14 @@ type CodeKey =
   | 'officeCode'
   | 'terminalOrgCode'
   | 'salesRepCode';
-type PlanRowWithoutCodes = Omit<SalesPlanData, CodeKey>;
+/** コードを振る前の三次店・一次店の組み合わせ */
+type StoreDetailWithoutCodes = Omit<
+  StoreDetail,
+  'tertiaryStoreCode' | 'primaryStoreCode'
+>;
+type PlanRowWithoutCodes = Omit<SalesPlanData, CodeKey | 'storeDetails'> & {
+  storeDetails?: StoreDetailWithoutCodes[];
+};
 
 // 名称からコードを決める。組織（事業場・末端組織・作成者）は組織階層マスタのコード（検索条件と同じ）、
 // マスタに無い名称と取引先・担当エリアは、出てきた順に番号を振る（同じ名称は同じコード）。名称が空ならコードも空
@@ -43,17 +50,29 @@ const withCodes = (): ((row: PlanRowWithoutCodes) => SalesPlanData) => {
   const office = createCoder(10000690, 8, ORG_ITEMS.office);
   const terminalOrg = createCoder(10005090, 8, ORG_ITEMS.terminalOrg);
   const salesRep = createCoder(5172790, 7, ORG_ITEMS.salesRep);
-  return (row) => ({
-    ...row,
-    retailerCode: retailer(row.retailer),
-    tertiaryStoreCode: tertiaryStore(row.tertiaryStore),
-    primaryStoreCode: primaryStore(row.primaryStore),
-    tertiaryStoreCompanyCode: tertiaryStoreCompany(row.tertiaryStoreCompany),
-    areaCode: area(row.area),
-    officeCode: office(row.office),
-    terminalOrgCode: terminalOrg(row.terminalOrg),
-    salesRepCode: salesRep(row.salesRep),
-  });
+  return (row) => {
+    // 組み合わせを持つ行は、1件目（代表）の三次店・一次店のコードを行のコードにする（名前と同じく代表を出す）
+    const storeDetails = row.storeDetails?.map((d) => ({
+      ...d,
+      tertiaryStoreCode: tertiaryStore(d.tertiaryStore),
+      primaryStoreCode: primaryStore(d.primaryStore),
+    }));
+    const representative = storeDetails?.[0];
+    return {
+      ...row,
+      storeDetails,
+      retailerCode: retailer(row.retailer),
+      tertiaryStoreCode:
+        representative?.tertiaryStoreCode ?? tertiaryStore(row.tertiaryStore),
+      primaryStoreCode:
+        representative?.primaryStoreCode ?? primaryStore(row.primaryStore),
+      tertiaryStoreCompanyCode: tertiaryStoreCompany(row.tertiaryStoreCompany),
+      areaCode: area(row.area),
+      officeCode: office(row.office),
+      terminalOrgCode: terminalOrg(row.terminalOrg),
+      salesRepCode: salesRep(row.salesRep),
+    };
+  };
 };
 
 // サンプルデータ（100件＋ダミー行）
@@ -164,7 +183,7 @@ export function generateSampleData(): SalesPlanData[] {
     const primaryStore = primaryStores[i % primaryStores.length];
 
     // 三次店・一次店の組み合わせデータを条件に応じて追加
-    let storeDetails: StoreDetail[] | undefined = undefined;
+    let storeDetails: StoreDetailWithoutCodes[] | undefined = undefined;
 
     // 対象年月202603 & ファミリーマート
     if (targetMonth === '202603' && retailer === 'ファミリーマート') {

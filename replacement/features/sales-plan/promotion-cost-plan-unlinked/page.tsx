@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { requestConfirm } from '@/components/ui/confirm-dialog';
+import { NAVIGATION_DISCARD_CONFIRM } from '@/constants/discardConfirm';
+import { usePlanTargetMonthGuard } from '@/features/sales-plan/shared/plan-detail/usePlanTargetMonthGuard';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 import { addMonths } from '@/utils/common/yearMonth';
 import { SearchPane } from './components/SearchPane';
@@ -64,8 +66,6 @@ const requiredMsg = (fields: string[]): string =>
 // 共通モジュール utils/common/nonProductExpenseForm に集約（単一ソース）。
 
 export default function PromotionCostPlanUnlinked() {
-  // 画面移動（戻る）の確認ダイアログ表示状態
-  const [isBackConfirmShown, setIsBackConfirmShown] = useState(false);
   // フッターのコメント入力（差戻し理由など）
   const [commentInput, setCommentInput] = useState('');
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
@@ -86,7 +86,10 @@ export default function PromotionCostPlanUnlinked() {
     useState<NonProductExpenseData | null>(null);
 
   // 対象年月（基本情報の検索条件）。コピー元の下ペインの対象期間と共有する。
-  const [targetYearMonth, setTargetYearMonth] = useState('2025/10');
+  // 切替は、何か入力していれば確認してから行う。入力の有無は activity（画面の本文を囲む要素で見張る）
+  //（UI/UX分科会 第2回 決定5 → usePlanTargetMonthGuard）
+  const { targetYearMonth, handleTargetYearMonthChange, activity } =
+    usePlanTargetMonthGuard();
   // 拡売費計画(コピー元)の対象年月（下ペインの見出しの行で選ぶ）
   const [referencePeriod, setReferencePeriod] =
     usePlanReferencePeriod(targetYearMonth);
@@ -194,7 +197,11 @@ export default function PromotionCostPlanUnlinked() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    // 画面の本文（右ペイン・下ペイン・フッターを含む）での入力を見張る（入力があれば対象年月の切替で確認を出す）
+    <div
+      className="flex h-full w-full overflow-hidden bg-gray-100"
+      {...activity.captureHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -211,7 +218,7 @@ export default function PromotionCostPlanUnlinked() {
                 </h2>
                 <SearchPane
                   targetYearMonth={targetYearMonth}
-                  onChangeTargetYearMonth={setTargetYearMonth}
+                  onChangeTargetYearMonth={handleTargetYearMonthChange}
                 />
               </section>
 
@@ -273,6 +280,8 @@ export default function PromotionCostPlanUnlinked() {
                   exp1Creator: CURRENT_USER_NAME,
                 },
               ]);
+              // 拡売費計画へ行を足すため入力ありにする（コピーボタン・ダブルクリックは入力のイベントが起きない）
+              activity.markEdited();
               toast.success('参照表からコピーしました。');
             }}
           />
@@ -289,7 +298,8 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline"
-                onClick={() => setIsBackConfirmShown(true)}
+                // 画面移動（戻る）の確認：入力中データの破棄を確認する
+                onClick={() => void requestConfirm(NAVIGATION_DISCARD_CONFIRM)}
               >
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
@@ -346,6 +356,8 @@ export default function PromotionCostPlanUnlinked() {
                 onClick={() => {
                   // 保存したら拡売費計画の帯（コピー・追加由来）と編集セルの強調を消す
                   expenseGridRef.current?.clearSavedMarks?.();
+                  // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
+                  activity.reset();
                   toast.success('販売計画を保存しました。');
                 }}
               >
@@ -503,16 +515,6 @@ export default function PromotionCostPlanUnlinked() {
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
         items={COMMENT_HISTORY_DATA}
-      />
-
-      {/* 戻る（画面移動）の確認: 入力中データの破棄を確認する */}
-      <ConfirmDialog
-        open={isBackConfirmShown}
-        title="画面移動の確認"
-        confirmLabel="移動"
-        description="入力中のデータが破棄されます。本当によろしいですか？"
-        onConfirm={() => setIsBackConfirmShown(false)}
-        onCancel={() => setIsBackConfirmShown(false)}
       />
     </div>
   );

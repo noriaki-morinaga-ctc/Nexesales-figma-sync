@@ -36,6 +36,7 @@ import {
 } from '@/mocks/payment/payment-detail-with-invoice/paymentDetail';
 import type { SplitOutTotal } from '@/utils/payment/payment-detail/additionalEntrySplit';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -705,42 +706,58 @@ export function AggregationPane({
       open={isOpen}
       onOpenChange={setIsOpen}
       className="mb-4"
-      headerActions={
-        /* 詳細／分割（IN）／振替（IN） トグル。詳細＝支払No.、分割（IN）・振替（IN）＝他部門から
-           分割・振替を受けた経費明細（受領側であることが分かるよう表示名に「（IN）」を付す）。 */
-        <div className="flex shrink-0 overflow-hidden rounded-lg border-2 border-blue-600">
-          <button
-            onClick={() => onSummaryTabChange?.('詳細')}
-            className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-              summaryTab === '詳細'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-blue-600 hover:bg-blue-50'
-            }`}
-          >
-            詳細
-          </button>
-          <div className="w-px bg-blue-600" />
-          <button
-            onClick={() => onSummaryTabChange?.('分割')}
-            className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-              summaryTab === '分割'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-blue-600 hover:bg-blue-50'
-            }`}
-          >
-            分割（IN）
-          </button>
-          <div className="w-px bg-blue-600" />
-          <button
-            onClick={() => onSummaryTabChange?.('振替')}
-            className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-              summaryTab === '振替'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-blue-600 hover:bg-blue-50'
-            }`}
-          >
-            振替（IN）
-          </button>
+      titleActions={
+        // 表示の切替はタイトル行の左（→ 02 §6）。
+        // 詳細／分割（IN）／振替（IN）：詳細＝支払No.、分割（IN）・振替（IN）＝他部門から分割・振替を受けた経費明細
+        // （受領側であることが分かるよう表示名に「（IN）」を付す）。
+        // 詳細のときだけ、補助項目の表示切替と表示単位（円／千円）を並びの最後に置く。
+        <div className="flex shrink-0 items-center gap-2">
+          <SegmentToggle
+            ariaLabel="支払情報サマリの表示"
+            className="shrink-0"
+            options={[
+              { value: '詳細', label: '詳細' },
+              { value: '分割', label: '分割（IN）' },
+              { value: '振替', label: '振替（IN）' },
+            ]}
+            value={summaryTab}
+            onChange={(tab) => onSummaryTabChange?.(tab)}
+          />
+          {summaryTab === '詳細' && (
+            <>
+              <HeaderDivider />
+              {/* 補助項目（納品金額・支払NET売上高・センターフィ額・社外売上高）の表示切替。
+                  計画詳細(マージン率固定・NET入力)の販売計画(集計)詳細タブと同テーマ・同挙動。 */}
+              <button
+                type="button"
+                onClick={() => setIsFoldedShown((prev) => !prev)}
+                aria-pressed={isFoldedShown}
+                aria-label={isFoldedShown ? '補助項目を隠す' : '補助項目を表示'}
+                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50"
+              >
+                {isFoldedShown ? (
+                  <Minus className="h-4 w-4" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                {isFoldedShown ? '補助項目を隠す' : '補助項目を表示'}
+              </button>
+              {/* 表示単位（円／千円）。金額行のみ千円換算する。 */}
+              <HeaderDivider />
+              <span className="text-sm text-blue-900 whitespace-nowrap font-bold">
+                表示単位
+              </span>
+              <SegmentToggle
+                ariaLabel="表示単位"
+                options={[
+                  { value: 'yen', label: '円' },
+                  { value: 'thousand', label: '千円' },
+                ]}
+                value={displayUnit}
+                onChange={setDisplayUnit}
+              />
+            </>
+          )}
         </div>
       }
     >
@@ -755,7 +772,7 @@ export function AggregationPane({
           </div>
         ) : (
           <div className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div className="mb-2 flex items-center">
               {/* 函数の切り出し表示。実販・支払とその差は全員が最初に見る値のため、
                   表とは別に常に見える位置へ抜き出す。
                   カードの体裁は分割（IN）・振替（IN）の「合計金額」サマリーバーと統一する。 */}
@@ -781,43 +798,6 @@ export function AggregationPane({
                       </span>
                     </div>
                   ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                {/* 補助項目（納品金額・支払NET売上高・センターフィ額・社外売上高）の表示切替。
-                    計画詳細(マージン率固定・NET入力)の販売計画(集計)詳細タブと同テーマ・同挙動。 */}
-                <button
-                  type="button"
-                  onClick={() => setIsFoldedShown((prev) => !prev)}
-                  aria-pressed={isFoldedShown}
-                  aria-label={
-                    isFoldedShown ? '補助項目を隠す' : '補助項目を表示'
-                  }
-                  className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50"
-                >
-                  {isFoldedShown ? (
-                    <Minus className="h-4 w-4" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  {isFoldedShown ? '補助項目を隠す' : '補助項目を表示'}
-                </button>
-
-                {/* 表示単位トグル（円／千円）。金額行のみ千円換算する。 */}
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
-                    表示単位
-                  </label>
-                  <SegmentToggle
-                    ariaLabel="表示単位"
-                    options={[
-                      { value: 'yen', label: '円' },
-                      { value: 'thousand', label: '千円' },
-                    ]}
-                    value={displayUnit}
-                    onChange={setDisplayUnit}
-                  />
                 </div>
               </div>
             </div>

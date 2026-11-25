@@ -35,6 +35,7 @@ import {
 const MARGIN_RATE_FIXED_PATTERN: PlanDetailPattern = {
   screenTitle: '計画詳細(マージン率固定・NET入力)',
   tradingSystem: 'マージン率固定',
+  simulationMenuId: 'sales-plan-simulation-margin-rate-fixed',
   planPattern: 'marginRateFixed',
   aggExpandStateKey: 'PlanMarginNet.agg',
   commentFieldId: 'sales-plan-retail-comment',

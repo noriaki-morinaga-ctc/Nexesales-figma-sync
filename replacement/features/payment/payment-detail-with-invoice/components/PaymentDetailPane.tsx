@@ -14,7 +14,10 @@ import {
   toSlashYearMonth,
 } from '@/utils/payment/payment-detail/paymentScheduleDate';
 import { BASIC_INFO } from '@/features/payment/shared/payment-detail/AdditionalPaymentBasicInfoPane';
-import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  FORM_LABEL_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+} from '@/styles/commonStyles';
 import { valueOrEmpty } from '@/components/ui/empty-value';
 import {
   PaymentAmountBreakdownTable,
@@ -271,7 +274,7 @@ export const PaymentDetailPane = forwardRef<
     >
       <div className="p-4">
         {/* 1行目: 支払先 / ステータス（支払回数はタブバー直下へ移動） */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 支払先（単一選択・コード/名称で検索・2列分結合） */}
           <div className="flex items-center gap-2 col-span-2">
             <label
@@ -304,14 +307,14 @@ export const PaymentDetailPane = forwardRef<
         </div>
 
         {/* 2行目: 請求方法 */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
           <div className="col-span-2">
             {renderLabelField('請求方法', initial.billingMethod)}
           </div>
         </div>
 
         {/* 3行目: 発生日 / 計上年月 / 拡売費支払予定日 / 申請日 */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 発生日（カレンダー付）。選べるのは対象年月内（未来日も可 → 第36回 決定事項9）。 */}
           <div className="flex items-center gap-2">
             <label

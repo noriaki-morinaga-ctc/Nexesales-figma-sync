@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { readStoredJson, writeStoredJson } from '@/utils/common/browserStorage';
 
 // ===== お知らせ 共有 in-memory ストア（モック・バックエンドなし） =====
-// お知らせメンテ画面(NoticeAdminScreen)が使用する（TOP画面との共有は未対応）。
+// お知らせメンテ画面(NoticeAdminScreen)とTOP画面(TopDashboard)が共有する（TOPは「公開中」のみ表示）。
 // 本文の描画・シリアライズロジックは components/NoticeBody.tsx に集約（本ファイルは再エクスポートのみ）。
 
 // 新商品サンプル用の商品写真（三ツ矢トロピカルMix）。base64 埋め込みはせず public 配下の画像を参照する（→ 07）。
@@ -81,6 +81,10 @@ export const displayStatus = (
   if (n.endAt && n.endAt < NOW_STR) return 'ended';
   return 'open';
 };
+
+// 一般画面（TOP）に出すのは「公開中」のみ
+export const isNoticeVisible = (n: NoticeItem): boolean =>
+  !n.deleted && displayStatus(n) === 'open';
 
 // ===== 本文レンダリング・ヘルパ（実体は components/NoticeBody に集約・再エクスポート） =====
 export {

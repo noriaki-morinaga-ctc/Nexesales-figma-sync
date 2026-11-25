@@ -65,6 +65,7 @@ import {
 } from '@/utils/common/comboFieldOptions';
 import type { ProductData } from '@/types/simulation';
 import { parseSimMetric } from '@/utils/sales-plan/simulation/simulationMetricFormat';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 拡売費の管理コード／施策コードの全候補（管理区分・施策区分で絞り込んで使う）
 const MGMT_CODE_LIST = EXPENSE_MANAGEMENT_CODE_OPTIONS.map((o) => o.value);
@@ -599,7 +600,7 @@ export const buildSimulationDetailColumnParts = ({
           return true;
         },
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassCodeComboOptions(),
           placeholder: '管理区分を選択',
@@ -614,7 +615,7 @@ export const buildSimulationDetailColumnParts = ({
         cellStyle: yellowCellStyle,
         editable: baseEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
           placeholder: '管理区分名称を選択',
@@ -629,7 +630,7 @@ export const buildSimulationDetailColumnParts = ({
         cellStyle: yellowCellStyle,
         editable: baseEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // 管理区分が選択済みなら該当する管理コードのみに絞り込む
         cellEditorParams: (params: any) => {
           const cls = params.data[`${prefix}ManagementClass`];
@@ -661,7 +662,7 @@ export const buildSimulationDetailColumnParts = ({
           return true;
         },
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => {
           const cls = params.data[`${prefix}ManagementClass`];
           return {
@@ -691,7 +692,7 @@ export const buildSimulationDetailColumnParts = ({
           return true;
         },
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassCodeComboOptions(),
           placeholder: '施策区分を選択',
@@ -706,7 +707,7 @@ export const buildSimulationDetailColumnParts = ({
         cellStyle: yellowCellStyle,
         editable: baseEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
           placeholder: '施策区分名称を選択',
@@ -721,7 +722,7 @@ export const buildSimulationDetailColumnParts = ({
         cellStyle: yellowCellStyle,
         editable: baseEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // 施策区分が選択済みなら該当する施策コードのみに絞り込む
         cellEditorParams: (params: any) => {
           const cls = params.data[`${prefix}CampaignClass`];
@@ -752,7 +753,7 @@ export const buildSimulationDetailColumnParts = ({
           return true;
         },
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => {
           const cls = params.data[`${prefix}CampaignClass`];
           return {

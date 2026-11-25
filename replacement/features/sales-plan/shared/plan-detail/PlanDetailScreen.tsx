@@ -15,9 +15,18 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { usePlanTargetMonthGuard } from '@/features/sales-plan/shared/plan-detail/usePlanTargetMonthGuard';
 import { PlanSearchPane } from '@/features/sales-plan/shared/plan-detail/PlanSearchPane';
 import { PlanAggregationPane } from '@/features/sales-plan/shared/plan-detail/PlanAggregationPane';
 import { PLAN_DETAIL_SECTION_OPTIONS } from '@/features/sales-plan/shared/plan-detail/PlanDetailHeaderMenus';
+import { PlanDetailCardMenus } from '@/features/sales-plan/shared/plan-detail/PlanDetailCardMenus';
+import { CostAxisToggle } from '@/features/sales-plan/shared/plan-detail/CostAxisToggle';
+import { PLAN_CARD_TITLE_CLASS } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
+import {
+  canViewActualCost,
+  resolveCostAxis,
+  type CostAxis,
+} from '@/utils/sales-plan/common/costUnitPrice';
 import { countDetailItems } from '@/features/sales-plan/shared/common/countDetailItems';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import {
@@ -126,7 +135,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
   const [activeTab, setActiveTab] = useState<string>('sales-detail');
-  // 汎用確認ダイアログ（戻る・遷移・対象年月変更・右ペイン更新で共通利用）
+  // 汎用確認ダイアログ（戻る・遷移・右ペイン更新で共通利用。対象年月変更は usePlanTargetMonthGuard）
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -134,14 +143,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
     confirmLabel: string;
     onConfirm: () => void;
   } | null>(null);
-  // 「入力中のデータがリセットされます」確認を出して onOk を実行する（対象年月変更等）
-  const requestResetConfirm = (onOk: () => void, title = '確認') =>
-    setConfirmState({
-      title,
-      description: '入力中のデータがリセットされます。本当によろしいですか？',
-      confirmLabel: '変更',
-      onConfirm: onOk,
-    });
   // 画面遷移（戻る・年間計画／シミュレーション）の確認。入力中データの破棄を確認する
   const requestDiscardConfirm = (onOk: () => void) =>
     setConfirmState({
@@ -162,6 +163,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
 
   // 販売計画(詳細)コピー用
   const detailTableRef = useRef<PlanDetailTableHandle>(null);
+  // 函数反映の前年実績比（%）。入力欄はカードのタイトル行の一括操作（拡売費計画へ切り替えても残す）
+  const [casePlanPercentage, setCasePlanPercentage] = useState('100');
   // 拡売費グリッドへの行操作ハンドル（追加/コピー/編集/削除を反映）
   const expenseGridRef = useRef<NonProductExpenseGridHandle>(null);
 
@@ -182,7 +185,10 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
     useState<NonProductExpenseData | null>(null);
 
   // 対象年月（販売計画エリアの検索条件）。集計エリアと共有し、集計値を動的に駆動する。
-  const [targetYearMonth, setTargetYearMonth] = useState('2025/10');
+  // 切替は、何か入力していれば確認してから行う。入力の有無は activity（画面の本文を囲む要素で見張る）
+  //（UI/UX分科会 第2回 決定5 → usePlanTargetMonthGuard）
+  const { targetYearMonth, handleTargetYearMonthChange, activity } =
+    usePlanTargetMonthGuard();
   // 拡売費計画(コピー元)の対象年月（下ペインの見出しの行で選ぶ）
   const [referencePeriod, setReferencePeriod] =
     usePlanReferencePeriod(targetYearMonth);
@@ -358,6 +364,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   // 販売計画(集計)の「集計対象設定」右ペイン。他の右ペインと排他表示するため親で管理する。
   // （集計単位①②・除外ペアの値は集計コンポーネント側で保持するため開閉しても失われない）
   const [isAggFilterPaneShown, setIsAggFilterPaneShown] = useState(false);
+  // 原価軸（補足2-3）。販売計画(集計)と開閉カード「販売計画」のタイトル行の切替で連動させる（UI/UX分科会 第2回 決定7・決定9）
+  const [costAxis, setCostAxis] = useState<CostAxis>('transfer');
 
   // 右ペインの折り畳み（付箋）状態。右ペインは常に1つのみ表示するため画面で1つ保持する。
   const [isPaneCollapsed, setIsPaneCollapsed] = useState(false);
@@ -552,11 +560,60 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
       }))}
       value={activeTab}
       onChange={setActiveTab}
+      // 画面でいちばん大事な切替のため大きい版（商品区分の切替の約1.5倍。Figma コメント #68・UI/UX UX-144）
+      size="lg"
+    />
+  );
+
+  // 前月計画コピー・本部計画コピーの右ペインを開く。ペインは販売計画(詳細)の表が持つため、
+  // 拡売費計画を表示中に押したときは販売計画(詳細)へ切り替えてから開く
+  const handleOpenCopyPane = (mode: 'plan' | 'headquarters') => {
+    const isShown = copyPaneMode === mode && activeTab === 'sales-detail';
+    setActiveTab('sales-detail');
+    togglePane(isShown, () => setCopyPaneMode(mode));
+  };
+
+  // 開閉カード「販売計画」のタイトル行の右に置く一括操作・率設定・関連画面（UI/UX分科会 第2回 決定3・4）
+  const cardMenus = (
+    <PlanDetailCardMenus
+      pattern={pattern}
+      onOpenCopyPane={handleOpenCopyPane}
+      casePlanPercentage={casePlanPercentage}
+      onCasePlanPercentageChange={setCasePlanPercentage}
+      onApplyCasePlan={() =>
+        detailTableRef.current?.requestApplyCasePlan(casePlanPercentage)
+      }
+      isSalesDetailShown={activeTab === 'sales-detail'}
+      rateValues={{
+        fixedMargin: fixedMarginAvg,
+        annualContract: annualContractAvg,
+        centerFee: centerFeeAvg,
+        incentive: wholesaleIncentiveAvg,
+      }}
+      onOpenRate={{
+        fixedMargin: () =>
+          togglePane(isFixedMarginPaneShown, () =>
+            setIsFixedMarginPaneShown(true)
+          ),
+        annualContract: handleOpenAnnualContract,
+        centerFee: handleOpenCenterFee,
+        incentive: handleOpenWholesaleIncentive,
+      }}
+      isNavigationDisabled={planData.isAfterTradingSystemChange(
+        targetYearMonth
+      )}
+      onNavigate={(menuId, params) =>
+        requestDiscardConfirm(() => navigate(menuId, params))
+      }
     />
   );
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    // 画面の本文（右ペイン・下ペイン・フッターを含む）での入力を見張る（入力があれば対象年月の切替で確認を出す）
+    <div
+      className="flex h-full w-full overflow-hidden bg-gray-100"
+      {...activity.captureHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -576,17 +633,16 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   showSummaryWhenCollapsed
                   basicInfo={planData.basicInfo}
                   targetYearMonth={targetYearMonth}
-                  onChangeTargetYearMonth={(v) =>
-                    requestResetConfirm(
-                      () => setTargetYearMonth(v),
-                      '対象年月変更の確認'
-                    )
-                  }
+                  onChangeTargetYearMonth={handleTargetYearMonthChange}
                 />
               </section>
 
-              {/* 販売計画(集計)エリア */}
-              <section aria-labelledby="aggregation-heading" className="mb-6">
+              {/* 販売計画(集計)エリア。表示単位・集計対象設定などは表示の切替のため、入力として数えない */}
+              <section
+                aria-labelledby="aggregation-heading"
+                className="mb-6"
+                {...activity.ignoreHandlers}
+              >
                 <h2 id="aggregation-heading" className="sr-only">
                   販売計画(集計)
                 </h2>
@@ -604,13 +660,28 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   expandStateKey={pattern.aggExpandStateKey}
                   // 年間集計・拡売費集計タブも基本情報の対象年月を基準月にする
                   linkTotalTabsToTargetMonth
+                  costAxis={costAxis}
+                  onCostAxisChange={setCostAxis}
                 />
               </section>
 
               {/* タブ切り替え: 販売計画(詳細) / 拡売費計画 */}
               <section ref={referenceScrollRef}>
-                {/* 販売計画(詳細)／拡売費計画のタブと中身を1枚の影付きの開閉カードに入れる（→ 05「白カード」・UX-065） */}
-                <CollapsibleCard title="販売計画" className="mb-4">
+                {/* 販売計画(詳細)／拡売費計画のタブと中身を1枚の影付きの開閉カードに入れる（→ 05「白カード」・UX-065）。
+                    一括操作・率設定・関連画面はタイトル行の右に出す（どちらを表示していても同じ。UI/UX分科会 第2回 決定3・4）。
+                    原価軸の切替はタイトルのすぐ右に置き、販売計画(集計)のタイトル行の原価軸と縦にそろえて連動させる
+                    （タイトルの幅を PLAN_CARD_TITLE_CLASS でそろえる。決定7・決定9・UX-134） */}
+                <CollapsibleCard
+                  title="販売計画"
+                  className="mb-4"
+                  titleClassName={PLAN_CARD_TITLE_CLASS}
+                  titleActions={
+                    canViewActualCost() ? (
+                      <CostAxisToggle value={costAxis} onChange={setCostAxis} />
+                    ) : undefined
+                  }
+                  headerActions={cardMenus}
+                >
                   <div className="p-4">
                     {/* 販売計画(詳細)／拡売費計画の切替は、横いっぱいのタブにせず、それぞれの見出しの行の先頭に
                         SegmentToggle で置く（UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus） */}
@@ -618,53 +689,12 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                       <DetailTable
                         ref={detailTableRef}
                         sectionSwitch={sectionSwitch}
-                        isPlanNavigationDisabled={planData.isAfterTradingSystemChange(
-                          targetYearMonth
-                        )}
-                        onNavigate={(menuId) =>
-                          // 年間計画作成の基本情報を本画面と一致させるため取引制度を渡す
-                          navigate(
-                            menuId,
-                            menuId === 'annual-plan-creation'
-                              ? { tradingSystem: pattern.tradingSystem }
-                              : undefined
-                          )
-                        }
-                        onOpenFixedMargin={() =>
-                          togglePane(isFixedMarginPaneShown, () =>
-                            setIsFixedMarginPaneShown(true)
-                          )
-                        }
                         onOpenAddDetail={handleOpenAddDetail}
                         onDeleteDetail={handleDeleteDetail}
-                        onOpenAnnualContract={handleOpenAnnualContract}
-                        onOpenCenterFee={handleOpenCenterFee}
-                        onOpenWholesaleIncentive={handleOpenWholesaleIncentive}
                         copyPaneMode={copyPaneMode}
-                        onOpenPlanCopy={() =>
-                          togglePane(copyPaneMode === 'plan', () =>
-                            setCopyPaneMode('plan')
-                          )
-                        }
-                        onOpenHeadquartersCopy={
-                          pattern.hasHeadquartersCopy
-                            ? () =>
-                                togglePane(
-                                  copyPaneMode === 'headquarters',
-                                  () => setCopyPaneMode('headquarters')
-                                )
-                            : undefined
-                        }
                         onCloseCopyPane={() => setCopyPaneMode(null)}
-                        fixedMarginAvg={
-                          pattern.showFixedMarginRate
-                            ? fixedMarginAvg
-                            : undefined
-                        }
-                        annualContractAvg={annualContractAvg}
-                        centerFeeAvg={centerFeeAvg}
-                        wholesaleIncentiveAvg={wholesaleIncentiveAvg}
                         onRowsChange={handleDetailRowsChange}
+                        costAxis={resolveCostAxis(costAxis)}
                       />
                     )}
 
@@ -689,36 +719,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                         }
                         onRowsChange={handleExpenseRowsChange}
                         rateLinkedRows={rateLinkedExpenseRows}
-                        // 拡売費計画タブにも右ペインを開くリンクを出す（9/29 第35回 決定事項10・課題1780）
-                        rateLinks={[
-                          {
-                            label: '年契基本分',
-                            value: annualContractAvg,
-                            onClick: handleOpenAnnualContract,
-                          },
-                          {
-                            label: 'センターフィ',
-                            value: centerFeeAvg,
-                            onClick: handleOpenCenterFee,
-                          },
-                          {
-                            label: '取組強化マージン',
-                            value: wholesaleIncentiveAvg,
-                            onClick: handleOpenWholesaleIncentive,
-                          },
-                          ...(pattern.showFixedMarginRate
-                            ? [
-                                {
-                                  label: '固定マージン率',
-                                  value: fixedMarginAvg,
-                                  onClick: () =>
-                                    togglePane(isFixedMarginPaneShown, () =>
-                                      setIsFixedMarginPaneShown(true)
-                                    ),
-                                },
-                              ]
-                            : []),
-                        ]}
                         onRateLinkedPostingMonthChange={
                           handleRateLinkedPostingMonthChange
                         }
@@ -765,6 +765,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   exp1Creator: currentUserName,
                 },
               ]);
+              // 拡売費計画へ行を足すため入力ありにする（コピーボタン・ダブルクリックは入力のイベントが起きない）
+              activity.markEdited();
               toast.success('参照表からコピーしました。');
             }}
           />
@@ -847,6 +849,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   // 保存したら明細コピー・明細追加の帯と編集セルの強調を消す
                   detailTableRef.current?.clearSavedMarks();
                   expenseGridRef.current?.clearSavedMarks?.();
+                  // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
+                  activity.reset();
                   toast.success('販売計画を保存しました。');
                   if (saveNotice) toast.warning(saveNotice);
                 }}

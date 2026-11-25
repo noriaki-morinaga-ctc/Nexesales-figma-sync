@@ -11,17 +11,22 @@ interface LabelFieldProps {
   // ラベルのクラス。基本情報エリアは計画一覧の検索条件と同じ SEARCH_LABEL_CLASS を渡す（→ 05）。
   // 省略時は支払情報エリア・ペインの従来の体裁（w-36・右寄せ）。
   labelClassName?: string;
+  // 値の箱の高さ。基本情報エリアは DISPLAY_VALUE_HEIGHT_CLASS（min-h-7）を渡す（UX-131）。
+  valueHeightClassName?: string;
 }
 
 export function LabelField({
   label,
   value,
   labelClassName = `${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`,
+  valueHeightClassName = 'h-8',
 }: LabelFieldProps) {
   return (
     <div className="flex items-center gap-2">
       <label className={labelClassName}>{label}</label>
-      <span className="h-8 flex items-center text-sm text-gray-900">
+      <span
+        className={`${valueHeightClassName} flex items-center text-sm text-gray-900`}
+      >
         {/* 値が無いときはグレーの「-」（→ 05 値が空の項目・UX-068） */}
         {valueOrEmpty(value)}
       </span>

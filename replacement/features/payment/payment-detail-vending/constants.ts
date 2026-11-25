@@ -33,6 +33,7 @@ import {
   SplitCollapseHeader,
   SplitCollapseCellRenderer,
 } from './components/SplitCollapseCells';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 支払確認ダイアログのメッセージ（不変のためモジュール定数として保持・レンダー毎の再生成を避ける）
 export const CONFIRM_MESSAGE_MAP: Record<
@@ -652,7 +653,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       ...COMBO_CELL_EDITOR_PARAMS,
       comboOptions: AMORTIZATION_MANAGEMENT_CODE_COMBO_OPTIONS,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
@@ -667,7 +668,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       ...COMBO_CELL_EDITOR_PARAMS,
       comboOptions: AMORTIZATION_MANAGEMENT_CODE_COMBO_OPTIONS,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
@@ -683,7 +684,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
       clearable: true,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
@@ -699,7 +700,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
       clearable: true,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
@@ -715,7 +716,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       comboOptions: MEASURE_CODE_COMBO_OPTIONS,
       clearable: true,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
@@ -731,7 +732,7 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
       comboOptions: MEASURE_CODE_COMBO_OPTIONS,
       clearable: true,
     },
-    cellEditorPopup: true,
+    ...COMBO_CELL_EDITOR_POPUP,
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },

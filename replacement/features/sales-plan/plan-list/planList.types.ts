@@ -2,7 +2,9 @@
 
 /** 三次店・一次店の組み合わせ（1つの計画に複数あるときは行を開いて見せる） */
 export interface StoreDetail {
+  tertiaryStoreCode: string; // 三次店コード
   tertiaryStore: string;
+  primaryStoreCode: string; // 一次店コード
   primaryStore: string;
 }
 

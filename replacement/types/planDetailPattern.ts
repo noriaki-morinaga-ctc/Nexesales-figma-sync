@@ -11,6 +11,7 @@ import type {
 import type { MarginRate, PlanBasicInfo } from '@/types/planDetail';
 import type { NonProductExpenseData } from '@/types/nonProductExpense';
 import type { PlanPattern } from '@/utils/sales-plan/common/conditionUnitPrice';
+import type { CostAxis } from '@/utils/sales-plan/common/costUnitPrice';
 // 行の型はマージン率固定（salesPlanRetail）が NET固定（salesPlanWholesale）に EDI の項目を足したもの。
 // 骨組みは両方に共通の NET固定の型で書く。
 import type { DetailFormValues, ProductData } from '@/types/salesPlanWholesale';
@@ -49,37 +50,28 @@ export interface PlanDetailTableHandle {
   ) => { base: ProductData; plans: [string, string, string] } | null;
   // 計画保存時：明細コピー・明細追加の帯と編集セルの強調を消し、未保存状態を解除する
   clearSavedMarks: () => void;
+  // 函数反映：前年実績比（%）を表示中の商品区分の計画函数へ適用する（確認ダイアログを出し、確認後に反映）。
+  // 前年実績比の入力欄は開閉カード「販売計画」のタイトル行の一括操作にある（UI/UX分科会 第2回 決定3・4）
+  requestApplyCasePlan: (percentage: string) => void;
 }
 
-// 明細の表に親の画面が渡すもの
+// 明細の表に親の画面が渡すもの。一括操作・率設定・関連画面のメニューは親が開閉カードのタイトル行に出す
+// （→ shared/plan-detail/PlanDetailCardMenus。UI/UX分科会 第2回 決定3・4）
 export interface PlanDetailTableProps {
-  onOpenFixedMargin?: () => void;
   onOpenAddDetail?: (section: string) => void;
   onDeleteDetail?: (data: ProductData) => void;
-  onOpenAnnualContract?: () => void;
-  onOpenCenterFee?: () => void;
-  onOpenWholesaleIncentive?: () => void;
   // コピーの右ペイン（null=閉／'plan'=計画コピー／'headquarters'=本部計画コピー）。
-  // 他の右ペインと排他表示するため開閉は親が管理する。本部計画コピーはパターンの hasHeadquartersCopy のときだけ出す。
+  // 他の右ペインと排他表示するため開閉は親が管理する（開くのはカードのタイトル行の一括操作）。
   copyPaneMode?: null | 'plan' | 'headquarters';
-  onOpenPlanCopy?: () => void;
-  onOpenHeadquartersCopy?: () => void;
   onCloseCopyPane?: () => void;
-  // 各ペインで設定した値。**単位を含んだ表示用文字列**（率は `8.70%`、直接入力の金額は `123,000円`）。
-  annualContractAvg?: string;
-  centerFeeAvg?: string;
-  wholesaleIncentiveAvg?: string;
-  // 固定マージン率（各行設定値の平均）。パターンの showFixedMarginRate のときだけ表の見出しに出す
-  fixedMarginAvg?: string;
-  // 年間計画／シミュレーションへの画面遷移コールバック
-  onNavigate?: (menuId: string) => void;
-  // 年間計画・シミュレーションのボタンを非活性にするか（取引制度を変更した後の対象年月）
-  isPlanNavigationDisabled?: boolean;
   // グリッドの全明細行が変わったときに親へ通知する（販売計画(集計)の算出元）。
   // 親側は必ず useCallback で安定化したハンドラを渡すこと（毎レンダリング再生成すると無限ループになる）。
   onRowsChange?: (rows: ProductData[]) => void;
   // 見出しの行の先頭に置く「販売計画(詳細)｜拡売費計画」の切替（親が持つ。UX-106）
   sectionSwitch?: ReactNode;
+  // 原価に関係する列（売上原価・合計行の売買差益率）を表示する原価軸。権限で解決した値（resolveCostAxis）を渡す。
+  // 販売計画(集計)の原価軸と連動する（親が持つ。UI/UX分科会 第2回 決定7・決定9）。省略時は支社受渡原価
+  costAxis?: CostAxis;
 }
 
 export interface PlanDetailPattern {
@@ -87,6 +79,8 @@ export interface PlanDetailPattern {
   screenTitle: string;
   // 取引制度（基本情報のモック・年間計画作成へ渡す値）
   tradingSystem: 'NET固定' | 'マージン率固定';
+  // 関連画面「シミュレーション」の遷移先（メニューID）
+  simulationMenuId: string;
   // 販売計画(集計)の計算のパターン
   planPattern: PlanPattern;
   // 販売計画(集計)の詳細タブの開閉状態を保存するキー
@@ -119,9 +113,9 @@ export interface PlanDetailPattern {
     // NET を入力できるか（商品区分ごと。入力できないときは表示専用）
     isNetEditable: (category: string) => boolean;
   };
-  // 本部計画コピーを出すか
+  // 本部計画コピーを一括操作に出すか
   hasHeadquartersCopy: boolean;
-  // 固定マージン率を明細の表・拡売費計画のリンクに出すか
+  // 固定マージン率を率設定（カードのタイトル行）に出すか
   showFixedMarginRate: boolean;
   // 保存のときに明細の表へ追加で行う処理。戻り値の文言は保存のトーストの後に注意として出す
   onSave?: (table: PlanDetailTableHandle) => string | undefined;

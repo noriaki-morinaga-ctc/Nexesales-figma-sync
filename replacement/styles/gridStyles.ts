@@ -71,6 +71,10 @@ export const GRID_COLORS = {
   // （編集できる列の見出しは上の薄い青＋紺のまま。gridHeaderStyle で使う。UX-050）
   headerReadonlyBackground: '#f3f4f6', // gray-100
   headerReadonlyText: '#4b5563', // gray-600（背景の上でコントラスト 4.5:1 以上 → 06）
+  // 年間集計・拡売費集計の表（UI/UX分科会 第2回 決定11＝ASD木村の案1・UX-133）：
+  // 項目の列の背景（薄い灰青）と、予算・前年実績の行の文字（灰。計画／実績の行を目立たせる）
+  aggItemBackground: '#f1f5f9', // slate-100
+  aggSubRowText: '#6b7280', // gray-500（白の上でコントラスト 4.5:1 以上 → 06）
   // 数式ガイド：クリック（起点）セルの強調。青背景＋青「実線」枠。
   // 背景は合計行(total)と同色だが、青実線枠と用途（クリック時のみ表示）で区別する。
   clickHighlightBg: '#dbeafe', // クリックセル背景：薄い青

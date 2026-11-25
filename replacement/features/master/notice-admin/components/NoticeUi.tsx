@@ -26,6 +26,9 @@ export const TYPE_CONFIG: Record<
 export const NOTICE_TYPE_BADGE_CLASS =
   'rounded-full border-transparent font-bold text-white';
 
+// お知らせタイトルの文字色（TOP画面のお知らせ・ToDoカードとメンテ画面プレビューで共通）
+export const NOTICE_TITLE_COLOR_CLASS = 'text-blue-900';
+
 // 状態（派生ステータス）のドット色
 export const STATUS_DOT: Record<DisplayStatus, string> = {
   draft: 'bg-gray-400',

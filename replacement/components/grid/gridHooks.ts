@@ -6,6 +6,8 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { CellClassRules, ColumnState } from 'ag-grid-community';
 import { readStoredJson, writeStoredJson } from '@/utils/common/browserStorage';
+import { recordAutoSizedColumnWidths } from './columnStandardWidth';
+import { cellHoverCopyHandlers } from './CellHoverCopy';
 
 // ─────────────────────────────────────────────────────────────────────────
 // useChangedCells：編集セルの「変更ハイライト（黄）」共通仕様の中核フック（→ 02 §7.2）。
@@ -193,6 +195,8 @@ export function useGridColumnState(
       // 固定（pinned）は復元しないため、固定の変更では保存しない。
       // 列幅・並び替えはドラッグ確定時(finished=true)のみ保存する。
       onColumnResized: (event: any) => {
+        // 全グリッド共通の既定（setupAgGrid）を上書きするため、ここでも列の標準幅を覚える（UX-124）
+        recordAutoSizedColumnWidths(event);
         if (event.finished) saveColumnState(event.api);
       },
       onColumnMoved: (event: any) => {
@@ -296,7 +300,9 @@ export function useFormulaSourceHighlight<R>(
 
       // 計算式セルにマウスオーバーしたら算出元セルをハイライト対象にする。
       // 1画面に複数グリッドがある場合に備え、対象グリッドの API をイベントから捕捉する。
+      // セルのコピーのボタン（共通。画面がこの関数を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）も出す。
       onCellMouseOver: (e: any) => {
+        cellHoverCopyHandlers.onCellMouseOver(e);
         if (e?.api) apiRef.current = e.api;
         const colId = colIdOf(e);
         const row = e?.data as R | undefined;
@@ -314,6 +320,7 @@ export function useFormulaSourceHighlight<R>(
 
       // セルから外れたらハイライトを解除する。
       onCellMouseOut: (e?: any) => {
+        cellHoverCopyHandlers.onCellMouseOut();
         if (e?.api) apiRef.current = e.api;
         setHighlight([]);
       },

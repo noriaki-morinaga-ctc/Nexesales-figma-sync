@@ -29,6 +29,7 @@ import {
   managementClassCode,
   campaignClassCode,
 } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 // 「XX名称」列（管理コード名称・施策コード名称）は、計画詳細(マージン率固定・NET入力) の
 // 拡売費計画と同じ名称マスタ・同じ選択肢ビルダーを使う（名称からコードを設定するため）。
 import {
@@ -77,6 +78,8 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   useChangedCells,
   withComparableCellValues,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import {
   CARD_TITLE_CLASS,
@@ -268,29 +271,26 @@ function ReadonlyField({ label, value }: ReadonlyFieldProps) {
 }
 
 // 行操作（コピー・削除）セル。各列を直接編集できるため「編集」ボタンは持たない。
+// 共通部品 RowActions（2個なのでアイコンを並べる → UX-126・02 §7「行の操作」）。
 const ActionCellRenderer = (props: ICellRendererParams) => {
   const { onCopy, onDelete } = props.context;
   return (
-    <div className="flex h-full items-center justify-center gap-1">
-      <button
-        type="button"
-        onClick={() => onCopy?.(props.data)}
-        className="rounded p-1 text-green-600 transition-colors hover:bg-green-50 hover:text-green-800 focus:ring-2 focus:ring-green-500 focus:outline-none"
-        aria-label="コピー"
-        title="コピー"
-      >
-        <Copy className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={() => onDelete?.(props.data.id)}
-        className="rounded p-1 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 focus:ring-2 focus:ring-red-500 focus:outline-none"
-        aria-label="削除"
-        title="削除"
-      >
-        <Trash2 className="h-4 w-4" />
-      </button>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopy?.(props.data),
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDelete?.(props.data.id),
+        },
+      ]}
+    />
   );
 };
 
@@ -312,13 +312,13 @@ export function AllocationPaneSourceInfo({
     <CollapsibleCard title="振替元情報" defaultOpen={false}>
       <div className="p-4">
         {/* 1行目：販売店・一次店・三次店（振替明細で「振替」を押下した行の商流） */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 items-center pb-2.5 border-b border-gray-300">
+        <div className="grid grid-cols-4 gap-3 mb-1.5 items-center pb-1.5 border-b border-gray-300">
           <ReadonlyField label="販売店" value={src.store} />
           <ReadonlyField label="一次店" value={src.primaryStore} />
           <ReadonlyField label="三次店" value={src.tertiaryStore} />
         </div>
         {/* 2行目：費用負担部署・管理区分・管理コード（基本情報と同様に行ごとに下線で区切る） */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 items-center pb-2.5 border-b border-gray-300">
+        <div className="grid grid-cols-4 gap-3 mb-1.5 items-center pb-1.5 border-b border-gray-300">
           <ReadonlyField label="費用負担部署" value={src.dept} />
           <ReadonlyField
             label="管理区分"
@@ -330,7 +330,7 @@ export function AllocationPaneSourceInfo({
           />
         </div>
         {/* 3行目：支払金額・施策区分・施策コード */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 items-center pb-2.5 border-b border-gray-300">
+        <div className="grid grid-cols-4 gap-3 mb-1.5 items-center pb-1.5 border-b border-gray-300">
           <ReadonlyField label="支払金額" value={formatInt(src.payAmount)} />
           <ReadonlyField
             label="施策区分"
@@ -342,7 +342,7 @@ export function AllocationPaneSourceInfo({
           />
         </div>
         {/* 4行目：支払No・支払回数・明細No（振替明細で「振替」を押下した行の値） */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 items-center pb-2.5 border-b border-gray-300">
+        <div className="grid grid-cols-4 gap-3 mb-1.5 items-center pb-1.5 border-b border-gray-300">
           <ReadonlyField label="支払No" value={src.paymentDetailNo} />
           <ReadonlyField label="支払回数" value={toText(src.paymentCount)} />
           <ReadonlyField label="明細No" value={toText(src.detailNo)} />
@@ -699,7 +699,7 @@ export const AllocationPane = forwardRef<
           editable: !destFieldsLocked,
           cellStyle: destFieldsLocked ? readonlyTextStyle : editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: PRIMARY_STORE_OPTIONS,
             placeholder: '一次店を選択',
@@ -714,7 +714,7 @@ export const AllocationPane = forwardRef<
           editable: !destFieldsLocked,
           cellStyle: destFieldsLocked ? readonlyTextStyle : editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: tertiaryOptionsFor(params.data?.primaryStore ?? ''),
             placeholder: '三次店を選択',
@@ -729,7 +729,7 @@ export const AllocationPane = forwardRef<
           editable: !destFieldsLocked,
           cellStyle: destFieldsLocked ? readonlyTextStyle : editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: storeOptionsFor(
               params.data?.primaryStore ?? '',
@@ -748,7 +748,7 @@ export const AllocationPane = forwardRef<
           editable: !destFieldsLocked,
           cellStyle: destFieldsLocked ? readonlyTextStyle : editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: deptOptionsFor(
               params.data?.store ?? '',
@@ -768,7 +768,7 @@ export const AllocationPane = forwardRef<
           editable: !destFieldsLocked,
           cellStyle: destFieldsLocked ? readonlyTextStyle : editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: staffOptionsFor(
               params.data?.store ?? '',
@@ -789,7 +789,7 @@ export const AllocationPane = forwardRef<
           cellStyle: editableTextStyle,
           valueFormatter: (p: any) => managementClassCode(p.value),
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: managementClassComboOptions(),
             placeholder: '管理区分を選択',
@@ -806,7 +806,7 @@ export const AllocationPane = forwardRef<
           editable: true,
           cellStyle: editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: managementClassComboOptions(),
             placeholder: '管理区分名称を選択',
@@ -823,7 +823,7 @@ export const AllocationPane = forwardRef<
           editable: true,
           cellStyle: editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: managementCodeComboOptions(
               EXPENSE_MANAGEMENT_CODE_OPTIONS.map((o) => o.value).filter(
@@ -850,7 +850,7 @@ export const AllocationPane = forwardRef<
             return true;
           },
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: managementCodeNameComboOptions(
               EXPENSE_MANAGEMENT_CODE_OPTIONS.map((o) => o.value).filter(
@@ -873,7 +873,7 @@ export const AllocationPane = forwardRef<
           cellStyle: editableTextStyle,
           valueFormatter: (p: any) => campaignClassCode(p.value),
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: campaignClassComboOptions(),
             placeholder: '施策区分を選択',
@@ -890,7 +890,7 @@ export const AllocationPane = forwardRef<
           editable: true,
           cellStyle: editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: campaignClassComboOptions(),
             placeholder: '施策区分名称を選択',
@@ -907,7 +907,7 @@ export const AllocationPane = forwardRef<
           editable: true,
           cellStyle: editableTextStyle,
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: campaignCodeComboOptions(
               EXPENSE_CAMPAIGN_CODE_OPTIONS.map((o) => o.value).filter(
@@ -935,7 +935,7 @@ export const AllocationPane = forwardRef<
             return true;
           },
           cellEditor: SingleComboboxCellEditor,
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: campaignCodeNameComboOptions(
               EXPENSE_CAMPAIGN_CODE_OPTIONS.map((o) => o.value).filter(
@@ -986,7 +986,7 @@ export const AllocationPane = forwardRef<
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        width: 70,
+        ...rowActionsColumnWidths(2),
         pinned: 'right',
         lockPinned: true,
         editable: false,
@@ -1077,20 +1077,10 @@ export const AllocationPane = forwardRef<
       <section
         className={`${CARD_CLASS} mb-3 flex min-h-44 shrink-0 grow flex-col overflow-hidden`}
       >
-        {/* ヘッダ（支払詳細(マージン率固定・NET入力)の追加口ヘッダと同テーマ：
-            card-header-accent のタイトルバー＋アウトライン青ボタン） */}
+        {/* ヘッダ（追加口ヘッダと同テーマの card-header-accent のタイトルバー）。振替先追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
         <div className="card-header-accent flex shrink-0 items-center justify-between bg-white px-3 py-2 text-left text-gray-900">
           <span className={CARD_TITLE_CLASS}>振替先明細</span>
-          <button
-            type="button"
-            onClick={handleAddDestRow}
-            className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 text-sm whitespace-nowrap`}
-            aria-label="振替先追加"
-          >
-            ＋振替先追加
-          </button>
         </div>
-
         {/* 合計エリア（一覧の上・常時表示・自動計算／整合チェック）。
             テーマは拡売費の合計サマリーバーに準拠（左「合計」ラベル＋区切り罫線）。 */}
         <div className="shrink-0 px-3 pt-2">
@@ -1135,7 +1125,14 @@ export const AllocationPane = forwardRef<
             </p>
           )}
         </div>
-
+        <button
+          type="button"
+          onClick={handleAddDestRow}
+          className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} mx-3 mt-2 shrink-0 self-end px-3 py-1 text-sm whitespace-nowrap`}
+          aria-label="振替先追加"
+        >
+          ＋振替先追加
+        </button>
         <div className="min-h-0 w-full flex-1 px-3 pt-2 pb-3">
           <AgGridReact
             ref={gridRef}
@@ -1154,7 +1151,6 @@ export const AllocationPane = forwardRef<
           />
         </div>
       </section>
-
       {/* 確定操作（振替内容を反映）はペインのヘッダー右端に置くため、フッターは持たない
           （費用分割の「分割内容を反映」と同じ構成）。 */}
     </div>

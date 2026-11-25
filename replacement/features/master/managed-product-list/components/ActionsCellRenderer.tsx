@@ -1,38 +1,35 @@
 import { SquarePen, Trash2 } from 'lucide-react';
 import type { ICellRendererParams } from 'ag-grid-community';
+import { RowActions, rowActionsColumnWidths } from '@/components/grid';
 
-// アクションセルレンダラー
-export const ActionsCellRenderer = (props: ICellRendererParams) => {
+// アクションセルレンダラー（更新・削除。共通部品 RowActions で2個を並べる → UX-126・02 §7「行の操作」）
+const ActionsCellRenderer = (props: ICellRendererParams) => {
   const { onEditRow, onDeleteRow } = props.context;
 
   if (!props.data) return null;
 
-  const handleEdit = () => {
-    onEditRow(props.data);
-  };
-
-  const handleDelete = () => {
-    onDeleteRow(props.data);
-  };
-
   return (
-    <div className="flex h-full items-center justify-center gap-1">
-      <button
-        onClick={handleEdit}
-        className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        aria-label="更新"
-        title="更新"
-      >
-        <SquarePen className="w-4 h-4" />
-      </button>
-      <button
-        onClick={handleDelete}
-        className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors focus:ring-2 focus:ring-red-500 focus:outline-none"
-        aria-label="削除"
-        title="削除"
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: '更新',
+          icon: SquarePen,
+          tone: 'blue',
+          onClick: () => onEditRow(props.data),
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDeleteRow(props.data),
+        },
+      ]}
+    />
   );
+};
+
+// 操作の列の部品（セルの部品と幅。幅は操作の数＝2個で決める → UX-126）。列の定義に ...ACTIONS_CELL_COLUMN で書く
+export const ACTIONS_CELL_COLUMN = {
+  cellRenderer: ActionsCellRenderer,
+  ...rowActionsColumnWidths(2),
 };

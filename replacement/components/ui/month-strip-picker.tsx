@@ -104,7 +104,7 @@ export function MonthStripPicker({
         disabled={disabled}
         aria-label="表示を1か月前へずらす"
         title="表示を1か月前へずらす"
-        className="h-9 w-8 shrink-0"
+        className="h-8 w-8 shrink-0"
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
@@ -116,7 +116,7 @@ export function MonthStripPicker({
             <div
               key={group.year}
               className={cn(
-                'flex flex-col gap-0.5',
+                'flex flex-col',
                 // 年の境に縦線を引く
                 groupIndex > 0 && 'border-l-2 border-gray-200 pl-1'
               )}
@@ -143,7 +143,7 @@ export function MonthStripPicker({
                       aria-label={`${tile.year}年${tile.month}月${isCurrentMonth ? '（今月）' : ''}${hasNoData ? '（データなし）' : ''}`}
                       title={hasNoData ? 'データがありません' : undefined}
                       className={cn(
-                        'relative h-9 w-12 shrink-0 px-0 text-sm font-medium',
+                        'relative h-8 w-12 shrink-0 px-0 text-sm font-medium',
                         // 当月は文字色を青にして目印にする（白・hover の背景でも 4.5:1 以上）
                         isCurrentMonth && 'text-blue-700',
                         // 選択中は他のボタンと同じ濃い青の塗り＋白の太字（白に対し 5.17:1）
@@ -182,7 +182,7 @@ export function MonthStripPicker({
         disabled={disabled}
         aria-label="表示を1か月後へずらす"
         title="表示を1か月後へずらす"
-        className="h-9 w-8 shrink-0"
+        className="h-8 w-8 shrink-0"
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
@@ -190,7 +190,7 @@ export function MonthStripPicker({
       {/* 選択月が表示窓の外にあるときだけ出すバッジ。場所は常に取り、出し入れで横がずれないようにする */}
       <span
         className={cn(
-          'h-9 inline-flex items-center shrink-0',
+          'h-8 inline-flex items-center shrink-0',
           isSelectedInView && 'invisible'
         )}
         aria-hidden={isSelectedInView}

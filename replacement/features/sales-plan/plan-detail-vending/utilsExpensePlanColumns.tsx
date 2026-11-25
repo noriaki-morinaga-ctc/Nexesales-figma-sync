@@ -159,6 +159,8 @@ export const buildExpensePlanColumnDefs = ({
     {
       // 経費項目ラベル
       headerName: '経費項目',
+      // 行の名前の列は隠せないよう列選択に出さない（何の行か分からなくなるため。UI/UX分科会 第2回 決定19 → 02 §8・UX-061）
+      suppressColumnsToolPanel: true,
       field: 'category',
       // この列は列グループに属さず見出しの段を縦にまたぐため、見出しの高さを中身に合わせない
       // （見出し全体の高さを自分の高さとして測り、見出しが伸び続けるため。高さはほかの列に合わせて決まる → UX-062）

@@ -14,7 +14,6 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { AgGridReact } from 'ag-grid-react';
-import type { CustomCellEditorProps } from 'ag-grid-react';
 import {
   ColDef,
   ICellRendererParams,
@@ -36,19 +35,22 @@ import {
   useRevealNewRows,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import { RequiredBadge } from '@/components/ui/required-badge';
-import {
-  SingleCombobox,
-  type SingleComboboxOption,
-} from '@/components/ui/single-combobox';
+import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
+import { SingleCombobox } from '@/components/ui/single-combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  TEXT_INPUT_CLASS,
+  BASIC_INFO_BODY_CLASS,
   CARD_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
+  TEXT_INPUT_CLASS,
 } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
@@ -85,6 +87,10 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { insertRowsAfter } from '@/utils/common/addedRowOrder';
 import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import {
+  COMBO_CELL_EDITOR_POPUP,
+  fixedListCellEditor,
+} from '@/components/ui/combo-cell-editor-col-def';
 
 // 支払確認ダイアログで扱うアクション種別
 type ConfirmAction = 'apply' | 'withdraw' | 'approve' | 'reject' | null;
@@ -190,35 +196,6 @@ const MANAGEMENT_CATEGORY_COMBO_OPTIONS =
   MANAGEMENT_CATEGORY_OPTIONS.map(toComboOption);
 const MANAGEMENT_CATEGORY_PANE_OPTIONS =
   MANAGEMENT_CATEGORY_OPTIONS.map(toPaneOption);
-
-// "コード:名称" の項目をグリッドで「コード列／名称列」に分割編集するための汎用セルエディタ。
-// 選択肢は cellEditorParams.comboOptions で受け取る（単一選択の検索ボックス・popup表示）。
-// AG Grid 35 のリアクティブ方式：props.onValueChange で確定値をプロキシへ反映してから stopEditing。
-const ComboCellEditor = (
-  props: CustomCellEditorProps & {
-    comboOptions: SingleComboboxOption[];
-    clearable?: boolean;
-  }
-) => {
-  return (
-    <div className="p-1" style={{ width: '22rem' }}>
-      <SingleCombobox
-        options={props.comboOptions}
-        value={(props.value as string) ?? ''}
-        clearable={props.clearable}
-        onChange={(v) => {
-          props.onValueChange(v); // 確定値をプロキシへ反映（同期更新）
-          props.stopEditing(); // 選択で編集確定
-        }}
-        autoOpen
-        // ポップアップエディタ内ではポータルにすると外側クリック扱いになり
-        // 選択前に編集確定してしまうため、インライン描画にする。
-        usePortal={false}
-        placeholder="コード または 名称で検索..."
-      />
-    </div>
-  );
-};
 
 // 編集中の Enter / ↑ / ↓ は AG Grid に処理させず、検索ボックス側のキー操作に委ねる。
 const suppressEditNavKeys = (params: SuppressKeyboardEventParams) =>
@@ -392,37 +369,33 @@ const CostSplitButtonCellRenderer = (props: ICellRendererParams) => {
   );
 };
 
-// 行アクション（編集・コピー・削除）のレンダラー
+// 行アクション（編集・コピー・削除）のレンダラー（共通部品 RowActions。3個なのでアイコンを並べる → UX-126・02 §7「行の操作」）
 const ActionsCellRenderer = (props: ICellRendererParams) => {
   if (!props.data) return null;
   const { onEditRow, onCopyRow, onDeleteRow } = props.context;
   return (
-    <div className="flex items-center justify-center gap-1 h-full">
-      <button
-        onClick={() => onEditRow(props.data)}
-        className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        aria-label="編集"
-        title="編集"
-      >
-        <SquarePen className="w-4 h-4" />
-      </button>
-      <button
-        onClick={() => onCopyRow(props.data)}
-        className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors focus:ring-2 focus:ring-green-500 focus:outline-none"
-        aria-label="コピー"
-        title="コピー"
-      >
-        <Copy className="w-4 h-4" />
-      </button>
-      <button
-        onClick={() => onDeleteRow(props.data)}
-        className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors focus:ring-2 focus:ring-red-500 focus:outline-none"
-        aria-label="削除"
-        title="削除"
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: '編集',
+          icon: SquarePen,
+          tone: 'blue',
+          onClick: () => onEditRow(props.data),
+        },
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopyRow(props.data),
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDeleteRow(props.data),
+        },
+      ]}
+    />
   );
 };
 
@@ -567,9 +540,7 @@ export default function PaymentDetailOther() {
   const renderLabelField = (label: string, value: string) => (
     <div className="flex items-center gap-2">
       <label className={SEARCH_LABEL_CLASS}>{label}</label>
-      <span className="h-8 flex items-center text-sm text-gray-900">
-        {value}
-      </span>
+      <span className={DISPLAY_VALUE_CLASS}>{value}</span>
     </div>
   );
 
@@ -826,8 +797,7 @@ export default function PaymentDetailOther() {
         headerName: '税区分',
         field: 'taxCategory',
         editable: true,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: TAX_CATEGORY_OPTIONS },
+        ...fixedListCellEditor(TAX_CATEGORY_OPTIONS),
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
       // 卸からの請求名称（テキストボックス）
@@ -863,9 +833,12 @@ export default function PaymentDetailOther() {
         field: 'managementCategory',
         valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
-        cellEditorParams: { comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS },
-        cellEditorPopup: true,
+        cellEditor: SingleComboboxCellEditor,
+        cellEditorParams: {
+          clearable: false,
+          comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS,
+        },
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -877,9 +850,12 @@ export default function PaymentDetailOther() {
         field: 'managementCategory',
         valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
-        cellEditorParams: { comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS },
-        cellEditorPopup: true,
+        cellEditor: SingleComboboxCellEditor,
+        cellEditorParams: {
+          clearable: false,
+          comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS,
+        },
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -890,9 +866,12 @@ export default function PaymentDetailOther() {
         field: 'managementCode',
         valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
-        cellEditorParams: { comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS },
-        cellEditorPopup: true,
+        cellEditor: SingleComboboxCellEditor,
+        cellEditorParams: {
+          clearable: false,
+          comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS,
+        },
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -903,9 +882,12 @@ export default function PaymentDetailOther() {
         field: 'managementCode',
         valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
-        cellEditorParams: { comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS },
-        cellEditorPopup: true,
+        cellEditor: SingleComboboxCellEditor,
+        cellEditorParams: {
+          clearable: false,
+          comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS,
+        },
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -916,12 +898,12 @@ export default function PaymentDetailOther() {
         field: 'measureCategory',
         valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
+        cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
           comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
           clearable: true,
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -932,12 +914,12 @@ export default function PaymentDetailOther() {
         field: 'measureCategory',
         valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
+        cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
           comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
           clearable: true,
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -948,12 +930,12 @@ export default function PaymentDetailOther() {
         field: 'measureCode',
         valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
+        cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
           comboOptions: MEASURE_CODE_COMBO_OPTIONS,
           clearable: true,
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -964,12 +946,12 @@ export default function PaymentDetailOther() {
         field: 'measureCode',
         valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
         editable: true,
-        cellEditor: ComboCellEditor,
+        cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
           comboOptions: MEASURE_CODE_COMBO_OPTIONS,
           clearable: true,
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         suppressKeyboardEvent: suppressEditNavKeys,
         cellStyle: { backgroundColor: EDITABLE_CELL_BG },
       },
@@ -1065,6 +1047,7 @@ export default function PaymentDetailOther() {
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         field: 'actions',
+        ...rowActionsColumnWidths(3),
         pinned: 'right',
         lockPinned: true,
         sortable: false,
@@ -1072,7 +1055,7 @@ export default function PaymentDetailOther() {
         resizable: false,
         editable: false,
         cellRenderer: ActionsCellRenderer,
-        // 中央寄せはレンダラー側（flex items-center justify-center h-full）で行う
+        // 中央寄せはレンダラー側（RowActions）で行う
         // （02 §7：セルに display:flex 禁止）
       },
     ],
@@ -1169,10 +1152,10 @@ export default function PaymentDetailOther() {
           open={isBasicInfoOpen}
           onOpenChange={setIsBasicInfoOpen}
         >
-          <div className="p-4">
+          <div className={BASIC_INFO_BODY_CLASS}>
             {/* 1行目: 対象年月 / 販売計画書No */}
             <div
-              className={`${SEARCH_GRID_CLASS} mb-2.5 items-center pb-2.5 border-b border-gray-300`}
+              className={`${SEARCH_GRID_CLASS} items-center ${FORM_ROW_DIVIDER_CLASS}`}
             >
               {renderLabelField('対象年月', '2025年5月')}
               {renderLabelField('販売計画書No', 'D2420TK08')}
@@ -1180,18 +1163,14 @@ export default function PaymentDetailOther() {
             </div>
 
             {/* 計上年月 / 支払明細書No */}
-            <div
-              className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-            >
+            <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
               {renderLabelField('計上年月', '2025年6月')}
               {renderLabelField('支払明細書No', 'C2400NTO2')}
               <div className="col-span-2" />
             </div>
 
             {/* 販売店 / 三次店 / 一次店 */}
-            <div
-              className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-            >
+            <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
               {renderLabelField('販売店', '21100677:XXX九州')}
               {renderLabelField('三次店', '10863223:YYY九州')}
               {renderLabelField('一次店', '10888030:ZZZ九州支店')}
@@ -1216,7 +1195,7 @@ export default function PaymentDetailOther() {
         >
           <div className="p-4">
             {/* 1行目: 支払回数 / 支払先 */}
-            <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+            <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="invoice-count"
@@ -1262,7 +1241,7 @@ export default function PaymentDetailOther() {
             </div>
 
             {/* 2行目: 発生日 / 拡売費支払予定日 / ステータス */}
-            <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+            <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
               {/* 発生日（カレンダー付） */}
               <div className="flex items-center gap-2">
                 <label
@@ -1406,7 +1385,7 @@ export default function PaymentDetailOther() {
 
         {/* 拡売費明細グリッドエリア */}
         <div className={`${CARD_CLASS} overflow-hidden`}>
-          {/* 合計金額サマリーバー（支払申請承認画面と同じ）＋明細操作（添付資料登録・明細追加） */}
+          {/* 本文の先頭＝合計金額サマリーバー（支払申請承認画面と同じ） */}
           <div className="flex items-center gap-2 px-3 pt-3 pb-2">
             <div className="flex w-[70%] items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
               <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
@@ -1432,25 +1411,26 @@ export default function PaymentDetailOther() {
                 ))}
               </div>
             </div>
+          </div>
 
-            {/* 添付資料登録＋明細追加（右端・グリッド寄せで下揃え） */}
-            <div className="ml-auto self-end flex items-center gap-2">
-              <button
-                className="btn-toolbar-outline"
-                onClick={handleRegisterAttachment}
-                aria-label="添付資料登録"
-              >
-                <Upload className="h-4 w-4" />
-                添付資料登録
-              </button>
-              <button
-                className="btn-toolbar-outline"
-                onClick={handleAddClick}
-                aria-label="＋明細追加"
-              >
-                ＋明細追加
-              </button>
-            </div>
+          {/* 表のすぐ上の行（右寄せ）：添付資料登録・明細追加（右端）。
+              このカードはタイトル行を持たないため、添付資料登録もこの行に置く（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
+          <div className="flex items-center justify-end gap-2 px-3 pb-2">
+            <button
+              className="btn-toolbar-outline"
+              onClick={handleRegisterAttachment}
+              aria-label="添付資料登録"
+            >
+              <Upload className="h-4 w-4" />
+              添付資料登録
+            </button>
+            <button
+              className="btn-toolbar-outline"
+              onClick={handleAddClick}
+              aria-label="＋明細追加"
+            >
+              ＋明細追加
+            </button>
           </div>
 
           <div

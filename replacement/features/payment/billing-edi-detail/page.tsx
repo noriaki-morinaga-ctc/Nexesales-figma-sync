@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/use-app-navigation';
 import { useBillingEdi } from '@/features/payment/shared/billing-edi/BillingEdiProvider';
 import { viewportGridHeight } from '@/components/grid';
+import { BASIC_INFO_BODY_CLASS } from '@/styles/commonStyles';
 
 // 請求EDI明細（画面のいちばん下の表）の高さで画面の縦幅から引く分（rem。アプリのヘッダー・
 // 画面下部のボタンの列・カードの下の余白）。最下部までスクロールした状態で、表が画面に
@@ -166,7 +167,7 @@ export default function BillingEdiDetail() {
 
         {/* 基本情報（振替詳細と同じ5列グリッド構成。カテゴリごとに横並び） */}
         <CollapsibleCard title="基本情報">
-          <div className="p-4">
+          <div className={BASIC_INFO_BODY_CLASS}>
             <BasicInfo row={source} />
           </div>
         </CollapsibleCard>
@@ -183,8 +184,8 @@ export default function BillingEdiDetail() {
               </span>
             </span>
           }
-          headerActions={
-            // 状態が未実施・未解消の行だけに絞る（解消済みを隠す）表示切替
+          titleActions={
+            // 状態が未実施・未解消の行だけに絞る（解消済みを隠す）表示切替。表示の切替のためタイトル行の左（→ 02 §6）
             <div className="flex items-center gap-2">
               <Checkbox
                 id="error-summary-hide-resolved"
@@ -224,27 +225,14 @@ export default function BillingEdiDetail() {
           </div>
         </CollapsibleCard>
 
-        {/* 請求EDI明細（参照専用）。決定6により集約せず1行単位で表示する */}
-        <CollapsibleCard title="請求EDI明細">
-          <div className="p-2">
-            {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-                最下部までスクロールした状態で表が画面にちょうど収まる高さ。下端のバーで高さは変えない */}
-            <div
-              className="flex flex-col"
-              style={{
-                height: viewportGridHeight(DETAIL_GRID_OFFSET_REM),
-                minHeight: '25rem',
-              }}
-            >
-              <BillingDetailList
-                rowData={source.details}
-                onCorrect={handleCorrectDetail}
-                filterSummary={visibleSelectedSummary}
-                onClearFilter={() => setSelectedSummary(null)}
-              />
-            </div>
-          </div>
-        </CollapsibleCard>
+        {/* 請求EDI明細（参照専用）。カードごと部品が持つ（タイトル行の表示の切替が表の状態を使うため） */}
+        <BillingDetailList
+          rowData={source.details}
+          onCorrect={handleCorrectDetail}
+          filterSummary={visibleSelectedSummary}
+          onClearFilter={() => setSelectedSummary(null)}
+          gridHeight={viewportGridHeight(DETAIL_GRID_OFFSET_REM)}
+        />
       </div>
 
       {/* フッター（他画面と同じ sticky。画面から抜ける操作と実行操作を置く） */}

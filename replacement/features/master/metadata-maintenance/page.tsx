@@ -31,6 +31,7 @@ import {
   GRID_DATE_TEXT_FILTER,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
+import { fixedListCellEditor } from '@/components/ui/combo-cell-editor-col-def';
 
 // メタデータメンテナンス画面
 // AWS Glue Data Catalog（参照元）／ Aurora PostgreSQL（実体）のメタデータを保守する。
@@ -590,8 +591,7 @@ export default function MetadataMaintenance() {
         headerName: '分類/タグ',
         field: 'classification',
         editable: true,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: CLASSIFICATION_OPTIONS },
+        ...fixedListCellEditor(CLASSIFICATION_OPTIONS),
         cellStyle: EDITABLE_CELL_STYLE,
       },
       {
@@ -691,16 +691,14 @@ export default function MetadataMaintenance() {
         headerName: '機密区分',
         field: 'sensitivity',
         editable: true,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: SENSITIVITY_OPTIONS },
+        ...fixedListCellEditor(SENSITIVITY_OPTIONS),
         cellStyle: EDITABLE_CELL_STYLE,
       },
       {
         headerName: '分類/タグ',
         field: 'columnTag',
         editable: true,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: CLASSIFICATION_OPTIONS },
+        ...fixedListCellEditor(CLASSIFICATION_OPTIONS),
         cellStyle: EDITABLE_CELL_STYLE,
       },
     ],

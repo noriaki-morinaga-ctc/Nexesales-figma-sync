@@ -23,7 +23,7 @@ import {
   toComboOptions,
 } from '@/components/ui/single-combobox-cell-editor';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { SplitPresenceBadge } from '@/features/payment/shared/payment-detail/PaymentStatusIcons';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
 import {
@@ -38,11 +38,13 @@ import {
   useChangedCells,
   useRevealNewRows,
   CellColorLegend,
-  RowActionMenu,
+  RowActions,
+  rowActionsColumnWidths,
   GRID_NUMBER_TEXT_FILTER,
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   asCellStyle,
+  cellHoverCopyHandlers,
 } from '@/components/grid';
 import type { CellColorLegendItem } from '@/components/grid';
 import {
@@ -74,6 +76,7 @@ import {
   createEntryRowFromExpense,
   createManualEntryRow,
 } from '@/features/payment/payment-detail-with-invoice/utilsEntryRows';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 export interface DetailTableHandle {
   // 拡売費一覧の「追加口処理」ボタンから呼ばれ、「拡売費処理／に移動」で外した明細を
@@ -347,7 +350,7 @@ const MATCH_TYPE_OPTIONS = MATCH_PAYMENT_TYPE_OPTIONS;
 // 拡売費処理の選択値（この値の明細行は拡売費一覧へ転記される）。
 const EXP_PROCESS_APPLIED = '拡売費処理';
 
-// 行操作（拡売費処理）を三点リーダーにまとめたレンダラー。
+// 行操作（拡売費処理）のレンダラー（共通部品 RowActions。1個なのでアイコンを出す → UX-126）。
 // 函数無効チェックは請求書情報の右の専用列（チェックボックス）で切り替える。
 // 拡売費一覧の操作列（PaymentNonProductExpensePane）と同じ体裁にそろえる。
 // 合計行には出さない。
@@ -357,16 +360,18 @@ const EntryRowMenuCellRenderer = (params: any) => {
   if (params.data?.isTotal) return null;
   const row = params.data as AdditionalEntryData;
   const { onExpMove } = params.context ?? {};
-  const activeCls = 'text-blue-600 focus:text-blue-600';
+  // 拡売費処理：押下で当該明細を追加口一覧から外し、拡売費カードの一覧の最下部へ移す。
   return (
-    <RowActionMenu>
-      {/* 拡売費処理：押下で当該明細を追加口一覧から外し、
-          拡売費カードの一覧の最下部へ移す。 */}
-      <DropdownMenuItem onClick={() => onExpMove?.(row)} className={activeCls}>
-        <Redo2 className="h-4 w-4 text-blue-600" />
-        拡売費処理
-      </DropdownMenuItem>
-    </RowActionMenu>
+    <RowActions
+      actions={[
+        {
+          label: '拡売費処理',
+          icon: Redo2,
+          tone: 'blue',
+          onClick: () => onExpMove?.(row),
+        },
+      ]}
+    />
   );
 };
 
@@ -572,6 +577,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // 計算式セルにマウスオーバーしたら、計算に使われる参照元セルをハイライト対象にする。
     const handleCellMouseOver = (e: CellMouseOverEvent) => {
+      // セルのコピーのボタン（共通。onCellMouseOver を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）
+      cellHoverCopyHandlers.onCellMouseOver(e);
       const field = e.colDef?.field;
       const row = e.data as AdditionalEntryData | undefined;
       if (!field || !row || !isFormulaCell(field, row)) {
@@ -583,7 +590,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     };
 
     // セルから外れたらハイライトを解除する。
-    const handleCellMouseOut = () => setHoverRefs([]);
+    const handleCellMouseOut = () => {
+      cellHoverCopyHandlers.onCellMouseOut();
+      setHoverRefs([]);
+    };
 
     // 編集セルの変更ハイライト（共通フック）。変更追跡・判定は共通側へ集約する。
     // 本グリッドは過請求行の赤背景を変更黄より優先する必要があるため、色付けは
@@ -978,7 +988,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               cellStyle: inputTextStyle,
               editable: (p: any) => !p.data?.isTotal,
               cellEditor: SingleComboboxCellEditor,
-              cellEditorPopup: true,
+              ...COMBO_CELL_EDITOR_POPUP,
               cellEditorParams: {
                 comboOptions: toComboOptions(MATCH_TYPE_OPTIONS),
                 placeholder: '照合支払区分を選択',
@@ -1076,9 +1086,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           filter: false,
           resizable: false,
           editable: false,
-          width: 45,
-          minWidth: 45,
-          maxWidth: 45,
+          ...rowActionsColumnWidths(1),
           suppressAutoSize: true,
           cellRenderer: EntryRowMenuCellRenderer,
           cellStyle: widgetCenterStyle,
@@ -1135,29 +1143,18 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         onOpenChange={setIsCardOpen}
         className="mb-4"
         headerActions={
-          /* 操作ボタン（追加口分割・明細追加） */
-          <div className="flex items-center gap-2">
-            {/* 追加口分割：押下で分割先商流販売店の選択ペイン（下ペイン）を開く。
-                明細の選択は不要で、追加口明細の全行が分割の対象（→ 第33回 決定事項3）。 */}
-            <button
-              type="button"
-              onClick={() => onOpenSplit?.()}
-              className="btn-toolbar-outline"
-              aria-label="追加口分割"
-            >
-              <Split className="h-4 w-4" />
-              追加口分割
-            </button>
-            {/* 明細追加ボタン（販売計画表（NET固定）の販売計画（詳細）と同様） */}
-            <button
-              onClick={() => onOpenAddDetail?.()}
-              className="btn-toolbar-outline"
-              aria-label="明細追加"
-            >
-              <Plus className="h-4 w-4" />
-              明細追加
-            </button>
-          </div>
+          /* 表全体への操作（追加口分割）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
+             追加口分割：押下で分割先商流販売店の選択ペイン（下ペイン）を開く。
+             明細の選択は不要で、追加口明細の全行が分割の対象（→ 第33回 決定事項3）。 */
+          <button
+            type="button"
+            onClick={() => onOpenSplit?.()}
+            className="btn-toolbar-outline"
+            aria-label="追加口分割"
+          >
+            <Split className="h-4 w-4" />
+            追加口分割
+          </button>
         }
       >
         <>
@@ -1170,8 +1167,21 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               items={[{ label: '合計', breakdown: breakdowns.entry }]}
             />
 
-            {/* セルの色の凡例。どの色が何を表すかを一覧の直前で示す。 */}
-            <CellColorLegend className="mb-2" items={ENTRY_COLOR_LEGEND} />
+            {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+                セルの色の凡例は、どの色が何を表すかを一覧の直前で示す。 */}
+            <div className="mb-2 flex items-center justify-end gap-2">
+              <CellColorLegend items={ENTRY_COLOR_LEGEND} />
+              <HeaderDivider />
+              {/* 明細追加ボタン（販売計画表（NET固定）の販売計画（詳細）と同様） */}
+              <button
+                onClick={() => onOpenAddDetail?.()}
+                className="btn-toolbar-outline"
+                aria-label="明細追加"
+              >
+                <Plus className="h-4 w-4" />
+                明細追加
+              </button>
+            </div>
 
             {/* AG Grid（縦幅はリサイズハンドルで可変。JS動的値のため inline style 許容） */}
             <div

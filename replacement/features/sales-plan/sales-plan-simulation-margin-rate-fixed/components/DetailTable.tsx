@@ -18,7 +18,6 @@ import {
   RowDataUpdatedEvent,
 } from 'ag-grid-community';
 
-import { FileSearch } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { planDetailTotalRatesOf } from '@/utils/sales-plan/plan-detail/planDetailTotalRates';
@@ -37,7 +36,6 @@ import {
   useChangedCells,
   useLinkedCellUndo,
   withHeaderTooltips,
-  CopySourceLegend,
   useRevealNewRows,
   asRowStyle,
 } from '@/components/grid';
@@ -53,11 +51,6 @@ import {
   DETAIL_PERIOD_FROM_ID,
   SimulationPeriodPicker,
 } from '@/features/sales-plan/shared/simulation/SimulationPeriodPicker';
-import {
-  BUTTON_STYLES,
-  BUTTON_BASE,
-  FORM_LABEL_CLASS,
-} from '@/styles/commonStyles';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 import {
@@ -105,8 +98,8 @@ import {
   parseMetric,
 } from '@/features/sales-plan/sales-plan-simulation-margin-rate-fixed/utils';
 import { buildDetailColumnDefs } from '@/features/sales-plan/sales-plan-simulation-margin-rate-fixed/utilsDetailColumns';
-import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { withDetailItemCounts } from '@/features/sales-plan/shared/common/countDetailItems';
+import { SimulationDetailCard } from '@/features/sales-plan/shared/simulation/SimulationDetailCard';
 
 export interface DetailTableHandle {
   addCopiedRow: (data: ProductData) => void;
@@ -1201,108 +1194,46 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     return (
       <>
-        {/* シミュレーション（詳細）の中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065） */}
-        <div>
-          <div className="pb-4">
-            {/* 1段目: タイトル、計画コピー対象月、コピーボタン、函数計画の初期表示 */}
-            <div className="flex items-center gap-2 flex-nowrap">
-              {/* 対象期間（詳細ヘッダー1段目に常時表示。集計の対象期間とは連動しない） */}
-              <div>
-                <SimulationPeriodPicker
-                  fromId={DETAIL_PERIOD_FROM_ID}
-                  ariaLabelPrefix="詳細の対象期間"
-                  disabledMonths={SIMULATION_CLOSED_MONTHS}
-                  fromPeriod={targetPeriodFrom}
-                  toPeriod={targetPeriodTo}
-                  onFromPeriodChange={(v) =>
-                    requestPeriodChange(
-                      targetPeriodFrom,
-                      v,
-                      onTargetPeriodFromChange
-                    )
-                  }
-                  onToPeriodChange={(v) =>
-                    requestPeriodChange(
-                      targetPeriodTo,
-                      v,
-                      onTargetPeriodToChange
-                    )
-                  }
-                />
-              </div>
-
-              {/* 参照ボタン：自計画を参照し、コピーで明細へ行追加 */}
-              <button
-                type="button"
-                onClick={() => setIsReferencePaneShown((prev) => !prev)}
-                className={`flex items-center gap-1 ml-2 px-3 py-1 text-sm whitespace-nowrap ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
-              >
-                <FileSearch className="w-4 h-4" />
-                販売計画(コピー元)
-              </button>
-
-              {/* 行の追加経路（コピー由来）を示すカラーバー凡例 */}
-              <CopySourceLegend className="ml-2" />
-            </div>
-
-            {/* 2段目: セグメントタブ */}
-            <div className="flex items-center gap-2 mt-2">
-              {/* 商品区分の切替（自販機・計画詳細と同じ共通部品 SegmentToggle → 02 §6・UI/UX UX-090）。
-                  各区分の明細件数を名前の右に出す（ギフトは1セット1件 → 02 §6・UI/UX UX-118） */}
-              <SegmentToggle
-                ariaLabel="商品区分"
-                options={withDetailItemCounts(
-                  [
-                    { value: 'all', label: '全て' },
-                    { value: '定番商品', label: '定番商品' },
-                    { value: '新商品', label: '新商品' },
-                    { value: '特殊商品', label: '特売' },
-                    { value: 'ギフト', label: 'ギフト' },
-                  ],
-                  shownPeriodData
-                )}
-                value={activeTab}
-                onChange={(tab) => switchTab(tab)}
-              />
-
-              {/* 反映済を除く */}
-              <label className="flex items-center gap-2 cursor-pointer whitespace-nowrap ml-4">
-                <input
-                  type="checkbox"
-                  checked={shouldExcludeReflected}
-                  onChange={(e) => setShouldExcludeReflected(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <span className={FORM_LABEL_CLASS}>反映済を除く</span>
-              </label>
-
-              {/* 不採用を除く */}
-              <label className="flex items-center gap-2 cursor-pointer whitespace-nowrap ml-2">
-                <input
-                  type="checkbox"
-                  checked={shouldExcludeRejected}
-                  onChange={(e) => setShouldExcludeRejected(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <span className={FORM_LABEL_CLASS}>不採用を除く</span>
-              </label>
-
-              {/* 右端配置ボタン */}
-              <div className="flex items-center gap-2 ml-auto">
-                {/* 明細追加ボタン */}
-                <button
-                  onClick={() =>
-                    handleAddRow(activeTab === 'all' ? '' : activeTab)
-                  }
-                  className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
-                  aria-label="＋明細追加"
-                >
-                  ＋明細追加
-                </button>
-              </div>
-            </div>
-          </div>
-
+        {/* シミュレーション（詳細）の開閉カード。見出しの行の左右と本文の先頭の条件の帯は SimulationDetailCard が持つ（→ 02 §6「カードの見出しの行の左右」） */}
+        <SimulationDetailCard
+          productTypeOptions={withDetailItemCounts(
+            [
+              { value: 'all', label: '全て' },
+              { value: '定番商品', label: '定番商品' },
+              { value: '新商品', label: '新商品' },
+              { value: '特殊商品', label: '特売' },
+              { value: 'ギフト', label: 'ギフト' },
+            ],
+            shownPeriodData
+          )}
+          productType={activeTab}
+          onProductTypeChange={(tab) => switchTab(tab)}
+          shouldExcludeReflected={shouldExcludeReflected}
+          onExcludeReflectedChange={setShouldExcludeReflected}
+          shouldExcludeRejected={shouldExcludeRejected}
+          onExcludeRejectedChange={setShouldExcludeRejected}
+          onToggleReference={() => setIsReferencePaneShown((prev) => !prev)}
+          onAddRow={() => handleAddRow(activeTab === 'all' ? '' : activeTab)}
+          period={
+            <SimulationPeriodPicker
+              fromId={DETAIL_PERIOD_FROM_ID}
+              ariaLabelPrefix="詳細の対象期間"
+              disabledMonths={SIMULATION_CLOSED_MONTHS}
+              fromPeriod={targetPeriodFrom}
+              toPeriod={targetPeriodTo}
+              onFromPeriodChange={(v) =>
+                requestPeriodChange(
+                  targetPeriodFrom,
+                  v,
+                  onTargetPeriodFromChange
+                )
+              }
+              onToPeriodChange={(v) =>
+                requestPeriodChange(targetPeriodTo, v, onTargetPeriodToChange)
+              }
+            />
+          }
+        >
           {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
             減算値 11.25rem = ヘッダ・フッタ・カード下余白の固定高。最下部までスクロールした
             状態でグリッド本体が画面高にちょうど収まる値（カード見出し・ツールバーは
@@ -1411,7 +1342,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               {...GRID_BASE_PROPS}
             />
           </div>
-        </div>
+        </SimulationDetailCard>
 
         {/* 参照用下ペイン：自計画を参照し、コピーで明細へ行を追加。
           プッシュ式：親画面に被さらず中身を押し上げるため、参照表と明細表を同時に視認できる。 */}

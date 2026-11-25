@@ -7,13 +7,15 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
   FIT_CELL_CLASS,
   FIT_GRID_CLASS,
   FIT_LABEL_CLASS,
   FIT_ROW_CLASS,
   FIT_WIDE_CELL_CLASS,
   FIT_WIDE_VALUE_CLASS,
-  FORM_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
@@ -26,10 +28,11 @@ interface PlanBasicInfoFitGridProps {
 }
 
 // 項目名が 5.625rem に収まらない画面の基本情報。中の PlanBasicInfoRow は親の列を受け継ぐため、
-// 行を区切り線で分けても列の縦の線がそろう。
+// 行を区切り線で分けても列の縦の線がそろう。基本情報のカードの本文として置き、本文の余白
+// （BASIC_INFO_BODY_CLASS。UI/UX分科会 第2回 決定8・UX-131）もこの部品が持つ。
 export function PlanBasicInfoFitGrid({ children }: PlanBasicInfoFitGridProps) {
   return (
-    <div className={FIT_GRID_CLASS}>
+    <div className={`${BASIC_INFO_BODY_CLASS} ${FIT_GRID_CLASS}`}>
       <PlanBasicInfoFitContext.Provider value={true}>
         {children}
       </PlanBasicInfoFitContext.Provider>
@@ -52,7 +55,7 @@ export function PlanBasicInfoRow({
   return (
     <div
       className={`${fit ? FIT_ROW_CLASS : SEARCH_GRID_CLASS}${
-        divider ? ' mb-2.5 pb-2.5 border-b border-gray-300' : ''
+        divider ? ` ${FORM_ROW_DIVIDER_CLASS}` : ''
       }`}
     >
       {children}
@@ -89,7 +92,7 @@ export function PlanBasicInfoField({
           className={`flex min-w-0 items-center gap-2${wide ? ` ${FIT_WIDE_VALUE_CLASS}` : ''}`}
         >
           <div
-            className={`h-8 flex items-center ${FORM_VALUE_CLASS} ${
+            className={`${DISPLAY_VALUE_CLASS} ${
               trailing ? 'whitespace-nowrap px-2' : 'flex-1'
             }`}
           >
@@ -107,7 +110,7 @@ export function PlanBasicInfoField({
       <label className={SEARCH_LABEL_CLASS}>{label}</label>
       {/* 付随要素がある場合は値を内容幅に留め、ボタンが値の直後に並ぶようにする */}
       <div
-        className={`h-8 flex items-center ${FORM_VALUE_CLASS} ${
+        className={`${DISPLAY_VALUE_CLASS} ${
           trailing ? 'whitespace-nowrap px-2' : 'flex-1'
         }`}
       >

@@ -18,7 +18,7 @@ import {
   GridReadyEvent,
   RowClassParams,
 } from 'ag-grid-community';
-import { ChevronDown, Calendar, TrendingUp, CalendarRange } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
   readStoredJson,
   readStoredText,
@@ -27,14 +27,12 @@ import {
   writeStoredText,
 } from '@/utils/common/browserStorage';
 
-import { RadioGroup } from '@/components/ui/radio-group';
 import { NumericInput } from '@/components/ui/numeric-input';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
   useResizableHeight,
   ResizeHandle,
 } from '@/components/ui/resizable-panel';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
@@ -46,6 +44,8 @@ import {
 } from '@/components/grid';
 import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
+import { PlanAggDisplayUnitToggle } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
 import { KpiCard } from '@/features/sales-plan/shared/common/KpiCard';
 import { formatRatioDecimal1 } from '@/features/sales-plan/plan-detail-vending/utils';
 import {
@@ -187,6 +187,10 @@ export function AggregationPane() {
   // グラフ表示か（＝表を出していないか）。グラフはグラフ自体の高さに合わせるため、
   // 高さの指定もリサイズハンドルも持たせない。
   const isGraphMode = detailMode === null;
+  // グラフの期間（n月合計／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）
+  const [graphPeriod, setGraphPeriod] = useState<
+    'monthly' | 'cumulative' | 'yearly'
+  >('monthly');
   const [selectedMonth] = useState('7'); // 対象月（販売計画条件から取得想定）
   const [aggregationUnit] = useState('all');
   const [selectedFilter, setSelectedFilter] = useState('');
@@ -317,6 +321,20 @@ export function AggregationPane() {
     'ウィルキンソンタンサン１Ｌ１２本',
     'ウィルキンソンタンサンレモン５００ｍＬ２４本',
   ];
+  // 集計単位ごとの絞り込みの候補とプルダウンの幅（集計単位「すべて」では出さない）
+  const filterSettings: Record<
+    string,
+    { options: string[]; widthClass: string }
+  > = {
+    'meta-brand': { options: metaBrandList, widthClass: 'w-50' },
+    'container-capacity': {
+      options: containerCapacityList,
+      widthClass: 'w-50',
+    },
+    'trade-system-mesh': { options: wholesaleMeshList, widthClass: 'w-70' },
+    'summary-product': { options: summaryProductList, widthClass: 'w-75' },
+  };
+  const filterSetting = filterSettings[aggregationUnit];
 
   // 年間計画「通常1」データ（14行）
   const annualPlanNormal1Data = [
@@ -1581,101 +1599,82 @@ export function AggregationPane() {
       open={isOpen}
       onOpenChange={setIsOpen}
       className="mb-4"
+      // 上段（タイトル行）の左に表示の切替（最後に表示単位）を置く。下段（本文の先頭）には
+      // その表に対する条件を置く（手売りの販売計画(集計)と同じ配置。UI/UX分科会 第2回 決定4・6・15）
+      titleActions={
+        <>
+          {/* 売上サマリ数値／詳細／グラフの切替（共通部品 SegmentToggle → 02 §6）。
+              選ばれている側をもう一度押しても表示は変えない（グラフ＝detailMode null は 'graph' で受け渡す。UX-057） */}
+          <SegmentToggle
+            ariaLabel="販売計画(集計)の表示"
+            options={[
+              { value: 'detail1', label: '売上サマリ数値' },
+              { value: 'detail2', label: '詳細' },
+              { value: 'graph', label: 'グラフ' },
+            ]}
+            value={detailMode ?? 'graph'}
+            onChange={(v) => setDetailMode(v === 'graph' ? null : v)}
+          />
+          {/* グラフの期間の切替。表示の切替の右に「›」を挟んで置く。詳細の表は3つの期間を
+              列で並べるため、期間の切替はグラフのときだけ出す */}
+          {isGraphMode && (
+            <>
+              <ChevronRight
+                className="h-5 w-5 text-gray-400"
+                aria-hidden="true"
+              />
+              <SegmentToggle
+                ariaLabel="グラフの期間"
+                options={[
+                  { value: 'monthly', label: `${selectedMonth}月合計` },
+                  {
+                    value: 'cumulative',
+                    label: `${periodStart}～${periodEnd}月累計`,
+                  },
+                  { value: 'yearly', label: '年間' },
+                ]}
+                value={graphPeriod}
+                onChange={setGraphPeriod}
+              />
+            </>
+          )}
+          {/* 表示単位（円／千円。表示の切替の並びの最後）。既定は千円（計画詳細(マージン率固定・NET入力)＝ PlanAggregationPane と同じ） */}
+          <HeaderDivider />
+          <PlanAggDisplayUnitToggle
+            value={displayUnit}
+            onChange={setDisplayUnit}
+          />
+        </>
+      }
     >
-      <div className="p-2">
-        <div className="flex items-center gap-3">
-          {/* 集計単位選択 */}
-          <div className="flex items-center gap-2"></div>
-
-          {/* 動的フィルタプルダウン */}
-          {aggregationUnit === 'all' && (
-            <div className="flex items-center gap-2"></div>
-          )}
-
-          {aggregationUnit === 'meta-brand' && (
-            <div className="flex items-center gap-2">
+      {/* 下段：表に対する条件。薄い灰色の枠の中に「項目名＋操作」のまとまりを縦の線で区切って並べる */}
+      <div className="px-2 py-1.5">
+        <div className="flex w-fit max-w-full flex-wrap items-center gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 py-1.5">
+          {/* 絞り込み（集計単位が「すべて」以外のときだけ出す） */}
+          {filterSetting && (
+            <div className="flex items-center gap-2 px-3">
+              <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
+                絞り込み
+              </span>
               <select
                 value={selectedFilter}
+                aria-label="絞り込み"
                 onChange={(e) => setSelectedFilter(e.target.value)}
-                className="w-50 h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className={`${filterSetting.widthClass} h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
               >
                 <option value="">すべて</option>
-                {metaBrandList.map((brand, index) => (
-                  <option key={index} value={brand}>
-                    {brand}
+                {filterSetting.options.map((option, index) => (
+                  <option key={index} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
             </div>
           )}
+          {filterSetting && <HeaderDivider />}
 
-          {aggregationUnit === 'container-capacity' && (
-            <div className="flex items-center gap-2">
-              <select
-                value={selectedFilter}
-                onChange={(e) => setSelectedFilter(e.target.value)}
-                className="w-50 h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">すべて</option>
-                {containerCapacityList.map((capacity, index) => (
-                  <option key={index} value={capacity}>
-                    {capacity}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {aggregationUnit === 'trade-system-mesh' && (
-            <div className="flex items-center gap-2">
-              <select
-                value={selectedFilter}
-                onChange={(e) => setSelectedFilter(e.target.value)}
-                className="w-70 h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">すべて</option>
-                {wholesaleMeshList.map((mesh, index) => (
-                  <option key={index} value={mesh}>
-                    {mesh}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {aggregationUnit === 'summary-product' && (
-            <div className="flex items-center gap-2">
-              <select
-                value={selectedFilter}
-                onChange={(e) => setSelectedFilter(e.target.value)}
-                className="w-75 h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">すべて</option>
-                {summaryProductList.map((product, index) => (
-                  <option key={index} value={product}>
-                    {product}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* 拡売費集計対象選択 */}
-          <div className="flex items-center gap-2">
-            <RadioGroup
-              defaultValue="target-month"
-              className="flex items-center gap-4"
-            >
-              <div className="flex items-center gap-2"></div>
-              <div className="flex items-center gap-2"></div>
-            </RadioGroup>
-          </div>
-
-          {/* 担当外拡売費除外トグル */}
-          <div className="flex items-center gap-2"></div>
-
-          {/* 期間選択 */}
-          <div className="flex items-center gap-2">
+          {/* 累計期間指定 */}
+          <div className="flex items-center gap-2 px-3">
             <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
               累計期間指定
             </span>
@@ -1700,38 +1699,6 @@ export function AggregationPane() {
             />
             <span className="text-sm text-gray-700">月</span>
           </div>
-
-          {/* 表示単位トグル（円／千円）。計画詳細(マージン率固定・NET入力)＝
-              PlanAggregationPane と同じ操作・見た目にそろえる。既定は千円。
-              右隣の売上サマリ数値／グラフのトグルとは全角4文字分（text-sm 0.875rem ×4
-              ＝3.5rem）空ける。親の gap-3（0.75rem）と mr-11（2.75rem）の合計で確保する。 */}
-          <div className="flex items-center gap-2 ml-auto mr-11">
-            <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-              表示単位
-            </label>
-            <SegmentToggle
-              ariaLabel="表示単位"
-              options={[
-                { value: 'yen', label: '円' },
-                { value: 'thousand', label: '千円' },
-              ]}
-              value={displayUnit}
-              onChange={setDisplayUnit}
-            />
-          </div>
-
-          {/* 売上サマリ数値／詳細／グラフの切替（共通部品 SegmentToggle → 02 §6）。
-              選ばれている側をもう一度押しても表示は変えない（グラフ＝detailMode null は 'graph' で受け渡す。UX-057） */}
-          <SegmentToggle
-            ariaLabel="販売計画(集計)の表示"
-            options={[
-              { value: 'detail1', label: '売上サマリ数値' },
-              { value: 'detail2', label: '詳細' },
-              { value: 'graph', label: 'グラフ' },
-            ]}
-            value={detailMode ?? 'graph'}
-            onChange={(v) => setDetailMode(v === 'graph' ? null : v)}
-          />
         </div>
       </div>
 
@@ -1798,72 +1765,30 @@ export function AggregationPane() {
       )}
 
       {/* グラフ表示。カードの高さをグラフの高さに合わせるため、
-            高さの制約もリサイズハンドルも持たせない。 */}
+            高さの制約もリサイズハンドルも持たせない。期間はタイトル行の切替（graphPeriod）で選ぶ。
+            左右は上の条件の枠とそろえる。 */}
       {isGraphMode && (
-        <div className="p-6">
-          <Tabs defaultValue="monthly" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-4 bg-transparent p-0 h-auto gap-1">
-              <TabsTrigger
-                value="monthly"
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-              >
-                <Calendar className="w-4 h-4" />
-                <span className="font-medium">{selectedMonth}月合計</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="cumulative"
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-              >
-                <TrendingUp className="w-4 h-4" />
-                <span className="font-medium">
-                  {periodStart}～{periodEnd}月累計
-                </span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="yearly"
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-              >
-                <CalendarRange className="w-4 h-4" />
-                <span className="font-medium">年間</span>
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent
-              value="monthly"
-              className="bg-gradient-to-r from-blue-50 to-blue-100 p-4 rounded-lg"
-            >
-              <div className="grid grid-cols-5 gap-2">
-                {(isAnnualPlanShown
-                  ? prepareAnnualPlanData()
-                  : prepareMonthlyChartData()
-                ).map((data, idx) => renderKpiCard(data, idx))}
-              </div>
-            </TabsContent>
-
-            <TabsContent
-              value="cumulative"
-              className="bg-gradient-to-r from-green-50 to-green-100 p-4 rounded-lg"
-            >
-              <div className="grid grid-cols-5 gap-2">
-                {(isAnnualPlanShown
-                  ? prepareAnnualPlanData()
-                  : prepareCumulativeChartData()
-                ).map((data, idx) => renderKpiCard(data, idx))}
-              </div>
-            </TabsContent>
-
-            <TabsContent
-              value="yearly"
-              className="bg-gradient-to-r from-purple-50 to-purple-100 p-4 rounded-lg"
-            >
-              <div className="grid grid-cols-5 gap-2">
-                {(isAnnualPlanShown
-                  ? prepareAnnualPlanData()
-                  : prepareYearlyChartData()
-                ).map((data, idx) => renderKpiCard(data, idx))}
-              </div>
-            </TabsContent>
-          </Tabs>
+        <div className="px-2 pb-2">
+          <div
+            className={`rounded-lg bg-gradient-to-r p-4 ${
+              graphPeriod === 'monthly'
+                ? 'from-blue-50 to-blue-100'
+                : graphPeriod === 'cumulative'
+                  ? 'from-green-50 to-green-100'
+                  : 'from-purple-50 to-purple-100'
+            }`}
+          >
+            <div className="grid grid-cols-5 gap-2">
+              {(isAnnualPlanShown
+                ? prepareAnnualPlanData()
+                : graphPeriod === 'monthly'
+                  ? prepareMonthlyChartData()
+                  : graphPeriod === 'cumulative'
+                    ? prepareCumulativeChartData()
+                    : prepareYearlyChartData()
+              ).map((data, idx) => renderKpiCard(data, idx))}
+            </div>
+          </div>
         </div>
       )}
 

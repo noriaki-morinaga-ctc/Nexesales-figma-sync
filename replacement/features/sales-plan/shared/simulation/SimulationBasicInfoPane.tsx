@@ -5,7 +5,13 @@ import { StoreTierFields } from '@/features/sales-plan/shared/common/StoreTierFi
 import { EmptyValue } from '@/components/ui/empty-value';
 import type { PlanBasicInfo } from '@/types/planDetail';
 import { joinCodeName } from '@/utils/common/nameCode';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 
 interface SimulationBasicInfoPaneProps {
   // 計画の基本情報（画面が取得して渡す。販売店は遷移元の計画詳細から引き継ぐ値）
@@ -50,15 +56,13 @@ export function SimulationBasicInfoPane({
       className="mb-4"
       headerActions={collapsedSummary}
     >
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 取引制度・チャネル */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 取引制度 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>取引制度</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(
                 basicInfo.tradingSystem.code,
                 basicInfo.tradingSystem.name
@@ -69,7 +73,7 @@ export function SimulationBasicInfoPane({
           {/* チャネル */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>チャネル</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.channel.code, basicInfo.channel.name)}
             </div>
           </div>
@@ -80,13 +84,11 @@ export function SimulationBasicInfoPane({
         </div>
 
         {/* 2行目: 事業場・部署・作成者 */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 事業場 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>事業場</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.office.code, basicInfo.office.name)}
             </div>
           </div>
@@ -94,7 +96,7 @@ export function SimulationBasicInfoPane({
           {/* 部署 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>部署</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(
                 basicInfo.department.code,
                 basicInfo.department.name
@@ -105,7 +107,7 @@ export function SimulationBasicInfoPane({
           {/* 作成者 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>作成者</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.creator.code, basicInfo.creator.name)}
             </div>
           </div>
@@ -119,9 +121,7 @@ export function SimulationBasicInfoPane({
           {/* 販売店 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>販売店</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-              {dealerLabel}
-            </div>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>{dealerLabel}</div>
           </div>
 
           {/* 三次店・一次店（自販機の基本情報と同じ並び。三次店は代表＋「他N件」で残りを開閉する） */}
@@ -130,7 +130,7 @@ export function SimulationBasicInfoPane({
           {/* 三次店企業。販売店が「その他販売店」の計画だけ表示し、それ以外は「-」 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>三次店企業</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {tertiaryCompany ? (
                 joinCodeName(tertiaryCompany.code, tertiaryCompany.name)
               ) : (
@@ -142,7 +142,7 @@ export function SimulationBasicInfoPane({
           {/* 担当エリア */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>担当エリア</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.area.code, basicInfo.area.name)}
             </div>
           </div>

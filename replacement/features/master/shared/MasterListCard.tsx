@@ -36,6 +36,9 @@ import {
   GRID_STATUS_BAR,
   useGridColumnState,
   withHeaderTooltips,
+  RowActions,
+  rowActionsColumnWidths,
+  type RowAction,
 } from '@/components/grid';
 import type {
   MasterFieldDef,
@@ -61,10 +64,6 @@ interface MasterGridContext {
   onInactivate: (row: MasterGridRow) => void;
 }
 
-// 操作列のアイコンボタン（活性＝青、非活性＝グレー）。非表示にはしない（10/2 決定6）
-const ACTION_BUTTON_CLASS =
-  'inline-flex items-center justify-center rounded p-1 text-blue-600 transition-colors hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent';
-
 // 行ID（画面設計標準 4.7）。モジュール直下で参照を安定させる（→ 02 §8 行ID）
 const getRowId = (p: GetRowIdParams<MasterGridRow>): string => p.data.id;
 
@@ -75,63 +74,56 @@ const longTextColumn = (field: MasterFieldDef) => ({
   suppressAutoSize: true,
 });
 
-/** 操作列：編集（標準）／コピー／無効化／削除（標準） */
+// 操作列の操作の数（削除は常に、編集は更新ペインのある画面、コピー・無効化はマスタごと）。マスタごとに固定
+const actionCountOf = (def: MasterScreenDef): number =>
+  [true, hasUpdate(def), def.copyAction, def.inactivation].filter(Boolean)
+    .length;
+
+/** 操作列：編集（標準）／コピー／無効化／削除（標準）。共通部品 RowActions（3個までは並べ、4個は︙ → UX-126・02 §7「行の操作」）。
+ *  押せない操作は非表示にせず灰色にする（10/2 決定6） */
 const ActionsCellRenderer = (
   props: ICellRendererParams<MasterGridRow, unknown, MasterGridContext>
 ) => {
   const { data, context } = props;
   if (!data) return null;
   const disabled = !context.canEdit;
-  return (
-    <div className="flex h-full items-center justify-center gap-1">
-      {context.hasUpdate && (
-        <button
-          type="button"
-          className={ACTION_BUTTON_CLASS}
-          aria-label="編集"
-          title="編集"
-          disabled={disabled}
-          onClick={() => context.onEdit(data)}
-        >
-          <SquarePen className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      {context.def.copyAction && (
-        <button
-          type="button"
-          className={ACTION_BUTTON_CLASS}
-          aria-label="コピー"
-          title="コピーして登録"
-          disabled={disabled}
-          onClick={() => context.onCopy(data)}
-        >
-          <Copy className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      {context.def.inactivation && (
-        <button
-          type="button"
-          className={ACTION_BUTTON_CLASS}
-          aria-label="無効化"
-          title={data.inactive ? '無効化済み' : '無効化'}
-          disabled={disabled || data.inactive === true}
-          onClick={() => context.onInactivate(data)}
-        >
-          <Ban className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      <button
-        type="button"
-        className={`${ACTION_BUTTON_CLASS} text-red-600 hover:bg-red-50`}
-        aria-label="削除"
-        title="削除"
-        disabled={disabled}
-        onClick={() => context.onDelete(data)}
-      >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
-  );
+  const actions: RowAction[] = [];
+  if (context.hasUpdate) {
+    actions.push({
+      label: '編集',
+      icon: SquarePen,
+      tone: 'blue',
+      onClick: () => context.onEdit(data),
+      disabled,
+    });
+  }
+  if (context.def.copyAction) {
+    actions.push({
+      label: 'コピー',
+      icon: Copy,
+      tone: 'green',
+      onClick: () => context.onCopy(data),
+      disabled,
+    });
+  }
+  if (context.def.inactivation) {
+    actions.push({
+      label: '無効化',
+      icon: Ban,
+      tone: 'blue',
+      onClick: () => context.onInactivate(data),
+      disabled,
+      disabledReason: data.inactive ? '無効化済み' : null,
+    });
+  }
+  actions.push({
+    label: '削除',
+    icon: Trash2,
+    tone: 'red',
+    onClick: () => context.onDelete(data),
+    disabled,
+  });
+  return <RowActions actions={actions} />;
 };
 
 /** 項目定義から一覧の列定義を作る（combo はコード列と名称列の2列に分ける） */
@@ -308,13 +300,8 @@ export function MasterListCard({
       sortable: false,
       filter: false,
       resizable: false,
-      // ボタン 1 つ 36px（削除は常に、編集は更新ペインのある画面、コピー・無効化はマスタごと）
-      width:
-        34 +
-        36 *
-          [true, hasUpdate(def), def.copyAction, def.inactivation].filter(
-            Boolean
-          ).length,
+      // 幅は操作の数で決める（→ UX-126）
+      ...rowActionsColumnWidths(actionCountOf(def)),
       // 右端に固定（固定するのは操作列だけ → 02 §7「列の固定」）
       pinned: 'right',
       lockPinned: true,

@@ -19,7 +19,19 @@ import {
   SALES_PLAN_NO,
 } from '@/mocks/payment/payment-detail-vending/paymentDetail';
 import { LabelField } from './LabelField';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_HEIGHT_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
+
+// 基本情報の項目（項目名は計画一覧の検索条件と同じ幅・値の箱は表示だけの高さ → 05・UX-131）
+const BASIC_INFO_FIELD_PROPS = {
+  labelClassName: SEARCH_LABEL_CLASS,
+  valueHeightClassName: DISPLAY_VALUE_HEIGHT_CLASS,
+};
 
 interface BasicInfoCardProps {
   // 販売計画書No のリンク（計画詳細(自販機)へ）
@@ -35,13 +47,13 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
       open={isHeaderOpen}
       onOpenChange={setIsHeaderOpen}
     >
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 対象年月 / 販売計画書No / 支払No / 分割・振替有無 */}
         <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 items-center pb-2.5 border-b border-gray-300`}
+          className={`${SEARCH_GRID_CLASS} items-center ${FORM_ROW_DIVIDER_CLASS}`}
         >
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="対象年月"
             value={'2025年5月'}
           />
@@ -49,7 +61,7 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
                   画面の切り替え（useAppNavigation）のため、Button の link バリアントで表現する。
                   余白は他のヘッダー項目の値と左端をそろえるため 0 にする。 */}
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="販売計画書No"
             value={
               <Button
@@ -65,12 +77,12 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
             }
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="支払No"
             value={PAYMENT_NO}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="分割・振替有無"
             value={
               <SplitTransferMarks
@@ -82,21 +94,19 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
         </div>
 
         {/* 販売店 / 三次店 / 一次店 */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="販売店"
             value={BASIC_INFO_SALES_STORE}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="三次店"
             value={BASIC_INFO_TERTIARY_STORE}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="一次店"
             value={BASIC_INFO_PRIMARY_STORE}
           />
@@ -108,22 +118,22 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
                 「申請」を冠して区別する（→ 20260804_第26回 決定事項18／課題 No.0956）。 */}
         <div className={`${SEARCH_GRID_CLASS} mb-2`}>
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="事業場"
             value={'10002012:近畿圏本部'}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="部署"
             value={'10000121:近畿圏本部営業一部'}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="費用負担部署"
             value={OWN_COST_BEARING_DEPT}
           />
           <LabelField
-            labelClassName={SEARCH_LABEL_CLASS}
+            {...BASIC_INFO_FIELD_PROPS}
             label="営業担当者"
             value={BASIC_INFO_CREATOR}
           />

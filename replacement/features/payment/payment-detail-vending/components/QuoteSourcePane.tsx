@@ -13,9 +13,10 @@ import {
   GRID_BASE_PROPS,
 } from '@/components/grid';
 import {
-  FORM_LABEL_CLASS,
-  BUTTON_STYLES,
   BUTTON_BASE,
+  BUTTON_STYLES,
+  FORM_LABEL_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
 } from '@/styles/commonStyles';
 
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -146,7 +147,7 @@ export function QuoteSourcePane({
         <CollapsibleCard title="支払情報">
           <div className="p-4">
             {/* 1行目: 支払先 / 発生日 / 支払予定日 */}
-            <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+            <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
               <LabelField label="支払先" value={quoteSource.destination} />
               <LabelField label="発生日" value={quoteSource.occurrenceDate} />
               <LabelField

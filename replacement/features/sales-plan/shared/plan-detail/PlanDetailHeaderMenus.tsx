@@ -25,8 +25,9 @@ export interface PlanRateLinkItem {
   onClick?: () => void;
 }
 
-// 計画詳細の販売計画(詳細)／拡売費計画の見出しの行に置くメニュー（UI/UX UX-106。Figma #51・案：販売計画詳細_タブ見出し.html）。
-// ボタンを並べず「一括操作」「率設定」「関連画面」の3つにまとめ、見出しを1行に収める。
+// 計画詳細の開閉カード「販売計画」のタイトル行の右に置くメニュー（UI/UX UX-106。Figma #51・案：販売計画詳細_タブ見出し.html）。
+// ボタンを並べず「一括操作」「率設定」「関連画面」の3つにまとめる。販売計画(詳細)・拡売費計画のどちらを表示していても
+// 同じ並びで出す（UI/UX分科会 第2回 決定3・4。組み立ては PlanDetailCardMenus）。
 // メニューを開くボタンはほかの表の上の操作ボタンと同じ btn-toolbar-outline＋∨（→ 02 §6）。
 
 // メニューを開くボタン（btn-toolbar-outline＋∨）
@@ -54,6 +55,8 @@ interface PlanBulkActionsMenuProps {
   onCasePlanPercentageChange: (value: string) => void;
   /** 函数反映（表示中の商品区分の計画函数へ前年実績比を適用。確認ダイアログは画面が出す） */
   onApplyCasePlan: () => void;
+  /** 函数反映を押せない理由（文字があれば函数反映だけ灰色で押せず、理由を出す） */
+  applyCasePlanDisabledReason?: string;
 }
 
 // 一括操作：前月計画コピー・本部計画コピー・函数反映（前年実績比の入力欄があるため Popover で組む）
@@ -63,7 +66,9 @@ export function PlanBulkActionsMenu({
   casePlanPercentage,
   onCasePlanPercentageChange,
   onApplyCasePlan,
+  applyCasePlanDisabledReason,
 }: PlanBulkActionsMenuProps) {
+  const isApplyDisabled = !!applyCasePlanDisabledReason;
   const [open, setOpen] = React.useState(false);
   const run = (fn: () => void) => () => {
     setOpen(false);
@@ -95,8 +100,14 @@ export function PlanBulkActionsMenu({
             </button>
           )}
           <div className="my-1 border-t border-gray-200" />
-          {/* 函数反映：前年実績比を入れて「反映」（表示中の商品区分の計画函数へ適用） */}
-          <div className="flex items-center gap-1.5 px-2 py-1.5 text-sm whitespace-nowrap">
+          {/* 函数反映：前年実績比を入れて「反映」（表示中の商品区分の計画函数へ適用）。
+              押せないときは灰色にして理由を下に出す（ほかの押せない項目と同じ灰色 → 02 §6） */}
+          <div
+            title={applyCasePlanDisabledReason}
+            className={`flex items-center gap-1.5 px-2 py-1.5 text-sm whitespace-nowrap ${
+              isApplyDisabled ? 'text-gray-400' : ''
+            }`}
+          >
             <label htmlFor="case-plan-percentage">函数反映　前年実績比</label>
             <Input
               id="case-plan-percentage"
@@ -112,16 +123,29 @@ export function PlanBulkActionsMenu({
               }}
               className={`${TEXT_INPUT_CLASS} w-15 text-right`}
               maxLength={5}
+              disabled={isApplyDisabled}
+              aria-describedby={
+                isApplyDisabled ? 'case-plan-disabled-reason' : undefined
+              }
             />
             <span>%</span>
             <button
               type="button"
               className="btn-toolbar-outline ml-auto"
               onClick={run(onApplyCasePlan)}
+              disabled={isApplyDisabled}
             >
               反映
             </button>
           </div>
+          {isApplyDisabled && (
+            <p
+              id="case-plan-disabled-reason"
+              className="px-2 pb-1.5 text-xs text-gray-500"
+            >
+              {applyCasePlanDisabledReason}
+            </p>
+          )}
         </div>
       </PopoverContent>
     </Popover>

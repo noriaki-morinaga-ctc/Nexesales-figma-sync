@@ -47,12 +47,9 @@ import {
 } from '@/utils/common/addedRowOrder';
 
 import { planDetailTotalRatesOf } from '@/utils/sales-plan/plan-detail/planDetailTotalRates';
+import { costUnitPriceOfAxis } from '@/utils/sales-plan/common/costUnitPrice';
+import { useCostAxisGrid } from '@/features/sales-plan/shared/plan-detail/useCostAxisGrid';
 
-import {
-  PlanBulkActionsMenu,
-  PlanRateMenu,
-  PlanRelatedScreensMenu,
-} from '@/features/sales-plan/shared/plan-detail/PlanDetailHeaderMenus';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { Input } from '@/components/ui/input';
 
@@ -133,24 +130,13 @@ type DetailTableProps = PlanDetailTableProps;
 export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
   function DetailTable(
     {
-      onOpenFixedMargin,
       onOpenAddDetail,
       onDeleteDetail,
-      onOpenAnnualContract,
-      onOpenCenterFee,
-      onOpenWholesaleIncentive,
       copyPaneMode = null,
-      onOpenPlanCopy,
-      onOpenHeadquartersCopy,
       onCloseCopyPane,
-      annualContractAvg = '0.00%',
-      centerFeeAvg = '0.00%',
-      wholesaleIncentiveAvg = '0.00%',
-      fixedMarginAvg = '0.00%',
-      onNavigate,
-      isPlanNavigationDisabled = false,
       onRowsChange,
       sectionSwitch,
+      costAxis = 'transfer',
     },
     ref
   ) {
@@ -172,6 +158,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         gridApiRef.current = p.api;
       },
     });
+    // 原価軸（売上原価の列の表示。context の getCostAxis で列の定義から読む）
+    const getCostAxis = useCostAxisGrid(costAxis, gridApiRef);
 
     // セル編集による未保存状態を保持（画面遷移時のアラート判定に使用）
     const hasUnsavedRef = useRef(false);
@@ -184,15 +172,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // 本画面は列ごとの cellStyle で isCellChanged を参照して強調色を付ける。
     const { isCellChanged, trackCellChange, resetChangedCells } =
       useChangedCells();
-
-    // 年間計画／シミュレーションへの遷移は確認ダイアログで「入力中のデータが破棄
-    // される」旨を確認してから遷移する。
-    const [pendingNavMenuId, setPendingNavMenuId] = useState<string | null>(
-      null
-    );
-    const handleNavigateWithGuard = (menuId: string) => {
-      setPendingNavMenuId(menuId);
-    };
 
     // 明細データ（グリッドの行）の状態
     // 初期表示時から社外売上高・売上原価等が算出値になるよう、各行に
@@ -270,9 +249,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       const labels = getPromotionLabels(row.productCategory);
       return { ...row, promotion: labels[0] ?? '' };
     });
-
-    // 函数計画の初期表示の割合（％）
-    const [casePlanPercentage, setCasePlanPercentage] = useState('100');
 
     // 総店舗数
     const [totalStoreCount, setTotalStoreCount] = useState('50');
@@ -390,6 +366,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // Expose 行操作（追加・コピー・削除）to parent via ref
     useImperativeHandle(ref, () => ({
+      // 函数反映：前年実績比（%）を受け取り、確認ダイアログを出す（反映は確認後。入力欄はカードのタイトル行の一括操作）
+      requestApplyCasePlan: (percentage: string) =>
+        setPendingCasePlanPercentage(percentage),
       addCopiedRow: (data: ProductData) => {
         handleCopyRow({ ...data, _copySource: 'detail' });
       },
@@ -591,26 +570,31 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       return isNaN(num) ? 0 : num;
     };
 
-    // 函数反映の確認ダイアログ表示状態
-    const [isApplyConfirmShown, setIsApplyConfirmShown] = useState(false);
+    // 函数反映の確認ダイアログで反映する前年実績比（%）。null のときはダイアログを閉じている
+    const [pendingCasePlanPercentage, setPendingCasePlanPercentage] = useState<
+      string | null
+    >(null);
 
     // 「函数反映」ボタン押下：表示中の商品区分の計画函数へ前年実績比の率を適用
     // （確認ダイアログでOK後に実行）
-    const handleApplyCasePlan = useCallback(() => {
-      const rate = parseNumber(casePlanPercentage);
-      if (activeTab === 'all' || activeTab === '定番商品')
-        setRegularProductsData((prev) => applyRateToRows(prev, rate));
-      if (activeTab === 'all' || activeTab === '新商品')
-        setNewProductsData((prev) => applyRateToRows(prev, rate));
-      if (activeTab === 'all' || activeTab === '特売')
-        setPromotionProductsData((prev) => applyRateToRows(prev, rate));
-      if (activeTab === 'all' || activeTab === 'ギフト')
-        setGiftProductsData((prev) => applyRateToRows(prev, rate));
-      // セル編集を通らない一括更新のため rowData を再構築して新値を反映する。
-      bumpGridRebuild();
-      toast.success('函数を反映しました。');
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- 意図的に依存を限定（列定義/ヘルパーの安定化・再実行抑止のため）
-    }, [activeTab, casePlanPercentage]);
+    const handleApplyCasePlan = useCallback(
+      (percentage: string) => {
+        const rate = parseNumber(percentage);
+        if (activeTab === 'all' || activeTab === '定番商品')
+          setRegularProductsData((prev) => applyRateToRows(prev, rate));
+        if (activeTab === 'all' || activeTab === '新商品')
+          setNewProductsData((prev) => applyRateToRows(prev, rate));
+        if (activeTab === 'all' || activeTab === '特売')
+          setPromotionProductsData((prev) => applyRateToRows(prev, rate));
+        if (activeTab === 'all' || activeTab === 'ギフト')
+          setGiftProductsData((prev) => applyRateToRows(prev, rate));
+        // セル編集を通らない一括更新のため rowData を再構築して新値を反映する。
+        bumpGridRebuild();
+        toast.success('函数を反映しました。');
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 意図的に依存を限定（列定義/ヘルパーの安定化・再実行抑止のため）
+      },
+      [activeTab]
+    );
 
     // ペインで指定した商品区分・率でコピーを実行（コピー元＝前年実績を基準）
     const handlePlanCopyExecute = useCallback(
@@ -687,10 +671,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
       // 率は分子・分母を合算してから除算する（課題1758・utils/sales-plan/plan-detail/planDetailTotalRates）。
       // 金額列（社外売上高・値入額）と同じくギフトはセット代表行だけを対象にする。
+      // 売買差益率は売上原価から求めるため、選んだ原価軸の原価単価で求める
       const rates = planDetailTotalRatesOf(
         mergedRows,
         'marginRateFixed',
-        costUnitPriceOf
+        (row) => costUnitPriceOfAxis(costUnitPriceOf(row), costAxis)
       );
       // 分母が0のときは空値（率の列の valueFormatter が「-」を表示する）。
       const rateText = (value: number): string =>
@@ -757,7 +742,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       };
       // isRowInActiveTab は activeTab・heldRowKeys から決まるため、それらを依存に置く。
       // eslint-disable-next-line react-hooks/exhaustive-deps -- isRowInActiveTab は activeTab・heldRowKeys から決まるため、それらを依存に置く
-    }, [allData, activeTab, heldRowKeys, filteredRowIds]);
+    }, [allData, activeTab, heldRowKeys, filteredRowIds, costAxis]);
 
     // 列の定義（最初の描画で1回だけ作る。処理は utilsDetailColumns.tsx）
     const [columnDefs] = useState<(ColDef | ColGroupDef)[]>(() =>
@@ -911,8 +896,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         {/* 販売計画(詳細)のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065） */}
         <div className="mb-4">
           {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
-              左：販売計画(詳細)｜拡売費計画 › 商品区分 ｜ 総店舗数。右：一括操作・率設定・関連画面・明細追加。
-              色の凡例は見出しの行に入れず、表の右上に置く（件数を出しても見出しを1行に収める → 02 §10.4・UI/UX UX-118）。
+              左：販売計画(詳細)｜拡売費計画 › 商品区分 ｜ 総店舗数。右：凡例・明細追加（一括操作・率設定・関連画面は開閉カード「販売計画」のタイトル行の右 → PlanDetailCardMenus）。
+              色の凡例は見出しの行の右（明細追加の左）に置く（UX-118。一時は表の右上へ移したが、メニューをタイトル行へ上げたため元の位置に戻した）。
               入りきらない幅では折り返す（flex-wrap） */}
           <div className="flex flex-wrap items-center gap-2 pb-3 text-left text-gray-900">
             {sectionSwitch}
@@ -939,6 +924,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               value={activeTab}
               onChange={(tab) => switchTab(tab)}
             />
+            {/* 総店舗数（表の見出しの行の左・商品区分の右。計画詳細の例外 → 02 §6「カードの見出しの行の左右」） */}
             <HeaderDivider />
             <label
               htmlFor="total-store-count"
@@ -959,58 +945,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             />
 
             <div className="ml-auto flex items-center gap-2">
-              {/* 一括操作：前月計画コピー・本部計画コピー（右ペインで実行）・函数反映 */}
-              <PlanBulkActionsMenu
-                onPlanCopy={() => onOpenPlanCopy?.()}
-                onHeadquartersCopy={() => onOpenHeadquartersCopy?.()}
-                casePlanPercentage={casePlanPercentage}
-                onCasePlanPercentageChange={setCasePlanPercentage}
-                onApplyCasePlan={() => setIsApplyConfirmShown(true)}
-              />
-              {/* 率設定：年契基本分・センターフィ等の右ペインを開く（拡売費計画と共通の並び） */}
-              <PlanRateMenu
-                items={[
-                  {
-                    label: '固定マージン率',
-                    value: fixedMarginAvg,
-                    onClick: onOpenFixedMargin,
-                  },
-                  {
-                    label: '年契基本分',
-                    value: annualContractAvg,
-                    onClick: onOpenAnnualContract,
-                  },
-                  {
-                    label: 'センターフィ',
-                    value: centerFeeAvg,
-                    onClick: onOpenCenterFee,
-                  },
-                  {
-                    label: '取組強化マージン',
-                    value: wholesaleIncentiveAvg,
-                    onClick: onOpenWholesaleIncentive,
-                  },
-                ]}
-              />
-              {/* 関連画面：年間計画・シミュレーション（未保存時は確認後に画面遷移） */}
-              <PlanRelatedScreensMenu
-                items={[
-                  {
-                    label: '年間計画',
-                    onClick: () =>
-                      handleNavigateWithGuard('annual-plan-creation'),
-                    disabled: isPlanNavigationDisabled,
-                  },
-                  {
-                    label: 'シミュレーション',
-                    onClick: () =>
-                      handleNavigateWithGuard(
-                        'sales-plan-simulation-margin-rate-fixed'
-                      ),
-                    disabled: isPlanNavigationDisabled,
-                  },
-                ]}
-              />
+              {/* コピー由来カラーバーの凡例（この画面は参照ペイン無し＝販売計画コピー元は出ない。見出しの行の右・明細追加のすぐ左 → 02 §10.4・UX-118） */}
+              <CopySourceLegend showReference={false} />
               {/* 明細追加ボタン */}
               <button
                 onClick={() =>
@@ -1033,11 +969,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               onMatchSelected={ediMatching.handleMatchSelected}
               onCancelLastMatch={ediMatching.requestCancelLastMatch}
             />
-          </div>
-
-          {/* コピー由来カラーバーの凡例は表の右上に置く（この画面は参照ペイン無し＝販売計画コピー元は出ない → 02 §10.4・UI/UX UX-118） */}
-          <div className="flex justify-end pb-1">
-            <CopySourceLegend showReference={false} />
           </div>
 
           {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
@@ -1136,6 +1067,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 updatePromotionProduct: handleUpdatePromotionProduct,
                 updateGiftProduct: handleUpdateGiftProduct,
                 changeProductCategory: handleChangeProductCategory,
+                getCostAxis,
                 ...ediMatching.gridContext,
               }}
               {...GRID_BASE_PROPS}
@@ -1163,15 +1095,16 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
         {/* 函数反映の確認: 表内に入力中のデータがある場合にリセットされる旨を確認 */}
         <ConfirmDialog
-          open={isApplyConfirmShown}
+          open={pendingCasePlanPercentage !== null}
           title="函数反映の確認"
           confirmLabel="反映"
           description="入力中のデータがリセットされます。本当によろしいですか？"
           onConfirm={() => {
-            setIsApplyConfirmShown(false);
-            handleApplyCasePlan();
+            const percentage = pendingCasePlanPercentage;
+            setPendingCasePlanPercentage(null);
+            if (percentage !== null) handleApplyCasePlan(percentage);
           }}
-          onCancel={() => setIsApplyConfirmShown(false)}
+          onCancel={() => setPendingCasePlanPercentage(null)}
         />
 
         {/* 突合の取消の確認（帯・行頭の取消。突合したときは確認を出さない。補足8-7 ④） */}
@@ -1184,20 +1117,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           }の突合を取り消します。計画行は実販EDIを反映する前に戻り、実販EDIは追加の行に戻ります。よろしいですか？`}
           onConfirm={ediMatching.confirmCancel}
           onCancel={ediMatching.closeCancel}
-        />
-
-        {/* 年間計画／シミュレーション遷移の確認 */}
-        <ConfirmDialog
-          open={pendingNavMenuId !== null}
-          title="画面移動の確認"
-          confirmLabel="移動"
-          description="入力中のデータが破棄されます。本当によろしいですか？"
-          onConfirm={() => {
-            const id = pendingNavMenuId;
-            setPendingNavMenuId(null);
-            if (id) onNavigate?.(id);
-          }}
-          onCancel={() => setPendingNavMenuId(null)}
         />
       </>
     );

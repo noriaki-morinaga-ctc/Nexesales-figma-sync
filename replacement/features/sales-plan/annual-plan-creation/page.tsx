@@ -58,6 +58,7 @@ import {
   useRouteParams,
 } from '@/components/ui/use-app-navigation';
 import { planBasicInfoOf } from '@/mocks/common/planBasicInfo';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 函数（月次計画）列。年間合計・全商品合計の再集計にも使用する。
 const MONTH_COLUMNS: { field: string; headerName: string }[] = [
@@ -651,7 +652,7 @@ export default function AnnualPlanCreation() {
         }),
         editable: false,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: toComboOptions(CATEGORY_LABELS_ANNUAL),
         },
@@ -682,7 +683,7 @@ export default function AnnualPlanCreation() {
         }),
         editable: false,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // 商品区分に対応する販促区分のみを選択肢として表示
         cellEditorParams: (params: any) => ({
           // 名称（上）・コード（下）の2行で、両方の行で絞り込める共通の選択肢（→ 02 §9）

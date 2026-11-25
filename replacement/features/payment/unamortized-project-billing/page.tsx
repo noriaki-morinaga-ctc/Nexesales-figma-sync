@@ -6,7 +6,11 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS, CARD_CLASS } from '@/styles/commonStyles';
+import {
+  CARD_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  TEXT_INPUT_CLASS,
+} from '@/styles/commonStyles';
 import {
   SingleCombobox,
   type SingleComboboxOption,
@@ -342,7 +346,9 @@ export default function UnamortizedProjectBilling() {
                   <CollapsibleContent>
                     <div className="bg-white rounded-lg border border-gray-200 p-4">
                       {/* 1行目: 対象年月 / 支払No. / 支払回数 */}
-                      <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+                      <div
+                        className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+                      >
                         {/* 対象年月 */}
                         <div className="flex items-center gap-2">
                           <label className={CARD_LABEL_CLASS}>対象年月</label>
@@ -368,7 +374,9 @@ export default function UnamortizedProjectBilling() {
                       </div>
 
                       {/* 2行目: CRMコード / 契約状況 / ステータス */}
-                      <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+                      <div
+                        className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+                      >
                         {/* CRMコード（2段目の先頭） */}
                         <div className="flex items-center gap-2">
                           <label className={CARD_LABEL_CLASS}>CRMコード</label>
@@ -393,7 +401,9 @@ export default function UnamortizedProjectBilling() {
                       </div>
 
                       {/* 3行目: 販売店 / 三次店 / 一次店 */}
-                      <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+                      <div
+                        className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+                      >
                         {/* 販売店 */}
                         <div className="flex items-center gap-2">
                           <label className={CARD_LABEL_CLASS}>販売店</label>

@@ -57,6 +57,8 @@ import {
   ANNUAL_ITEM_COL_WIDTH,
   aggItemFilterValue,
   aggRowBorderBottom,
+  AGG_ITEM_BACKGROUND,
+  AGG_ROW_CLASS_RULES,
   isAggPrimaryRow,
 } from './aggregationTableStyle';
 
@@ -1070,10 +1072,9 @@ export function AnnualTotalTab({
             // （grid.css。項目は左上・太字 → 02 §7「集計表の項目と計画／実績の行」・UX-095）
             cellClass: AGG_ITEM_CELL_CLASS,
             cellStyle: (_params) => {
-              const stripeColor = GRID_COLORS.background;
-
               return {
-                backgroundColor: stripeColor,
+                // 項目の列は薄い灰青（UX-133）
+                backgroundColor: AGG_ITEM_BACKGROUND,
                 // 項目列は1文字インデント
                 paddingLeft: '1em',
                 // 項目セルは rowSpan で項目全体を占めるため、下端（項目境界）に濃い横罫線
@@ -1839,6 +1840,8 @@ ${note}`
             statusBar={GRID_STATUS_BAR}
             suppressMovableColumns={true}
             suppressRowTransform={true}
+            // 項目の中の行は線なし・予算／前年実績の行は灰色の文字（集計表の共通の書式 → aggregationTableStyle・UX-133）
+            rowClassRules={AGG_ROW_CLASS_RULES}
             suppressHorizontalScroll={false}
             alwaysShowHorizontalScroll={true}
             context={gridContext}

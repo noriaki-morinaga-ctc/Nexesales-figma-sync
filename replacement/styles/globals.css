@@ -417,12 +417,14 @@ input[type='number'].no-spinner {
 }
 @keyframes collapsible-card-close {
   from {
-    height: var(--radix-collapsible-content-height);
+    height: var(--radix-collapsible-content-height, 0);
     opacity: 1;
+    visibility: visible;
   }
   to {
     height: 0;
     opacity: 0;
+    visibility: hidden;
   }
 }
 .collapsible-card-content {
@@ -431,8 +433,12 @@ input[type='number'].no-spinner {
 .collapsible-card-content[data-state='open'] {
   animation: collapsible-card-open 0.42s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
+/* 閉じた中身は残したまま（CollapsibleCard の forceMount）、閉じる動きの最後の状態（高さ 0・非表示）を保つ（forwards）。
+   高さ 0 を別の指定で固定すると、開くときに Radix が中身の高さを 0 と測って伸びる動きが出なくなるため、
+   動きの終わりの状態で隠す。開くたびに中の表を作り直さないため（UX-141） */
 .collapsible-card-content[data-state='closed'] {
-  animation: collapsible-card-close 0.3s cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation: collapsible-card-close 0.3s cubic-bezier(0.22, 0.8, 0.24, 1)
+    forwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .collapsible-card-content[data-state] {

@@ -11,8 +11,11 @@ import type {
 } from '@/utils/payment/quote/quoteBasicInfo';
 
 import {
-  BUTTON_STYLES,
+  BASIC_INFO_BODY_CLASS,
   BUTTON_BASE,
+  BUTTON_STYLES,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
@@ -94,11 +97,9 @@ export function QuoteBasicInfoPane({
         </>
       }
     >
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 5列グリッド */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 販売計画書 No. */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>販売計画書 No.</label>
@@ -130,13 +131,11 @@ export function QuoteBasicInfoPane({
         </div>
 
         {/* 2行目: 5列グリッド（4・5列目は空） */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 事業場 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>事業場</label>
-            <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
               10000623:首都圏本部
             </div>
           </div>
@@ -144,7 +143,7 @@ export function QuoteBasicInfoPane({
           {/* 部署 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>部署</label>
-            <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
               10002990:首都圏営業第二部
             </div>
           </div>
@@ -152,7 +151,7 @@ export function QuoteBasicInfoPane({
           {/* 営業担当者 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>営業担当者</label>
-            <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
               5172733:アサヒ　太郎
             </div>
           </div>
@@ -178,7 +177,7 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
                 {dealerLabel}
               </div>
             )}
@@ -199,7 +198,7 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
                 {firstStoreLabel}
               </div>
             )}
@@ -220,7 +219,7 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className="flex-1 h-8 flex items-center text-sm px-6 text-gray-900">
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
                 {thirdStoreLabel}
               </div>
             )}

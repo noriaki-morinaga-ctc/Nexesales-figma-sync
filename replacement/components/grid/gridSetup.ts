@@ -20,6 +20,10 @@ import {
   gridHeaderStyle,
   GRID_SORT_ICONS,
 } from './gridCommon';
+import { applyInputGridTheme } from './gridInputTheme';
+import { gridMainMenuItems } from './gridFilterClearMenu';
+import { cellHoverCopyHandlers } from './CellHoverCopy';
+import { recordAutoSizedColumnWidths } from './columnStandardWidth';
 import { applyGridColorVariables } from '@/styles/gridStyles';
 
 let isAgGridSetUp = false;
@@ -43,10 +47,19 @@ export function setupAgGrid(): void {
   provideGlobalGridOptions({
     localeText: AG_GRID_LOCALE_JA, // 全グリッド共通の日本語ロケール
     theme: GRID_THEME, // 全画面共通グリッドテーマ
+    // 入力できる列がある表は縦罫線を引くテーマ（GRID_INPUT_THEME）に切り替える（→ grid/gridInputTheme・UX-125）。
+    // 画面で onNewColumnsLoaded を渡さない（渡すとこれが効かない）
+    onNewColumnsLoaded: applyInputGridTheme,
     // 右クリックメニューの共通化（フィルタ項目の追加＋エクスポートの全件出力化）。
     // グリッド側で getContextMenuItems= を指定しない場合はこれが適用される
     //（個別指定があればそちらが優先。指定する場合も同じ関数を渡すこと）。
     getContextMenuItems: gridFilterContextMenuItems,
+    // 見出しの右クリック（列のメニュー）の「列フィルター」のすぐ下にフィルタの解除を足す（→ grid/gridFilterClearMenu・UX-136）。
+    // 画面で getMainMenuItems を渡さない
+    getMainMenuItems: gridMainMenuItems,
+    // セルにマウスを乗せるとコピーのボタンを出す（→ grid/CellHoverCopy・UX-137）。画面で onCellMouseOver／
+    // onCellMouseOut／onCellSelectionChanged を渡すときは、その中で cellHoverCopyHandlers の同じ名前の関数も呼ぶ（渡すとこれが効かない）
+    ...cellHoverCopyHandlers,
     // 列フィルタの種類を値の型で決める（数値・日付は専用フィルタ、文字は選択式。→ grid/gridCommon）
     dataTypeDefinitions: GRID_DATA_TYPE_DEFINITIONS,
     columnTypes: GRID_COLUMN_TYPES,
@@ -59,9 +72,12 @@ export function setupAgGrid(): void {
     // 列幅で省略されたときだけツールチップを出す（画面設計標準 4.2 ⑥）。
     // 計算式をツールチップで見せるグリッドは、画面側で tooltipShowMode="standard" にする
     tooltipShowMode: 'whenTruncated',
-    // 列幅の自動調整で測った幅に足す余白（AG Grid の既定は 20px）。半角1文字分（約6px）狭くする試作
-    //（UI/UX 確認用モックのコメント #14「自動調整をもう半角くらい狭く」。結論が出たら規約に書く）
+    // 列幅の自動調整で測った幅に足す余白（AG Grid の既定は 20px）。半角1文字分（約6px）狭くして 14px にする
+    //（UI/UX UX-145。計画一覧のコメント #14「自動調整をもう半角くらい狭く」→ 02 §7「列状態の永続化」）。画面で渡さない
     autoSizePadding: 14,
+    // 自動調整で決まった列幅（列の標準幅）を覚える。表内のプルダウンの選択肢の幅に使う（→ grid/columnStandardWidth・UX-124）。
+    // 画面で onColumnResized を渡すとこれは効かないため、その画面でも recordAutoSizedColumnWidths を呼ぶ
+    onColumnResized: recordAutoSizedColumnWidths,
     // 並べ替えの印は ▲▼ を上下に並べた形（今の向きを濃く。並べ替え中の列だけ。→ grid/gridCommon・UX-098）
     icons: GRID_SORT_ICONS,
     // 件数表示（statusBar）を付けないグリッドにも、非表示の列があるときだけ「非表示の列：N列　列選択」を出す

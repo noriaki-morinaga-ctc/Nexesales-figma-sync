@@ -187,13 +187,13 @@ export function ErrorList({
         // 選択肢を差し替える公式APIの cellEditorSelector を使う。
         cellEditorSelector: (params) => ({
           component: SingleComboboxCellEditor,
+          popupPosition: 'under', // 選択肢はセルの真下に出す（UX-124）
           params: {
             comboOptions: params.data
               ? (ASSIGN_OPTIONS[ASSIGN_TARGET_BY_FIELD[params.data.field]] ??
                 [])
               : [],
             placeholder: 'マスタから選択',
-            width: '22rem',
           },
         }),
         valueFormatter: (params) =>

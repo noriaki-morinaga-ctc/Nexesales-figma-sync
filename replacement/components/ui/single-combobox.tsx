@@ -71,6 +71,14 @@ interface SingleComboboxProps {
    * 判定されクリックで編集が確定してしまうため false を指定してインライン描画する。
    */
   usePortal?: boolean;
+  /**
+   * 候補一覧だけを出す（ボタンを出さない。表のセル編集用。UX-124）。
+   * セルの真下に一覧を出すため、閉じたときと同じボタンを一覧の上に重ねて出さない。
+   * 開いた状態で始まり、Esc で閉じたときは onClose を呼ぶ（セル編集の取消に使う）。
+   */
+  listOnly?: boolean;
+  /** listOnly のとき、Esc で一覧を閉じたときに呼ぶ */
+  onClose?: () => void;
 }
 
 export function SingleCombobox({
@@ -89,8 +97,10 @@ export function SingleCombobox({
   filterOnType = false,
   usePortal = true,
   searchable = true,
+  listOnly = false,
+  onClose,
 }: SingleComboboxProps) {
-  const [open, setOpenState] = React.useState(autoOpen);
+  const [open, setOpenState] = React.useState(autoOpen || listOnly);
   const [query, setQuery] = React.useState('');
   // キーボード操作でハイライト中の候補インデックス（↑↓で移動・Enterで確定）
   const [activeIndex, setActiveIndex] = React.useState(0);
@@ -109,8 +119,9 @@ export function SingleCombobox({
 
   // 候補一覧の向き（下に入らず上のほうが広ければ上）と、ポータル描画の固定配置の位置。
   // 幅はトリガーの幅、ただし 15rem 未満にはしない（MultiCombobox と同じ。候補名が切れないようにする）。
+  // 候補一覧だけを出すとき（セル編集）は、位置は AG Grid のポップアップ（セルの真下）に任せる。
   const { side, menuStyle } = useDropdownPlacement({
-    open,
+    open: open && !listOnly,
     usePortal,
     containerRef,
     menuRef: listRef,
@@ -220,6 +231,7 @@ export function SingleCombobox({
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
+      if (listOnly) onClose?.();
       if (!autoOpen) buttonRef.current?.focus();
     } else if (e.key === 'Tab') {
       setOpen(false);
@@ -242,7 +254,9 @@ export function SingleCombobox({
       className={cn('relative w-full min-w-0', className)}
       data-copy-text={selectedLabel || undefined}
     >
-      {/* トリガー。MultiCombobox と同じ見た目（py-2＋text-sm＋枠線で高さ 2.375rem・濃いグレーの枠 border-gray-400・薄い影 shadow-sm（年月の入力と同じ）） */}
+      {/* トリガー。MultiCombobox と同じ見た目（py-2＋text-sm＋枠線で高さ 2.375rem・濃いグレーの枠 border-gray-400・薄い影 shadow-sm（年月の入力と同じ））。
+          候補一覧だけを出すとき（セル編集）は出さない */}
+      {!listOnly && (
       <button
         ref={buttonRef}
         id={id}
@@ -288,6 +302,7 @@ export function SingleCombobox({
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
       </button>
+      )}
 
       {/* ドロップダウン（既定は body 直下のポータル。usePortal=false でインライン描画） */}
       {open &&
@@ -298,7 +313,9 @@ export function SingleCombobox({
             // 固定配置の位置（ポータル描画）と、入りきらないときの高さの上限（JS で計算した値）
             style={menuStyle}
             className={`z-50 flex flex-col overflow-hidden rounded-md border border-gray-200 bg-white shadow-md ${
-              usePortal
+              listOnly
+                ? 'w-full'
+                : usePortal
                 ? 'fixed'
                 : side === 'above'
                   ? 'absolute bottom-full left-0 mb-1 w-full min-w-60'
@@ -394,17 +411,26 @@ export function SingleCombobox({
                           />
                         )}
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-gray-900">{opt.label}</span>
+                      {/* 名称は折り返さず「…」で省略し、マウスを乗せると全文を出す（UX-124） */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="truncate text-gray-900"
+                            title={opt.label}
+                          >
+                            {opt.label}
+                          </span>
                           {opt.badge && (
-                            <span className="rounded bg-green-100 px-2 text-xs">
+                            <span className="shrink-0 rounded bg-green-100 px-2 text-xs">
                               {opt.badge}
                             </span>
                           )}
                         </div>
                         {hasSecondaryLine && opt.code && (
-                          <div className="text-xs text-gray-500">
+                          <div
+                            className="truncate text-xs text-gray-500"
+                            title={opt.code}
+                          >
                             {opt.code}
                           </div>
                         )}

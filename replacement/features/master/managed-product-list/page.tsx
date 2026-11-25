@@ -42,7 +42,7 @@ import { generateSampleData } from '@/mocks/master/managed-product-list';
 import type { ProductTargetData } from './managedProductList.types';
 import { EMPTY_TARGET_FORM, INITIAL_SEARCH_FILTERS } from './constants';
 import { isAreaOverlapped } from './utils';
-import { ActionsCellRenderer } from './components/ActionsCellRenderer';
+import { ACTIONS_CELL_COLUMN } from './components/ActionsCellRenderer';
 
 // 一覧グリッドの行ID（→ 画面設計標準 4.7）。サンプルデータの id、新規登録行は登録時に採番した id を使う
 const getRowId = (params: GetRowIdParams<ProductTargetData>) => params.data.id;
@@ -243,10 +243,9 @@ export default function ManagedProductList() {
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        width: 64,
         pinned: 'right',
         lockPinned: true,
-        cellRenderer: ActionsCellRenderer,
+        ...ACTIONS_CELL_COLUMN,
         sortable: false,
         filter: false,
         resizable: false,

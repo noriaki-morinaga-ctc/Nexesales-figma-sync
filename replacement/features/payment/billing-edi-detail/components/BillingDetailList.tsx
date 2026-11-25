@@ -9,13 +9,7 @@ import type {
   GridApi,
   ValueFormatterParams,
 } from 'ag-grid-community';
-import {
-  CheckCircle,
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  X,
-} from 'lucide-react';
+import { CheckCircle, AlertTriangle, X } from 'lucide-react';
 
 import {
   useGridColumnState,
@@ -50,6 +44,11 @@ import {
   selectableQtyUnits,
 } from '@/utils/payment/billing/billingEdiImport';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
+import {
+  DetailViewControls,
+  type ErrorCellNavState,
+} from './DetailViewControls';
 
 // 変換できなかった項目に表示する文言（エラー）。
 // 商流販売店が導出できない場合も取込エラーのため、同じ「(未変換)」で表す（決定13）
@@ -264,6 +263,8 @@ interface BillingDetailListProps {
   filterSummary: BillingEdiErrorSummary | null;
   // 絞り込みを解除する
   onClearFilter: () => void;
+  // 表の高さ（画面いっぱいの高さ。画面で viewportGridHeight から求めて渡す）
+  gridHeight: string;
 }
 
 export function BillingDetailList({
@@ -271,6 +272,7 @@ export function BillingDetailList({
   onCorrect,
   filterSummary,
   onClearFilter,
+  gridHeight,
 }: BillingDetailListProps) {
   // エラー行のみに絞り込むトグル。
   // この画面の目的は取込エラーへの対処のため、既定でエラー行のみを表示する。
@@ -309,7 +311,7 @@ export function BillingDetailList({
   const gridRef = useRef<AgGridReact<BillingEdiDetailRow>>(null);
   // 未修正の入力可セルの件数、フォーカス中のセルが何件目か（0始まり。対象外なら -1）、
   // 前後に移動先があるか（無い側のボタンは非活性にする）
-  const [errorCellNav, setErrorCellNav] = useState({
+  const [errorCellNav, setErrorCellNav] = useState<ErrorCellNavState>({
     total: 0,
     current: -1,
     hasPrev: false,
@@ -835,6 +837,7 @@ export function BillingDetailList({
             cellEditorPopup: true,
             cellEditorSelector: (params) => ({
               component: SingleComboboxCellEditor,
+              popupPosition: 'under', // 選択肢はセルの真下に出す（UX-124）
               params: {
                 comboOptions: params.data
                   ? selectableQtyUnits(params.data).map(({ code, label }) => ({
@@ -905,93 +908,76 @@ export function BillingDetailList({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-1 flex shrink-0 items-center justify-between gap-3">
-        {/* 表示件数は列フィルターでも変わるため、グリッド下部のステータスバーで示す */}
-        <span className="text-sm text-gray-700">
-          {rowData.length.toLocaleString()} 件中 {errorCount.toLocaleString()}{' '}
-          件がエラー
-        </span>
-        <div className="flex items-center gap-3">
-          {/* 未修正の入力可セル（データ不正の項目）を表示順に辿る */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleJumpError('prev')}
-              disabled={!errorCellNav.hasPrev}
-              className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${errorCellNav.hasPrev ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
-              aria-label="前のエラー"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              前のエラー
-            </button>
-            <span className="min-w-20 text-center text-sm text-gray-700">
-              {errorCellNav.current >= 0 ? errorCellNav.current + 1 : '-'} /{' '}
-              {errorCellNav.total} 件
+    // 「請求EDI明細」カード（参照専用。決定6により集約せず1行単位で表示する）。
+    // タイトル行の左＝表示の切替（前／次のエラー・エラー行のみ）、本文の先頭＝件数とエラーサマリでの絞り込み（→ 02 §6）
+    <CollapsibleCard
+      title="請求EDI明細"
+      titleActions={
+        <DetailViewControls
+          errorCellNav={errorCellNav}
+          onJumpError={handleJumpError}
+          isErrorRowsOnly={isErrorRowsOnly}
+          onErrorRowsOnlyChange={setIsErrorRowsOnly}
+          isErrorRowsOnlyDisabled={filterSummary !== null}
+        />
+      }
+    >
+      <div className="p-2">
+        {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
+            最下部までスクロールした状態で表が画面にちょうど収まる高さ。下端のバーで高さは変えない */}
+        <div
+          className="flex flex-col"
+          style={{ height: gridHeight, minHeight: '25rem' }}
+        >
+          <div className="mb-1 flex shrink-0 items-center gap-3">
+            {/* 表示件数は列フィルターでも変わるため、グリッド下部のステータスバーで示す */}
+            <span className="text-sm text-gray-700">
+              {rowData.length.toLocaleString()} 件中{' '}
+              {errorCount.toLocaleString()} 件がエラー
             </span>
-            <button
-              type="button"
-              onClick={() => handleJumpError('next')}
-              disabled={!errorCellNav.hasNext}
-              className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${errorCellNav.hasNext ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
-              aria-label="次のエラー"
-            >
-              次のエラー
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          {/* エラーサマリの行を選ぶとここに絞り込み条件が出る。解除で全明細へ戻す */}
-          {filterSummary && (
-            <span className="flex items-center gap-2 rounded-md border border-blue-300 bg-blue-50 px-2 py-0.5 text-sm text-gray-700">
-              <span>
-                エラーサマリで絞り込み中：{filterSummary.field}
-                {filterSummary.valueCode
-                  ? `（${filterSummary.valueCode}）`
-                  : ''}
+            {/* エラーサマリの行を選ぶとここに絞り込み条件が出る。解除で全明細へ戻す */}
+            {filterSummary && (
+              <span className="flex items-center gap-2 rounded-md border border-blue-300 bg-blue-50 px-2 py-0.5 text-sm text-gray-700">
+                <span>
+                  エラーサマリで絞り込み中：{filterSummary.field}
+                  {filterSummary.valueCode
+                    ? `（${filterSummary.valueCode}）`
+                    : ''}
+                </span>
+                <button
+                  onClick={onClearFilter}
+                  className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
+                  aria-label="絞り込みを解除"
+                >
+                  <X className="h-4 w-4" />
+                  絞り込みを解除
+                </button>
               </span>
-              <button
-                onClick={onClearFilter}
-                className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
-                aria-label="絞り込みを解除"
-              >
-                <X className="h-4 w-4" />
-                絞り込みを解除
-              </button>
-            </span>
-          )}
-          <label className="flex items-center gap-1 text-sm text-gray-700">
-            <input
-              type="checkbox"
-              className="h-4 w-4"
-              checked={isErrorRowsOnly}
-              disabled={filterSummary !== null}
-              onChange={(e) => setIsErrorRowsOnly(e.target.checked)}
+            )}
+          </div>
+          <div className="min-h-0 w-full flex-1">
+            <AgGridReact<BillingEdiDetailRow>
+              ref={gridRef}
+              rowData={displayedRows}
+              columnDefs={columnDefsWithTooltip}
+              defaultColDef={DETAIL_DEFAULT_COL_DEF}
+              getContextMenuItems={gridFilterContextMenuItems}
+              domLayout="normal"
+              getRowId={getDetailRowId}
+              onCellValueChanged={handleCellValueChanged}
+              context={gridContext}
+              // 行・列の表示やフォーカスが変わるたびに「n / N 件」を数え直す
+              onCellFocused={handleRefreshErrorCellNav}
+              onModelUpdated={handleRefreshErrorCellNav}
+              onDisplayedColumnsChanged={handleRefreshErrorCellNav}
+              stopEditingWhenCellsLoseFocus={true}
+              {...GRID_BASE_PROPS}
+              {...gridColumnStateProps}
+              statusBar={GRID_STATUS_BAR}
             />
-            エラー行のみ
-          </label>
+          </div>
         </div>
       </div>
-      <div className="min-h-0 w-full flex-1">
-        <AgGridReact<BillingEdiDetailRow>
-          ref={gridRef}
-          rowData={displayedRows}
-          columnDefs={columnDefsWithTooltip}
-          defaultColDef={DETAIL_DEFAULT_COL_DEF}
-          getContextMenuItems={gridFilterContextMenuItems}
-          domLayout="normal"
-          getRowId={getDetailRowId}
-          onCellValueChanged={handleCellValueChanged}
-          context={gridContext}
-          // 行・列の表示やフォーカスが変わるたびに「n / N 件」を数え直す
-          onCellFocused={handleRefreshErrorCellNav}
-          onModelUpdated={handleRefreshErrorCellNav}
-          onDisplayedColumnsChanged={handleRefreshErrorCellNav}
-          stopEditingWhenCellsLoseFocus={true}
-          {...GRID_BASE_PROPS}
-          {...gridColumnStateProps}
-          statusBar={GRID_STATUS_BAR}
-        />
-      </div>
-    </div>
+    </CollapsibleCard>
   );
 }

@@ -10,7 +10,7 @@ import {
   withHeaderTooltips,
   useGridColumnState,
   GRID_MONTH_TEXT_FILTER,
-  CopyRowCellRenderer,
+  COPY_ROW_COLUMN,
 } from '@/components/grid';
 import { addMonths } from '@/utils/common/yearMonth';
 import type { NonProductExpenseData } from './NonProductExpensePane';
@@ -436,13 +436,12 @@ export function ReferenceTable({
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        width: 72,
         sortable: false,
         filter: false,
         suppressHeaderMenuButton: true,
         // アイコンは中央寄せ
         cellClass: 'cell-center',
-        cellRenderer: CopyRowCellRenderer,
+        ...COPY_ROW_COLUMN,
         cellRendererParams: { label: '拡売費計画へコピー' },
       },
       {

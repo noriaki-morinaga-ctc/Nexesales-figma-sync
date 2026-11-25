@@ -37,6 +37,8 @@ import {
   copySourceLeftBorder,
   GRID_NUMBER_FILTER,
   asCellStyle,
+  rowActionsColumnWidths,
+  cellHoverCopyHandlers,
 } from '@/components/grid';
 import {
   markCopySource,
@@ -59,6 +61,7 @@ import {
   managementClassFromCode,
   isManagementCodeInClass,
 } from '@/utils/common/expenseRelations';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 // サマリ商品名 → 商品マスタ（メタブランドの自動入力に使う）と、
 // サマリ商品列の選択肢に使うサマリ商品名の一覧。
 import { SUMMARY_PRODUCT_BY_VALUE } from '@/constants/productMasters';
@@ -109,6 +112,8 @@ import {
   type NetUnapprovedLink,
 } from '@/utils/payment/payment-detail/netUnapprovedLink';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import type {
   ExpenseBasicInfo,
@@ -797,6 +802,8 @@ export const PaymentNonProductExpensePane = forwardRef<
 
   // 計算式セルにマウスオーバーしたら、計算に使われる参照元セルをハイライト対象にする。
   const handleCellMouseOver = (e: CellMouseOverEvent) => {
+    // セルのコピーのボタン（共通。onCellMouseOver を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）
+    cellHoverCopyHandlers.onCellMouseOver(e);
     const field = e.colDef?.field;
     const row = e.data as ExpenseRow | undefined;
     if (!field || !row || !isFormulaCell(field, row)) {
@@ -808,7 +815,10 @@ export const PaymentNonProductExpensePane = forwardRef<
   };
 
   // セルから外れたらハイライトを解除する。
-  const handleCellMouseOut = () => setHoverRefs([]);
+  const handleCellMouseOut = () => {
+    cellHoverCopyHandlers.onCellMouseOut();
+    setHoverRefs([]);
+  };
 
   // 編集セルの変更ハイライト（共通フック）。変更追跡・判定は共通側へ集約する。
   // 本グリッドは分割先行の非活性（灰）を変更黄より優先するため、色付けは各列の
@@ -1309,7 +1319,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         editable: (params: any) =>
           editableExceptSummary(params) && !hasSummaryProduct(params.data),
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: META_BRAND_COMBO_OPTIONS,
           placeholder: 'メタブランドを選択',
@@ -1327,7 +1337,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: withInheritedText(inputTextStyle),
         editable: editableExceptSummary,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // メタブランド選択時は該当するサマリ商品のみに絞り込む。
         cellEditorParams: (params: any) => ({
           comboOptions: summaryProductComboOptionsFor(
@@ -1456,7 +1466,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: withInheritedText(inputTextStyle),
         editable: editableExceptSummary,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: MATCH_TYPE_COMBO_OPTIONS,
           placeholder: '照合支払区分を選択',
@@ -1476,7 +1486,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: storeOrgCellStyle,
         editable: isSplitDestRow,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => {
           const linked = storesForDept(params.data?.splitDept ?? '');
           const options = storeOptionsFor(
@@ -1503,7 +1513,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: storeOrgCellStyle,
         editable: isSplitDestRow,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: tertiaryOptionsFor(
             params.data?.splitPrimaryStore ?? ''
@@ -1521,7 +1531,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: storeOrgCellStyle,
         editable: isSplitDestRow,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: PRIMARY_STORE_OPTIONS,
           placeholder: '一次店を選択',
@@ -1537,7 +1547,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: storeOrgCellStyle,
         editable: isSplitDestRow,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: deptOptionsFor(params.data?.splitStore ?? ''),
           placeholder: '費用負担部署を選択',
@@ -1553,7 +1563,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: storeOrgCellStyle,
         editable: isSplitDestRow,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: staffOptionsFor(
             params.data?.splitStore ?? '',
@@ -1580,7 +1590,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassOptions,
           placeholder: '管理区分を選択',
@@ -1599,7 +1609,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassOptions,
           placeholder: '管理区分名称を選択',
@@ -1617,7 +1627,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: managementCodeComboOptions(
             managementCodeCandidates(params.data?.mgmtClass ?? '')
@@ -1643,7 +1653,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: managementCodeNameComboOptions(
             managementCodeCandidates(params.data?.mgmtClass ?? '')
@@ -1664,7 +1674,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(
             EXPENSE_CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
@@ -1686,7 +1696,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(
             EXPENSE_CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
@@ -1707,7 +1717,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: campaignCodeComboOptions(
             EXPENSE_CAMPAIGN_CODE_OPTIONS.filter(
@@ -1734,7 +1744,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           // 値＝施策コード、ラベル＝施策コード名称（名称で絞り込んで選択できる）。
           comboOptions: EXPENSE_CAMPAIGN_CODE_OPTIONS.filter(
@@ -1787,7 +1797,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           editableExceptSummary(params) &&
           !linkedTaxClassOf(params.data?.mgmtClass),
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: TAX_CLASS_COMBO_OPTIONS,
           placeholder: '税区分を選択',
@@ -1823,9 +1833,8 @@ export const PaymentNonProductExpensePane = forwardRef<
         filter: false,
         resizable: false,
         editable: false,
-        width: 45,
-        minWidth: 45,
-        maxWidth: 45,
+        // 幅は操作の数で決める（請求書有＝4個で︙、ほか＝3個を並べる → UX-126）
+        ...rowActionsColumnWidths(hasNetGroup ? 4 : 3),
         suppressAutoSize: true,
         cellRenderer: RowMenuCellRenderer,
         cellStyle: widgetStyle,
@@ -2127,63 +2136,38 @@ export const PaymentNonProductExpensePane = forwardRef<
       open={isCardOpen}
       onOpenChange={setIsCardOpen}
       contentClassName="p-4"
+      titleActions={
+        // 表示の切替（未承認NET／その他）はタイトル行の左（→ 02 §6）。
+        // 区分を持たない画面（請求書無）では出さない。
+        hasNetGroup && (
+          <SegmentToggle
+            ariaLabel="拡売費の表示"
+            className="shrink-0"
+            options={[
+              { value: 'net', label: '未承認NET' },
+              { value: 'other', label: 'その他' },
+            ]}
+            value={activeExpenseGroup}
+            onChange={setActiveExpenseGroup}
+          />
+        )
+      }
       headerActions={
-        /* 操作ボタン（拡売費計画引用／明細追加／未承認NET・その他トグル）
-           ※「添付資料登録」は支払明細情報のヘッダへ移動。 */
-        <div className="flex items-center gap-2">
-          {/* 拡売費計画引用（拡売費計画引用の下ペインを表示）。
-              未承認NET／その他のどちらの一覧でも活性とし、表示中の一覧を渡して開く。
-              明細を選ばずにグリッド外のボタンから開始できるようにする。
-              設定先は利用者がチェックボックス列で選ぶ（未承認NET一覧でも自動では
-              チェックしない → 20260821_第31回 宿題事項3）。 */}
-          <button
-            onClick={() => onOpenPlanSelection?.(activeExpenseGroup)}
-            className="btn-toolbar-outline"
-            aria-label="拡売費計画引用"
-          >
-            <Copy className="h-4 w-4" />
-            拡売費計画引用
-          </button>
-          {/* 明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
-              未承認NETへの明細追加は行わず、追加口明細の「追加口NET」「支払NET」の
-              金額を修正することで対応する（拡売費側へ自動連動する）。 */}
-          <button
-            onClick={() => onOpenAddExpense?.()}
-            disabled={activeExpenseGroup === 'net'}
-            className="btn-toolbar-outline"
-            aria-label="明細追加"
-          >
-            <Plus className="h-4 w-4" />
-            明細追加
-          </button>
-          {/* 未承認NET／その他 切り替えボタン（計画詳細(NET固定)の集計タブと同テーマのセグメント）。
-              区分を持たない画面（請求書無）では出さない。 */}
-          {hasNetGroup && (
-            <div className="flex border-2 border-blue-600 rounded-lg overflow-hidden">
-              <button
-                onClick={() => setActiveExpenseGroup('net')}
-                className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                  activeExpenseGroup === 'net'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-blue-600 hover:bg-blue-50'
-                }`}
-              >
-                未承認NET
-              </button>
-              <div className="w-px bg-blue-600" />
-              <button
-                onClick={() => setActiveExpenseGroup('other')}
-                className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                  activeExpenseGroup === 'other'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-blue-600 hover:bg-blue-50'
-                }`}
-              >
-                その他
-              </button>
-            </div>
-          )}
-        </div>
+        /* カード全体への操作（拡売費計画引用）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
+           ※「添付資料登録」は支払明細情報のヘッダへ移動。
+           拡売費計画引用（拡売費計画引用の下ペインを表示）は、
+           未承認NET／その他のどちらの一覧でも活性とし、表示中の一覧を渡して開く。
+           明細を選ばずにグリッド外のボタンから開始できるようにする。
+           設定先は利用者がチェックボックス列で選ぶ（未承認NET一覧でも自動では
+           チェックしない → 20260821_第31回 宿題事項3）。 */
+        <button
+          onClick={() => onOpenPlanSelection?.(activeExpenseGroup)}
+          className="btn-toolbar-outline"
+          aria-label="拡売費計画引用"
+        >
+          <Copy className="h-4 w-4" />
+          拡売費計画引用
+        </button>
       }
     >
       <>
@@ -2284,21 +2268,35 @@ export const PaymentNonProductExpensePane = forwardRef<
           </div>
         </div>
 
-        {/* セルの色の凡例。どの色が何を表すかを一覧の直前で示す。
+        {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+            セルの色の凡例は、どの色が何を表すかを一覧の直前で示す。
             帯を付ける画面では、左端の帯（拡売費コピー／新規追加）の凡例を並べる。
             拡売費計画引用は帯を付けず、従来どおりセルの青背景で示すため、青（コピー元）の凡例は出さない。
             ラベルは計画詳細(マージン率固定・NET入力)の拡売費計画と同じ「拡売費コピー」にそろえる。 */}
-        {showCopySourceBand ? (
-          <div className="mb-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+        <div className="mb-2 flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
             <CellColorLegend items={colorLegendItems} />
-            <CopySourceLegend
-              showReference={false}
-              detailLabel="拡売費コピー"
-            />
+            {showCopySourceBand && (
+              <CopySourceLegend
+                showReference={false}
+                detailLabel="拡売費コピー"
+              />
+            )}
           </div>
-        ) : (
-          <CellColorLegend className="mb-2" items={colorLegendItems} />
-        )}
+          <HeaderDivider />
+          {/* 明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
+              未承認NETへの明細追加は行わず、追加口明細の「追加口NET」「支払NET」の
+              金額を修正することで対応する（拡売費側へ自動連動する）。 */}
+          <button
+            onClick={() => onOpenAddExpense?.()}
+            disabled={activeExpenseGroup === 'net'}
+            className="btn-toolbar-outline"
+            aria-label="明細追加"
+          >
+            <Plus className="h-4 w-4" />
+            明細追加
+          </button>
+        </div>
 
         {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
             最下部までスクロールした状態で表が画面（ヘッダーとボタンの列のあいだ）にちょうど収まる高さ。

@@ -8,8 +8,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { RowActionMenu } from '@/components/grid';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { RowActions, type RowAction } from '@/components/grid';
 import type { ExpenseRow } from '@/types/paymentDetail';
 import {
   isSplitDestData,
@@ -114,7 +113,7 @@ export const BranchCollapseCellRenderer = (props: ICellRendererParams) => {
   );
 };
 
-// 行操作（分割・コピー・削除）を三点リーダー（ケバブメニュー）にまとめたレンダラー。
+// 行操作（分割・コピー・削除・追加口処理）のレンダラー（共通部品 RowActions）。
 // 支払詳細(自販機) 経費項目一覧の操作列と同様。合計行・グループ合計行は非表示。
 // ・分割の枝番行（分割先「1-1」等）：削除のみ活性・他は非活性。
 //   ただし分割の枝番行はgrid内で編集できるため、コピーも活性にする。
@@ -159,62 +158,41 @@ export const RowMenuCellRenderer = (props: ICellRendererParams) => {
   const isRevertActive = !disableOthers && !props.data?.isNetUnapproved;
   // 分割：押下で当該行に分割の枝番行を追加する。枝番行は分割元にできないため非活性。
   const splitDisabled = isBranchRow;
-  // 活性／非活性の共通クラス。
-  const activeCls = 'text-blue-600 focus:text-blue-600';
-  const disabledCls = 'text-gray-400';
-  return (
-    // 三点リーダーの開閉・体裁は共通部品（RowActionMenu）に委譲する（マウスホバーで開く）。
-    <RowActionMenu>
-      <DropdownMenuItem
-        onClick={splitDisabled ? undefined : () => onSplitCost?.(props.data)}
-        disabled={splitDisabled}
-        className={splitDisabled ? disabledCls : activeCls}
-      >
-        <Split
-          className={`w-4 h-4 ${splitDisabled ? 'text-gray-400' : 'text-blue-600'}`}
-        />
-        分割
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={isCopyEnabled ? () => onCopyRow?.(props.data) : undefined}
-        disabled={!isCopyEnabled}
-        className={
-          isCopyEnabled ? 'text-green-600 focus:text-green-600' : disabledCls
-        }
-      >
-        <Copy
-          className={`w-4 h-4 ${isCopyEnabled ? 'text-green-600' : 'text-gray-400'}`}
-        />
-        コピー
-      </DropdownMenuItem>
-      {/* 削除：枝番行と、その他一覧の明細行が活性（未承認NET一覧の明細行は非活性）。 */}
-      <DropdownMenuItem
-        onClick={isDeleteEnabled ? () => onDeleteRow?.(props.data) : undefined}
-        disabled={!isDeleteEnabled}
-        className={
-          isDeleteEnabled ? 'text-red-600 focus:text-red-600' : disabledCls
-        }
-      >
-        <Trash2
-          className={`w-4 h-4 ${isDeleteEnabled ? 'text-red-600' : 'text-gray-400'}`}
-        />
-        削除
-      </DropdownMenuItem>
-      {/* 追加口処理：押下で当該行を追加口へ戻す（onRevert）。分割先以外は活性。
-              追加口と拡売費の間で明細を移す操作のため、拡売費処理を持たない画面
-              （請求書無）では設けない。 */}
-      {hasNetGroup && (
-        <DropdownMenuItem
-          onClick={isRevertActive ? () => onRevert?.(props.data) : undefined}
-          disabled={!isRevertActive}
-          className={isRevertActive ? activeCls : disabledCls}
-        >
-          <Undo2
-            className={`w-4 h-4 ${isRevertActive ? 'text-blue-600' : 'text-gray-400'}`}
-          />
-          追加口処理
-        </DropdownMenuItem>
-      )}
-    </RowActionMenu>
-  );
+  // 行の操作は共通部品 RowActions（UX-126 → 02 §7「行の操作」）。表ごとに個数を固定し、押せない操作は灰色にする。
+  //   追加口処理は追加口と拡売費の間で明細を移す操作のため、拡売費処理を持たない画面（請求書無）では設けない。
+  //   請求書有＝4個（︙のメニュー）、請求書無・商流販売店紐づけなし＝3個（並べる）。
+  const actions: RowAction[] = [
+    {
+      label: '分割',
+      icon: Split,
+      tone: 'blue',
+      onClick: () => onSplitCost?.(props.data),
+      disabled: splitDisabled,
+    },
+    {
+      label: 'コピー',
+      icon: Copy,
+      tone: 'green',
+      onClick: () => onCopyRow?.(props.data),
+      disabled: !isCopyEnabled,
+    },
+    {
+      label: '削除',
+      icon: Trash2,
+      tone: 'red',
+      onClick: () => onDeleteRow?.(props.data),
+      disabled: !isDeleteEnabled,
+    },
+  ];
+  if (hasNetGroup) {
+    // 追加口処理：押下で当該行を追加口へ戻す（onRevert）。
+    actions.push({
+      label: '追加口処理',
+      icon: Undo2,
+      tone: 'blue',
+      onClick: () => onRevert?.(props.data),
+      disabled: !isRevertActive,
+    });
+  }
+  return <RowActions actions={actions} />;
 };

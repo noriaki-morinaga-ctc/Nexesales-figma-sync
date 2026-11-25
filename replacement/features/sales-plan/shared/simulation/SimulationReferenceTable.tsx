@@ -11,7 +11,7 @@ import {
   useGridColumnState,
   GRID_NUMBER_TEXT_FILTER,
   GRID_MONTH_TEXT_FILTER,
-  CopyRowCellRenderer,
+  COPY_ROW_COLUMN,
 } from '@/components/grid';
 import {
   PLAN_DETAIL_DIGITS,
@@ -74,11 +74,10 @@ export function SimulationReferenceTable({
           // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
           suppressColumnsToolPanel: true,
           colId: 'actions',
-          width: 72,
           sortable: false,
           filter: false,
           suppressHeaderMenuButton: true,
-          cellRenderer: CopyRowCellRenderer,
+          ...COPY_ROW_COLUMN,
           cellRendererParams: { label: '明細へコピー' },
         },
         // ▼ シミュレーション(詳細)と同一の列構成（企画・確度のみ非表示）

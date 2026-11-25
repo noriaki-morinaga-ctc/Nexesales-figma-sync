@@ -52,6 +52,7 @@ import {
   withComparableCellValues,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
+import { ScreenLinkButton } from '@/components/shared/common/ScreenLinkButton';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 
 // データ型定義
@@ -468,123 +469,116 @@ export default function ManagedProductPlanDetail() {
           <div className="min-w-300">
             {/* ヘッダ部（タイトル + 情報カード） */}
             <div className="px-6 pt-3 pb-2">
-              {/* 画面名はヘッダー（システム名の右）に表示する。計画詳細(自販機)が右端に本画面への
-              遷移ボタンを持つのと対になるよう、本画面も右端に計画詳細への遷移ボタンを置く。 */}
+              {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="計画詳細(管理対象商品)" />
-              <div className="px-3 py-1.5">
-                <div className="flex items-center justify-end">
-                  {/* ボタンの体裁は計画詳細(自販機)の同位置のボタンと同じ共通クラスを使う */}
-                  <button className="btn-toolbar-outline">計画詳細</button>
-                </div>
-              </div>
 
-              {/* ヘッダー情報カード（開閉可能） */}
+              {/* ヘッダー情報カード（開閉可能）。計画詳細(自販機)が本画面へ移るボタンを持つのと対になるよう、
+                  計画詳細へ移るボタン（ScreenLinkButton）を見出しの行の右（headerActions）に置く（→ 02 §6「カードの見出しの行の左右」） */}
               <CollapsibleCard
                 title="基本情報"
                 open={isHeaderOpen}
                 onOpenChange={setIsHeaderOpen}
+                headerActions={<ScreenLinkButton>計画詳細</ScreenLinkButton>}
               >
                 {/* 項目・行構成・表示体裁を計画詳細(マージン率固定・NET入力)へ統一する。
               等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃え、コードを持つ項目は
               同画面と同じ参照元から「コード:名称」で表示する。
               本画面固有の「商品販売計画No.」は、基準画面にない項目のため2行目を新設して置く。
               計画書インポート／計画書エクスポート／見積書エクスポートは本画面では扱わないため、
-              カードヘッダーのボタンは持たない。 */}
+              カードヘッダーにそれらのボタンは持たない（計画詳細へ移るボタンだけ置く）。 */}
                 {/* 「商品販売計画No.」が 5.625rem に収まらないため、項目名の列をその列で一番長い項目名の幅に
-                    合わせる並び（PlanBasicInfoFitGrid → 05「ラベルが幅に収まらない画面」）にする */}
-                <div className="p-4">
-                  <PlanBasicInfoFitGrid>
-                    {/* 1行目: 対象年月（月ストリップ）とステータス。
+                    合わせる並び（PlanBasicInfoFitGrid → 05「ラベルが幅に収まらない画面」）にする。カードの本文の余白も PlanBasicInfoFitGrid が持つ */}
+                <PlanBasicInfoFitGrid>
+                  {/* 1行目: 対象年月（月ストリップ）とステータス。
                 月ストリップの必要幅から対象年月を col-span-4 とし、ステータスを5列目に
                 固定することで、2行目以降の列位置と縦に揃う（基準画面と同一）。
                 本画面はコメント履歴を持たないため、ステータス横のボタンは置かない。 */}
-                    <PlanBasicInfoRow>
-                      {/* 4列分＝8トラック。月ストリップは残りの7トラックへ広げる */}
-                      <div className="col-span-8 grid grid-cols-subgrid items-center">
-                        <label className={FIT_LABEL_CLASS}>対象年月</label>
-                        <div className="col-span-7 min-w-0">
-                          <MonthStripPicker
-                            disabledMonths={PLAN_NO_DATA_MONTHS}
-                            value={targetYearMonth}
-                            onChange={setTargetYearMonth}
-                          />
-                        </div>
+                  <PlanBasicInfoRow>
+                    {/* 4列分＝8トラック。月ストリップは残りの7トラックへ広げる */}
+                    <div className="col-span-8 grid grid-cols-subgrid items-center">
+                      <label className={FIT_LABEL_CLASS}>対象年月</label>
+                      <div className="col-span-7 min-w-0">
+                        <MonthStripPicker
+                          disabledMonths={PLAN_NO_DATA_MONTHS}
+                          value={targetYearMonth}
+                          onChange={setTargetYearMonth}
+                        />
                       </div>
+                    </div>
 
-                      <PlanBasicInfoField label="ステータス" value="登録済" />
-                    </PlanBasicInfoRow>
+                    <PlanBasicInfoField label="ステータス" value="登録済" />
+                  </PlanBasicInfoRow>
 
-                    {/* 2行目: 本画面固有の商品販売計画No.。計画一覧(管理対象商品)の
+                  {/* 2行目: 本画面固有の商品販売計画No.。計画一覧(管理対象商品)の
                 同名列と同じ値を参照専用で表示する。
                 持たない項目は列を空けず左へ詰める。 */}
-                    <PlanBasicInfoRow>
-                      <PlanBasicInfoField
-                        label="商品販売計画No."
-                        value={BASIC_INFO_PRODUCT_SALES_PLAN_NO}
-                      />
-                      <PlanBasicInfoSpacer />
-                      <PlanBasicInfoSpacer />
-                      <PlanBasicInfoSpacer />
-                      <PlanBasicInfoSpacer />
-                    </PlanBasicInfoRow>
+                  <PlanBasicInfoRow>
+                    <PlanBasicInfoField
+                      label="商品販売計画No."
+                      value={BASIC_INFO_PRODUCT_SALES_PLAN_NO}
+                    />
+                    <PlanBasicInfoSpacer />
+                    <PlanBasicInfoSpacer />
+                    <PlanBasicInfoSpacer />
+                    <PlanBasicInfoSpacer />
+                  </PlanBasicInfoRow>
 
-                    {/* 3行目: 事業場・部署・作成者。
+                  {/* 3行目: 事業場・部署・作成者。
                 持たない項目（基準画面の「担当エリア」「三次店企業」）は列を空けず左へ詰める。 */}
-                    <PlanBasicInfoRow>
-                      <PlanBasicInfoField
-                        label="事業場"
-                        value={joinCodeName(
-                          BASIC_INFO_OFFICE.code,
-                          BASIC_INFO_OFFICE.name
-                        )}
-                      />
-                      <PlanBasicInfoField
-                        label="部署"
-                        value={joinCodeName(
-                          BASIC_INFO_DEPARTMENT.code,
-                          BASIC_INFO_DEPARTMENT.name
-                        )}
-                      />
-                      <PlanBasicInfoField
-                        label="作成者"
-                        value={joinCodeName(
-                          BASIC_INFO_CREATOR.code,
-                          BASIC_INFO_CREATOR.name
-                        )}
-                      />
-                      <PlanBasicInfoSpacer />
-                      <PlanBasicInfoSpacer />
-                    </PlanBasicInfoRow>
+                  <PlanBasicInfoRow>
+                    <PlanBasicInfoField
+                      label="事業場"
+                      value={joinCodeName(
+                        BASIC_INFO_OFFICE.code,
+                        BASIC_INFO_OFFICE.name
+                      )}
+                    />
+                    <PlanBasicInfoField
+                      label="部署"
+                      value={joinCodeName(
+                        BASIC_INFO_DEPARTMENT.code,
+                        BASIC_INFO_DEPARTMENT.name
+                      )}
+                    />
+                    <PlanBasicInfoField
+                      label="作成者"
+                      value={joinCodeName(
+                        BASIC_INFO_CREATOR.code,
+                        BASIC_INFO_CREATOR.name
+                      )}
+                    />
+                    <PlanBasicInfoSpacer />
+                    <PlanBasicInfoSpacer />
+                  </PlanBasicInfoRow>
 
-                    {/* 4行目: 販売店・三次店・一次店（最終行のため下区切り罫線なし）。
+                  {/* 4行目: 販売店・三次店・一次店（最終行のため下区切り罫線なし）。
                 いずれも一意（1件）のため参照専用値として左から順に詰めて並べる。
                 一次店のみ取引先名が1列幅に収まらないため2列分を占有させる。 */}
-                    <PlanBasicInfoRow divider={false}>
-                      <PlanBasicInfoField
-                        label="販売店"
-                        value={joinCodeName(
-                          BASIC_INFO_DEALER.code,
-                          BASIC_INFO_DEALER.name
-                        )}
-                      />
-                      <PlanBasicInfoField
-                        label="三次店"
-                        value={joinCodeName(
-                          thirdStoreCode(BASIC_INFO_STORE_TIER.third),
-                          BASIC_INFO_STORE_TIER.third
-                        )}
-                      />
-                      <PlanBasicInfoField
-                        label="一次店"
-                        value={joinCodeName(
-                          firstStoreCode(BASIC_INFO_STORE_TIER.first),
-                          BASIC_INFO_STORE_TIER.first
-                        )}
-                        colSpanClass={BASIC_INFO_FIRST_STORE_COL_SPAN}
-                      />
-                    </PlanBasicInfoRow>
-                  </PlanBasicInfoFitGrid>
-                </div>
+                  <PlanBasicInfoRow divider={false}>
+                    <PlanBasicInfoField
+                      label="販売店"
+                      value={joinCodeName(
+                        BASIC_INFO_DEALER.code,
+                        BASIC_INFO_DEALER.name
+                      )}
+                    />
+                    <PlanBasicInfoField
+                      label="三次店"
+                      value={joinCodeName(
+                        thirdStoreCode(BASIC_INFO_STORE_TIER.third),
+                        BASIC_INFO_STORE_TIER.third
+                      )}
+                    />
+                    <PlanBasicInfoField
+                      label="一次店"
+                      value={joinCodeName(
+                        firstStoreCode(BASIC_INFO_STORE_TIER.first),
+                        BASIC_INFO_STORE_TIER.first
+                      )}
+                      colSpanClass={BASIC_INFO_FIRST_STORE_COL_SPAN}
+                    />
+                  </PlanBasicInfoRow>
+                </PlanBasicInfoFitGrid>
               </CollapsibleCard>
             </div>
 

@@ -43,8 +43,12 @@ import {
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   asCellStyle,
+  RowActions,
+  rowActionsColumnWidths,
+  cellHoverCopyHandlers,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 // 枝番行（振替先行）の管理区分〜施策コードは、費用振替の振替先明細と同じ
 // 選択肢ビルダー・同じ名称/コード変換を使う（列の関係と候補データを揃えるため）。
 import {
@@ -206,8 +210,8 @@ interface NonProductExpensePaneProps {
 }
 
 // 行操作のレンダラー。枝番なしの行は 振替処理／振替元へ戻す、
-// 枝番付きの行は コピー／削除。ケバブメニュー（三点リーダー）は廃止し、
-// 各操作をアイコンボタンとしてセル内に直接並べる（他画面の行アクション列と同形式）。
+// 枝番付きの行は コピー／削除。操作は3個のため、共通部品 RowActions でアイコンを並べる
+// （UX-126 → 02 §7「行の操作」）。
 // 合計行・グループ合計行は非表示。
 const RowMenuCellRenderer = (props: ICellRendererParams) => {
   if (props.data?.isTotal || props.data?.isGroup) return null;
@@ -225,61 +229,43 @@ const RowMenuCellRenderer = (props: ICellRendererParams) => {
   //   親行（振替元行）は検印済み明細から移動した明細のため非活性。
   const isCopyEnabled = isTransferDest;
   return (
-    <div className="flex items-center justify-center gap-1 h-full">
-      {/* 振替処理：押下で当該親行に枝番行（振替先行）を1行追加する（振替先行のみ非活性）。 */}
-      <button
-        onClick={
-          isTransferDisabled ? undefined : () => onTransfer?.(props.data)
-        }
-        disabled={isTransferDisabled}
-        className={
-          isTransferDisabled
-            ? 'text-gray-400 p-1 rounded cursor-not-allowed'
-            : 'text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none'
-        }
-        aria-label="振替処理"
-        title="振替処理"
-      >
-        <ArrowLeftRight className="w-4 h-4" />
-      </button>
-      {/* コピー：押下で当該枝番行を複製する（枝番行のみ活性）。 */}
-      <button
-        onClick={isCopyEnabled ? () => onCopyRow?.(props.data) : undefined}
-        disabled={!isCopyEnabled}
-        className={
-          isCopyEnabled
-            ? 'text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors focus:ring-2 focus:ring-green-500 focus:outline-none'
-            : 'text-gray-400 p-1 rounded cursor-not-allowed'
-        }
-        aria-label="コピー"
-        title="コピー"
-      >
-        <Copy className="w-4 h-4" />
-      </button>
-      {/* 枝番付きの行は「削除」、枝番なしの行は「振替元へ戻す」。
-          決定事項4は「削除ボタンは枝番付きの行に設ける」としているが、枝番なしの行の
-          操作はデータを消すのではなく検印済み明細（振替元）へ差し戻すものであり、
-          振替対象を選び間違えた際に戻す唯一の手段のため、名称とアイコンを分けて残す。 */}
-      {isTransferDest ? (
-        <button
-          onClick={() => onDeleteRow?.(props.data)}
-          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors focus:ring-2 focus:ring-red-500 focus:outline-none"
-          aria-label="削除"
-          title="削除"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-      ) : (
-        <button
-          onClick={() => onDeleteRow?.(props.data)}
-          className="text-orange-500 hover:text-orange-700 p-1 rounded hover:bg-orange-50 transition-colors focus:ring-2 focus:ring-orange-500 focus:outline-none"
-          aria-label="振替元へ戻す"
-          title="振替元へ戻す（検印済み明細に戻します）"
-        >
-          <Undo2 className="w-4 h-4" />
-        </button>
-      )}
-    </div>
+    <RowActions
+      actions={[
+        // 振替処理：押下で当該親行に枝番行（振替先行）を1行追加する（振替先行のみ非活性）。
+        {
+          label: '振替処理',
+          icon: ArrowLeftRight,
+          tone: 'blue',
+          onClick: () => onTransfer?.(props.data),
+          disabled: isTransferDisabled,
+        },
+        // コピー：押下で当該枝番行を複製する（枝番行のみ活性）。
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopyRow?.(props.data),
+          disabled: !isCopyEnabled,
+        },
+        // 枝番付きの行は「削除」、枝番なしの行は「振替元へ戻す」。
+        // 決定事項4は「削除ボタンは枝番付きの行に設ける」としているが、枝番なしの行の
+        // 操作はデータを消すのではなく検印済み明細（振替元）へ差し戻すものであり、
+        // 振替対象を選び間違えた際に戻す唯一の手段のため、名称とアイコンを分けて残す。
+        isTransferDest
+          ? {
+              label: '削除',
+              icon: Trash2,
+              tone: 'red',
+              onClick: () => onDeleteRow?.(props.data),
+            }
+          : {
+              label: '振替元へ戻す',
+              icon: Undo2,
+              tone: 'orange',
+              onClick: () => onDeleteRow?.(props.data),
+            },
+      ]}
+    />
   );
 };
 
@@ -1170,6 +1156,8 @@ export const NonProductExpensePane = forwardRef<
 
   // 計算式セルにマウスオーバーしたら、計算に使われる参照元セルをハイライト対象にする。
   const handleCellMouseOver = (e: CellMouseOverEvent) => {
+    // セルのコピーのボタン（共通。onCellMouseOver を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）
+    cellHoverCopyHandlers.onCellMouseOver(e);
     const field = e.colDef?.field;
     const row = e.data as ExpenseRow | undefined;
     if (!field || !row || !isFormulaCell(field, row)) {
@@ -1181,7 +1169,10 @@ export const NonProductExpensePane = forwardRef<
   };
 
   // セルから外れたらハイライトを解除する。
-  const handleCellMouseOut = () => setHoverRefs([]);
+  const handleCellMouseOut = () => {
+    cellHoverCopyHandlers.onCellMouseOut();
+    setHoverRefs([]);
+  };
 
   // 編集セルの変更ハイライト（黄）は共通フックに委譲する（→ 02 §7.2）。
   // 色付けは共通の cellClassRules（GRID_DEFAULT_COL_DEF）が context.isCellChanged を見て行う。
@@ -1503,7 +1494,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(storeOrgEditable),
         editable: storeOrgEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: storeOptionsFor(
             String(p.data?.splitPrimaryStore ?? ''),
@@ -1523,7 +1514,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(storeOrgEditable),
         editable: storeOrgEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: tertiaryOptionsFor(
             String(p.data?.splitPrimaryStore ?? '')
@@ -1542,7 +1533,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(storeOrgEditable),
         editable: storeOrgEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: PRIMARY_STORE_OPTIONS,
           placeholder: '一次店を選択',
@@ -1559,7 +1550,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(storeOrgEditable),
         editable: storeOrgEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: deptOptionsFor(
             String(p.data?.splitStore ?? ''),
@@ -1580,7 +1571,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(storeOrgEditable),
         editable: storeOrgEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: staffOptionsFor(
             String(p.data?.splitStore ?? ''),
@@ -1605,7 +1596,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
           placeholder: '管理区分を選択',
@@ -1625,7 +1616,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
           placeholder: '管理区分名称を選択',
@@ -1646,7 +1637,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: managementCodeComboOptions(
             EXPENSE_MANAGEMENT_CODE_OPTIONS.map((o) => o.value).filter(
@@ -1672,7 +1663,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: managementCodeNameComboOptions(
             EXPENSE_MANAGEMENT_CODE_OPTIONS.map((o) => o.value).filter(
@@ -1700,7 +1691,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
           placeholder: '施策区分を選択',
@@ -1720,7 +1711,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
           placeholder: '施策区分名称を選択',
@@ -1741,7 +1732,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: campaignCodeComboOptions(
             EXPENSE_CAMPAIGN_CODE_OPTIONS.map((o) => o.value).filter(
@@ -1767,7 +1758,7 @@ export const NonProductExpensePane = forwardRef<
         cellStyle: branchCellStyle(branchEditable),
         editable: branchEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (p: any) => ({
           comboOptions: campaignCodeNameComboOptions(
             EXPENSE_CAMPAIGN_CODE_OPTIONS.map((o) => o.value).filter(
@@ -1890,7 +1881,7 @@ export const NonProductExpensePane = forwardRef<
       },
       {
         // 行操作（振替処理・コピー・削除／振替元へ戻す）のアイコンボタン列。一番右に右固定。
-        // アイコン3個ぶんの幅（ボタン24px×3＋間隔4px×2＋左右余白）を確保する。
+        // 幅は操作の数（3個）で決める（→ UX-126）。
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
@@ -1901,9 +1892,7 @@ export const NonProductExpensePane = forwardRef<
         filter: false,
         resizable: false,
         editable: false,
-        width: 93,
-        minWidth: 93,
-        maxWidth: 93,
+        ...rowActionsColumnWidths(3),
         suppressAutoSize: true,
         cellRenderer: RowMenuCellRenderer,
         cellStyle: widgetStyle,

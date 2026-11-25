@@ -3,6 +3,7 @@ import {
   EditableCombobox,
   type EditableComboboxOption,
 } from './editable-combobox';
+import { getComboCellEditorWidth } from './combo-cell-editor-width';
 
 // AG Grid 用の入力可能コンボボックスセルエディタ（共通）。
 // EditableCombobox を popup 表示し、候補から選ぶだけでなく、候補に無い値を
@@ -21,10 +22,7 @@ export interface EditableComboboxCellEditorParams {
   placeholder?: string;
   /** クリア（×ボタン）可否（既定: true） */
   clearable?: boolean;
-  /** ポップアップの横幅（既定: '18rem'） */
-  width?: string;
 }
-
 
 export const EditableComboboxCellEditor = (
   props: CustomCellEditorProps & EditableComboboxCellEditorParams
@@ -33,11 +31,16 @@ export const EditableComboboxCellEditor = (
     comboOptions,
     placeholder = '選択、または入力',
     clearable = true,
-    width = '18rem',
   } = props;
 
   return (
-    <div className="bg-white p-1" style={{ width }}>
+    // 幅は表内の単一選択のプルダウンと同じ（列の標準幅。15rem より狭くしない。UX-124）。
+    // 候補にない文字も打ち込むため入力欄は残し、セルに重ねて出す（列は cellEditorPopupPosition を指定しない）。
+    // 幅は列の標準幅から JS で決めるため inline style（CLAUDE.md の例外：JS 動的計算値）
+    <div
+      className="bg-white p-1"
+      style={{ width: getComboCellEditorWidth(props.column) }}
+    >
       <EditableCombobox
         options={comboOptions}
         value={(props.value as string) ?? ''}

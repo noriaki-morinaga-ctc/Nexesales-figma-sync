@@ -8,15 +8,7 @@ import {
   CellMouseOverEvent,
   GetRowIdParams,
 } from 'ag-grid-community';
-import {
-  Upload,
-  Plus,
-  Split,
-  SquarePen,
-  Copy,
-  Trash2,
-  EllipsisVertical,
-} from 'lucide-react';
+import { Upload, Plus, Split, SquarePen, Copy, Trash2 } from 'lucide-react';
 
 import {
   viewportGridHeight,
@@ -35,6 +27,9 @@ import {
   GRID_EMPTY_TEXT,
   useGridColumnState,
   asCellStyle,
+  RowActions,
+  rowActionsColumnWidths,
+  cellHoverCopyHandlers,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { MATCH_PAYMENT_TYPE_OPTIONS } from '@/constants/matchPaymentType';
@@ -50,12 +45,6 @@ import {
   BUTTON_BASE,
   CARD_CLASS,
 } from '@/styles/commonStyles';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
 import { RightPane } from '@/components/ui/right-pane';
 import {
   Dialog,
@@ -71,6 +60,10 @@ import { NumericInput } from '@/components/ui/numeric-input';
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleCombobox } from '@/components/ui/single-combobox';
+import {
+  COMBO_CELL_EDITOR_POPUP,
+  fixedListCellEditor,
+} from '@/components/ui/combo-cell-editor-col-def';
 
 // 旧データ型（支払詳細(見積)・(見積入力)の既存右ペインとの互換のため維持）
 interface NonProductExpenseData {
@@ -175,62 +168,44 @@ const CostSplitCellRenderer = (props: ICellRendererParams) => {
   return props.value ? <span>{props.value}</span> : null;
 };
 
-// 行アクション（費用分割・編集・コピー・削除）を三点リーダー（ケバブメニュー）に
-// まとめたレンダラー（PaymentDetailVending を参考）。
+// 行アクション（費用分割・編集・コピー・削除）のレンダラー（共通部品 RowActions。
+// 4個のため三点リーダーのメニューにまとめる → UX-126・02 §7「行の操作」）。
 // グループ合計行・総合計行・未承認NET明細（追加口連動）には表示しない。
+// 費用分割は分割できる明細行（showCostSplit）だけ押せる（ほかの行は灰色）。
 const ActionsCellRenderer = (props: ICellRendererParams) => {
   const row = props.data as ExpenseRow | undefined;
   if (!row || row.isGroup || row.isTotal || row.isNetUnapproved) return null;
   const { onSplitCost, onEditRow, onCopyRow, onDeleteRow } = props.context;
   return (
-    <div className="flex items-center justify-center h-full">
-      {/* modal={false}：閉じる際に body の pointer-events をロックさせず、
-          非モーダルの費用分割ペイン（RightPane）が正しく開くようにする */}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            className="text-gray-600 hover:text-gray-800 p-1 rounded hover:bg-gray-100 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            aria-label="操作メニュー"
-            title="操作"
-          >
-            <EllipsisVertical className="w-4 h-4" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {/* 費用分割（分割可能な明細行のみ表示） */}
-          {row.showCostSplit && (
-            <DropdownMenuItem
-              onClick={() => onSplitCost?.(row)}
-              className="text-blue-600 focus:text-blue-600"
-            >
-              <Split className="w-4 h-4 text-blue-600" />
-              費用分割
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            onClick={() => onEditRow?.(row)}
-            className="text-blue-600 focus:text-blue-600"
-          >
-            <SquarePen className="w-4 h-4 text-blue-600" />
-            編集
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => onCopyRow?.(row)}
-            className="text-green-600 focus:text-green-600"
-          >
-            <Copy className="w-4 h-4 text-green-600" />
-            コピー
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => onDeleteRow?.(row)}
-            className="text-red-600 focus:text-red-600"
-          >
-            <Trash2 className="w-4 h-4 text-red-600" />
-            削除
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: '費用分割',
+          icon: Split,
+          tone: 'blue',
+          onClick: () => onSplitCost?.(row),
+          disabled: !row.showCostSplit,
+        },
+        {
+          label: '編集',
+          icon: SquarePen,
+          tone: 'blue',
+          onClick: () => onEditRow?.(row),
+        },
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopyRow?.(row),
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDeleteRow?.(row),
+        },
+      ]}
+    />
   );
 };
 
@@ -281,7 +256,7 @@ const BLANK: ExpenseRow = {
   billPage: '',
 };
 
-// 税区分の選択肢（PaymentDetailVending と同様。agSelectCellEditor で選択）
+// 税区分の選択肢（PaymentDetailVending と同様。表内のプルダウン SingleComboboxCellEditor で選択）
 const TAX_CATEGORY_OPTIONS = [
   '1:課税10%',
   '2:課税8%',
@@ -596,6 +571,8 @@ export function QuoteNonProductExpensePane({
 
   // 計算式セルにマウスオーバーしたら、計算に使われる参照元セルをハイライト対象にする。
   const handleCellMouseOver = (e: CellMouseOverEvent) => {
+    // セルのコピーのボタン（共通。onCellMouseOver を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）
+    cellHoverCopyHandlers.onCellMouseOver(e);
     const field = e.colDef?.field;
     const row = e.data as ExpenseRow | undefined;
     if (!field || !row || !isFormulaCell(field, row)) {
@@ -607,7 +584,10 @@ export function QuoteNonProductExpensePane({
   };
 
   // セルから外れたらハイライトを解除する。
-  const handleCellMouseOut = () => setHoverRefs([]);
+  const handleCellMouseOut = () => {
+    cellHoverCopyHandlers.onCellMouseOut();
+    setHoverRefs([]);
+  };
 
   // 編集セルの変更ハイライト（薄い黄背景＋オレンジ枠）の追跡・判定（共通フック → 02 §7.2）。
   // 合計行＝ピン留め行は対象外。
@@ -748,7 +728,7 @@ export function QuoteNonProductExpensePane({
         cellStyle: inputTextStyle,
         editable: editableExceptSummary,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: MATCH_TYPE_COMBO_OPTIONS,
           placeholder: '照合支払区分を選択',
@@ -767,8 +747,7 @@ export function QuoteNonProductExpensePane({
         field: 'taxClass',
         width: 72,
         editable: editableExceptSummary,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: TAX_CATEGORY_OPTIONS },
+        ...fixedListCellEditor(TAX_CATEGORY_OPTIONS),
         cellStyle: inputTextStyle,
       },
       {
@@ -800,7 +779,7 @@ export function QuoteNonProductExpensePane({
         cellStyle: inputTextStyle,
         editable: editableExceptSummary,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           // 名称（上）・施策区分（下）の2行で、両方の行で絞り込める共通の選択肢
           comboOptions: campaignClassComboOptions(),
@@ -814,7 +793,7 @@ export function QuoteNonProductExpensePane({
         cellStyle: inputTextStyle,
         editable: editableExceptSummary,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           // コード（上）・施策コード名称（下）の2行で、両方の行で絞り込める共通の選択肢
           comboOptions: campaignCodeComboOptions(),
@@ -896,13 +875,13 @@ export function QuoteNonProductExpensePane({
         cellClass: 'cell-center',
         cellStyle: (p: any) => ({ ...groupStyle(p) }),
       },
-      // 行アクション（編集・コピー・削除）を最右列に固定表示
+      // 行アクション（費用分割・編集・コピー・削除の4個＝︙）を最右列に固定表示（→ UX-126）
       {
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        width: 56,
+        ...rowActionsColumnWidths(4),
         pinned: 'right',
         lockPinned: true,
         sortable: false,
@@ -1070,28 +1049,19 @@ export function QuoteNonProductExpensePane({
     <div className={`${CARD_CLASS} p-4`}>
       <div className="flex items-center justify-between mb-4">
         <h2 className={CARD_TITLE_CLASS}>拡売費</h2>
-        <div className="flex items-center gap-2">
-          <button
-            className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} flex items-center gap-2 px-3 py-1 whitespace-nowrap text-sm`}
-            aria-label="添付資料登録"
-          >
-            {/* onClick={onImport} */}
-            <Upload className="h-4 w-4" />
-            添付資料登録
-          </button>
-          <button
-            className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} flex items-center gap-2 px-3 py-1 whitespace-nowrap text-sm`}
-            aria-label="明細追加"
-            onClick={() => gridContext.onAddRow()}
-          >
-            <Plus className="h-4 w-4" />
-            明細追加
-          </button>
-        </div>
+        {/* カード全体への操作（添付資料登録）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
+        <button
+          className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} flex items-center gap-2 px-3 py-1 whitespace-nowrap text-sm`}
+          aria-label="添付資料登録"
+        >
+          {/* onClick={onImport} */}
+          <Upload className="h-4 w-4" />
+          添付資料登録
+        </button>
       </div>
 
       {/* 合計サマリーバー（支払金額・計画金額の総合計） */}
-      <div className="mb-4">
+      <div className="mb-2">
         <div className="inline-flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
           {/* 合計ラベル（全高・左揃え） */}
           <div className="flex shrink-0 items-center border-r border-gray-200 px-4 text-left text-sm font-bold text-gray-900 whitespace-nowrap">
@@ -1112,6 +1082,18 @@ export function QuoteNonProductExpensePane({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* 表のすぐ上の行（右寄せ）：明細追加（右端） */}
+      <div className="mb-2 flex items-center justify-end gap-2">
+        <button
+          className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} flex items-center gap-2 px-3 py-1 whitespace-nowrap text-sm`}
+          aria-label="明細追加"
+          onClick={() => gridContext.onAddRow()}
+        >
+          <Plus className="h-4 w-4" />
+          明細追加
+        </button>
       </div>
 
       {/* 1920x1080 のPCでグリッドが画面いっぱいに収まる高さ（カード見出し等は

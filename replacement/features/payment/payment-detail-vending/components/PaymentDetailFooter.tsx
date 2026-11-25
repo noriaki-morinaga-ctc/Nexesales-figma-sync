@@ -2,7 +2,6 @@
 // data-screen-footer は下ペインがこのバーの上へドックするための目印。
 
 import {
-  ArrowRight,
   Ban,
   Save,
   Send,
@@ -15,6 +14,7 @@ import {
 
 import type { ConfirmAction } from '@/features/payment/payment-detail-vending/paymentDetailVending.types';
 import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import {
   NO_PAYMENT_TITLE,
   type PaymentFooterActionState,
@@ -37,6 +37,8 @@ interface PaymentDetailFooterProps {
   onConfirmAction: (action: Exclude<ConfirmAction, null>) => void;
   // 保存
   onSave: () => void;
+  // 次の伝票へ（入力があれば画面移動の確認を出す → usePaymentDetailGuard）
+  onNextSlip: () => void;
   // ボタンの活性（ステータスで決める → paymentFooterActionStateOf。押せないボタンは灰色）
   actions: PaymentFooterActionState;
 }
@@ -50,6 +52,7 @@ export function PaymentDetailFooter({
   onBack,
   onConfirmAction,
   onSave,
+  onNextSlip,
   actions,
 }: PaymentDetailFooterProps) {
   return (
@@ -67,16 +70,9 @@ export function PaymentDetailFooter({
             <ArrowLeft className="h-4 w-4" />
             一覧へ戻る
           </button>
-          {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン。
-                現時点では画面遷移は行わない（表示のみ）。 */}
-          <button
-            type="button"
-            className="btn-action-base btn-action-outline"
-            aria-label="次の伝票へ"
-          >
-            <ArrowRight className="h-4 w-4" />
-            次の伝票へ
-          </button>
+          {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
+                入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
+          <NextSlipButton onClick={onNextSlip} />
         </div>
 
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">

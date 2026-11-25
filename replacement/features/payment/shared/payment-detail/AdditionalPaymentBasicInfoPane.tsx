@@ -8,7 +8,13 @@ import { joinCodeName } from '@/utils/common/nameCode';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { valueOrEmpty } from '@/components/ui/empty-value';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 
 // 基本情報の項目値（モック）。費用分割の分割元情報など、他画面から参照するため export する。
 // コード付き項目は joinCodeName で「コード:名称」に揃える（支払詳細(自販機)と同じ表記）。
@@ -67,7 +73,7 @@ export function AdditionalPaymentBasicInfoPane() {
   const renderLabelField = (label: string, value: ReactNode) => (
     <div className="flex items-center gap-2">
       <label className={SEARCH_LABEL_CLASS}>{label}</label>
-      <span className="h-8 flex items-center text-sm text-gray-900">
+      <span className={DISPLAY_VALUE_CLASS}>
         {/* 値が無いときはグレーの「-」（→ 05 値が空の項目・UX-068） */}
         {valueOrEmpty(value)}
       </span>
@@ -82,10 +88,10 @@ export function AdditionalPaymentBasicInfoPane() {
         open={isBasicInfoOpen}
         onOpenChange={setIsBasicInfoOpen}
       >
-        <div className="p-4">
+        <div className={BASIC_INFO_BODY_CLASS}>
           {/* 1行目: 対象年月 / 販売計画書No / 支払No / 分割・振替有無 */}
           <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 items-center pb-2.5 border-b border-gray-300`}
+            className={`${SEARCH_GRID_CLASS} items-center ${FORM_ROW_DIVIDER_CLASS}`}
           >
             {renderLabelField('対象年月', BASIC_INFO.targetMonth)}
             {/* 販売計画書No は計画詳細へのリンク（支払詳細(自販機)と同じ）。URL 遷移ではなく
@@ -115,9 +121,7 @@ export function AdditionalPaymentBasicInfoPane() {
           </div>
 
           {/* 2行目: 販売店 / 三次店 / 一次店 */}
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {renderLabelField('販売店', BASIC_INFO.store)}
             {renderLabelField('三次店', BASIC_INFO.tertiaryStore)}
             {renderLabelField('一次店', BASIC_INFO.primaryStore)}

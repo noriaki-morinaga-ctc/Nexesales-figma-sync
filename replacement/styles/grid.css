@@ -137,6 +137,12 @@
   /* padding:0 を解除し、他セルと同じ左右余白を復元（テーマ値・フォールバック 0.5rem） */
   padding-inline: var(--ag-cell-horizontal-padding, 0.5rem);
 }
+/* 上の「子要素をすべて中央」も左寄せに戻す（セル描画部品が横いっぱいの要素を返す列で、
+   中身が中央に寄らないように。例：集計の詳細の表の項目の列 → UX-133） */
+.ag-cell[aria-colindex='1'].ag-cell-left > *,
+.ag-cell[aria-colindex='1'].ag-cell-left-pinned > * {
+  justify-content: flex-start;
+}
 
 /* 先頭が数値の列（マスタメンテの適用優先順など）は右寄せに戻す（数値＝右寄せ。Q&A QM-027、10/30） */
 .ag-cell[aria-colindex='1'].ag-cell-right {
@@ -192,6 +198,15 @@
 .ag-cell[aria-colindex='1'].cell-span-top,
 .ag-cell[aria-colindex='1'].cell-span-top > * {
   align-items: flex-start;
+}
+/* 集計表の項目の中の行（項目の最後の行以外）は行の線を引かず、項目の境目の濃い線だけにする。
+   予算・前年実績の行の文字は灰色にして、計画／実績の行を目立たせる
+   （年間集計・拡売費集計。UI/UX分科会 第2回 決定11＝ASD木村の案1・UX-133。行のクラスは AGG_ROW_CLASS_RULES） */
+.ag-row.agg-row-inner {
+  border-bottom-color: transparent;
+}
+.ag-row.agg-row-sub .ag-cell {
+  color: var(--grid-agg-sub-row-text);
 }
 
 /* ギフト等でセル結合（rowSpan）した背の高いセル（cellClassRules で付与される

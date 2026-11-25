@@ -28,6 +28,8 @@ import { currentMonthEstimate } from '@/utils/sales-plan/plan-detail/currentMont
 import { toAxisMetaBrand } from '@/utils/sales-plan/common/aggregationAxisMapping';
 import { volumeAddRateOf } from '@/utils/sales-plan/common/aggregationMasterDummy';
 
+import { makeActualCostDeliveryTooltip } from '@/utils/sales-plan/plan-detail/costAxisDisplay';
+
 import { RETAIL_COLUMN_LABELS } from './constants';
 
 // 各行に一意なIDを付与（getRowId・行更新の照合に使用）。
@@ -118,6 +120,14 @@ export const retailTooltip = makeDetailTooltip<ProductData>(
   RETAIL_COLUMN_LABELS,
   makeDetailValueOf(externalUnitPriceOf, costUnitPriceOf)
 );
+
+// 原価軸が実原価のときの売上原価のセルのツールチップ（表示だけ実原価にする → costAxisDisplay）
+export const deliveryActualCostTooltip =
+  makeActualCostDeliveryTooltip<ProductData>(
+    RETAIL_COLUMN_LABELS,
+    externalUnitPriceOf,
+    costUnitPriceOf
+  );
 
 // セル自身の値を結果として使う（明細表は算出結果を行データに保持している）。
 export const fieldResult =

@@ -25,14 +25,8 @@ import type {
   ICellRendererParams,
   NewValueParams,
 } from 'ag-grid-community';
-import { Copy, EllipsisVertical, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
 import { EditableComboboxCellEditor } from '@/components/ui/editable-combobox-cell-editor';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import {
@@ -52,6 +46,8 @@ import {
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   formatEmptyAsDash,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import { parseFormulaNumber } from '@/components/grid/gridCommon';
 import {
@@ -93,6 +89,10 @@ import {
 } from '@/mocks/common/billing';
 import { createEmptyBillingDetailRow } from '@/utils/payment/billing/billing';
 import type { BillingDetailStatus, BillingDetailRow } from '@/types/billing';
+import {
+  COMBO_CELL_EDITOR_POPUP,
+  fixedListCellEditor,
+} from '@/components/ui/combo-cell-editor-col-def';
 
 interface DetailTableProps {
   rows: BillingDetailRow[];
@@ -100,7 +100,7 @@ interface DetailTableProps {
   onRowsChange: (rows: BillingDetailRow[]) => void;
   // セル編集による値変更の通知（rows の参照は変えず Undo履歴を維持する。→ 02 §7.1）
   onValueChange: () => void;
-  // 支払処理まで進んだ請求書は参照専用にする（本画面の明細は常に参照専用）
+  // 支払処理まで進んだ請求書は参照専用にする（本画面の明細は常に参照専用で、行の操作も常に非活性のため明細表では使わない）
   readOnly?: boolean;
 }
 
@@ -137,7 +137,6 @@ export function DetailTable({
   rows,
   onRowsChange,
   onValueChange,
-  readOnly = false,
 }: DetailTableProps) {
   const [isOpen, setIsOpen] = useState(true);
   const gridRef = useRef<AgGridReact<BillingDetailRow>>(null);
@@ -425,8 +424,7 @@ export function DetailTable({
           'AIC入力分は選択して入力する。請求EDI取込分は取込時に判別した結果を表示し、判別できなかった明細は追加口として取り込み赤字で示す',
         // AIC入力の入力単位は判別の元になるデータが無いため画面で選ぶ
         editable: isEditable,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [...BILLING_EXPENSE_TYPE_OPTIONS] },
+        ...fixedListCellEditor(BILLING_EXPENSE_TYPE_OPTIONS),
         valueFormatter: (params) =>
           params.data?.expenseUnresolved
             ? `${params.value}（判別不可）`
@@ -505,8 +503,7 @@ export function DetailTable({
         headerName: '消費税区分',
         field: 'taxKbn',
         editable: isEditable,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [...BILLING_TAX_KBN_OPTIONS] },
+        ...fixedListCellEditor(BILLING_TAX_KBN_OPTIONS),
         cellClass: 'cell-left',
         cellStyle: inputStyle,
       },
@@ -525,11 +522,10 @@ export function DetailTable({
           GRID_EMPTY_TEXT,
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
           placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
-          width: '26rem',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -541,11 +537,10 @@ export function DetailTable({
         field: 'productName',
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
           placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
-          width: '26rem',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -576,8 +571,7 @@ export function DetailTable({
         headerName: '請求単位',
         field: 'billingUnit',
         editable: isEditable,
-        cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [...BILLING_UNIT_OPTIONS] },
+        ...fixedListCellEditor(BILLING_UNIT_OPTIONS),
         cellClass: 'cell-left',
         cellStyle: inputStyle,
       },
@@ -641,11 +635,10 @@ export function DetailTable({
         field: 'customerCode',
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerCodeOptions,
           placeholder: '過去の入力リストから選択',
-          width: '26rem',
         },
         onCellValueChanged: handleCustomerCodeChanged,
         cellClass: 'cell-left',
@@ -656,11 +649,10 @@ export function DetailTable({
         field: 'customerName',
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerOptions,
           placeholder: '過去の入力リストから選択',
-          width: '26rem',
         },
         onCellValueChanged: handleCustomerChanged,
         cellClass: 'cell-left',
@@ -689,7 +681,6 @@ export function DetailTable({
         cellEditorParams: {
           comboOptions: storeOptions,
           placeholder: '選択、または名称を入力',
-          width: '20rem',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -707,7 +698,6 @@ export function DetailTable({
         cellEditorParams: {
           comboOptions: tertiaryStoreOptions,
           placeholder: '選択、または名称を入力',
-          width: '20rem',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -725,7 +715,6 @@ export function DetailTable({
         cellEditorParams: {
           comboOptions: primaryStoreOptions,
           placeholder: '選択、または名称を入力',
-          width: '20rem',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -765,12 +754,11 @@ export function DetailTable({
         width: 88,
       },
       {
-        // 行操作（三点リーダー）は右端に右固定する（登録系グリッドの共通方針。→ 02 §8）
+        // 行の操作（コピー・削除の2個を並べる。UX-126）は右端に右固定する（登録系グリッドの共通方針。→ 02 §8）
         headerName: '操作',
         colId: 'rowAction',
         cellRenderer: 'billingRowActionRenderer',
-        width: 56,
-        minWidth: 56,
+        ...rowActionsColumnWidths(2),
         sortable: false,
         filter: false,
         resizable: false,
@@ -884,11 +872,6 @@ export function DetailTable({
     onRowsChange([...currentRows, added]);
   }, [onRowsChange, reveal]);
 
-  // コピー直後だけ、閉じた操作メニューの既定のフォーカス復帰（＝コピー元行の
-  // 三点リーダー）を止めるための目印。復帰させるとブラウザがコピー元行を可視域へ
-  // 寄せ直し、最下行までのスクロールが巻き戻ってしまう。
-  const focusCopiedRowRef = useRef(false);
-
   // 行の複製（末尾へ1行）。対象行の直下へ挟むと以降の明細のNo. がずれてしまうため、
   // 明細追加と同じく最下行へ足す。
   const handleCopyRow = useCallback(
@@ -905,9 +888,14 @@ export function DetailTable({
       // スクロールしてフラッシュされる（明細追加と同じ挙動。→ 20260821_第31回 決定事項16）
       reveal.markRows([copied]);
       onRowsChange([...currentRows, copied]);
-      // フォーカスの復帰先をコピー元行から最下行へ移す（操作メニューを閉じたあとに
-      // DropdownMenuContent の onCloseAutoFocus で実施する）
-      focusCopiedRowRef.current = true;
+      // フォーカスをコピー元行から最下行（コピーした行）の操作の列へ移す。
+      // コピー元行に残すと、ブラウザがその行を可視域へ寄せ、最下行までのスクロールが巻き戻ることがある。
+      // 行が反映された次フレームで移す（最下行へのスクロールは共通の useRevealNewRows が済ませている）
+      requestAnimationFrame(() => {
+        const api = gridRef.current?.api;
+        if (!api) return;
+        api.setFocusedCell(rowsRef.current.length - 1, 'rowAction');
+      });
     },
     [onRowsChange, reveal]
   );
@@ -924,9 +912,7 @@ export function DetailTable({
     [onRowsChange]
   );
 
-  // 行操作セル（三点リーダーのメニュー。支払詳細(追加口請求書有)と同一体裁）。
-  // 支払処理まで進んだ行は削除も含めて全ての操作を非活性にする（行全体が参照専用）。
-  // 参照専用モード（入力状況＝反映済）では、メニューを開く三点リーダーごと非活性にする。
+  // 行操作セル（共通部品 RowActions。コピー・削除の2個を並べる → UX-126・02 §7「行の操作」）。
   const RowActionRenderer = useCallback(
     (props: ICellRendererParams<BillingDetailRow>) => {
       const row = props.data;
@@ -934,79 +920,28 @@ export function DetailTable({
       // 請求EDIで取り込んだ明細はコピー・削除ができない。行の追加・複製・削除は
       // AIC入力で追加した明細だけが対象のため、本画面では常に非活性にする
       // （→ 20260821_第31回 決定事項13）。
-      const disabled = true;
-      const deleteDisabled = true;
-      const disabledCls = 'text-gray-400';
       return (
-        <div className="flex items-center justify-center h-full">
-          {/* modal={false}：閉じる際に body の pointer-events をロックさせない */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                disabled={readOnly}
-                className={
-                  readOnly
-                    ? 'text-gray-400 p-1 rounded cursor-not-allowed'
-                    : 'text-gray-600 hover:text-gray-800 p-1 rounded hover:bg-gray-100 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none'
-                }
-                aria-label="操作メニュー"
-                title="操作"
-              >
-                <EllipsisVertical className="w-4 h-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              // コピー後はコピー元行の三点リーダーへフォーカスを戻さない。
-              // 戻すとブラウザがその行を可視域へ寄せ、最下行までのスクロールが
-              // 巻き戻るため、代わりにコピーした最下行へフォーカスを移す。
-              onCloseAutoFocus={(event) => {
-                if (!focusCopiedRowRef.current) return;
-                focusCopiedRowRef.current = false;
-                event.preventDefault();
-                // メニューのフォーカストラップが外れた次フレームで移す
-                requestAnimationFrame(() => {
-                  const api = gridRef.current?.api;
-                  if (!api) return;
-                  // 最下行へのスクロールは共通の useRevealNewRows が済ませている
-                  api.setFocusedCell(rowsRef.current.length - 1, 'rowAction');
-                });
-              }}
-            >
-              <DropdownMenuItem
-                onClick={disabled ? undefined : () => handleCopyRow(row)}
-                disabled={disabled}
-                className={
-                  disabled ? disabledCls : 'text-green-600 focus:text-green-600'
-                }
-              >
-                <Copy
-                  className={`w-4 h-4 ${disabled ? 'text-gray-400' : 'text-green-600'}`}
-                />
-                コピー
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={
-                  deleteDisabled ? undefined : () => handleDeleteRow(row)
-                }
-                disabled={deleteDisabled}
-                className={
-                  deleteDisabled
-                    ? disabledCls
-                    : 'text-red-600 focus:text-red-600'
-                }
-              >
-                <Trash2
-                  className={`w-4 h-4 ${deleteDisabled ? 'text-gray-400' : 'text-red-600'}`}
-                />
-                削除
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        <RowActions
+          actions={[
+            {
+              label: 'コピー',
+              icon: Copy,
+              tone: 'green',
+              onClick: () => handleCopyRow(row),
+              disabled: true,
+            },
+            {
+              label: '削除',
+              icon: Trash2,
+              tone: 'red',
+              onClick: () => handleDeleteRow(row),
+              disabled: true,
+            },
+          ]}
+        />
       );
     },
-    [handleCopyRow, handleDeleteRow, readOnly]
+    [handleCopyRow, handleDeleteRow]
   );
 
   const components = useMemo(
@@ -1123,10 +1058,9 @@ export function DetailTable({
         </div>
       </div>
 
-      {/* 合計サマリーバーと明細グリッドの間に置く操作行（AIC入力と同じ配置）。
+      {/* 合計サマリーバーと明細グリッドの間に置く、表のすぐ上の行（AIC入力と同じ配置 → 02 §6「カードの見出しの行の左右」・UX-135）。
           左：本画面の明細は参照専用（決定事項13）のため、修正できないことと修正先を明示する。
-          右：明細追加ボタン（操作対象の明細グリッドの直上・右端に置く）。
-          本画面は参照専用のため常に非活性だが、AIC入力と同じ位置に置いて画面間で操作を揃える。 */}
+          右：明細追加（右端）。本画面は参照専用のため常に非活性だが、AIC入力と同じ位置に置いて画面間で操作を揃える。 */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-1.5">
         <span className="text-xs text-gray-500">
           請求EDIで取り込んだ明細は本画面では修正できません。誤りがある場合は支払詳細画面で修正してください。

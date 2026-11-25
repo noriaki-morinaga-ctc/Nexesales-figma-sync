@@ -57,6 +57,8 @@ export {
 } from './numberOnlyCellEditor';
 export { useRevealNewRows } from './useRevealNewRows';
 export { viewportGridHeight } from './gridHeight';
+export type { GridFilterLockContext } from './gridFilterClearMenu';
+export { cellHoverCopyHandlers, CellHoverCopyButton } from './CellHoverCopy';
 export type {
   UseRevealNewRows,
   UseRevealNewRowsOptions,
@@ -107,8 +109,16 @@ export {
 } from './GridComponents';
 export type { CellColorLegendItem } from './GridComponents';
 export {
+  RowActions,
+  rowActionsColumnWidth,
+  rowActionsColumnWidths,
+  ROW_ACTIONS_MAX_INLINE,
+} from './RowActions';
+export type { RowAction, RowActionTone } from './RowActions';
+export {
   StatusIconCellRenderer,
   CopyRowCellRenderer,
+  COPY_ROW_COLUMN,
   CopyDeleteCellRenderer,
 } from './GridCellRenderers';
 export type { StatusIconConfig } from './GridCellRenderers';

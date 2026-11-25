@@ -6,6 +6,7 @@ import { Plus, Copy } from 'lucide-react';
 import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 
 import { SingleCombobox } from '@/components/ui/single-combobox';
+import type { InputActivityIgnoreHandlers } from '@/components/ui/use-input-activity';
 
 interface PaymentRoundBarProps {
   // 支払回数の選択肢
@@ -18,6 +19,8 @@ interface PaymentRoundBarProps {
   onAddRound: () => void;
   // 支払情報引用（引用明細選択ペインを開く）。渡さない画面（見積など）はボタンを出さない
   onQuotePaymentInfo?: () => void;
+  // 画面の入力の見張り（ui/use-input-activity）で、支払回数の選択を入力として数えないための印
+  inputIgnoreHandlers?: InputActivityIgnoreHandlers;
 }
 
 export function PaymentRoundBar({
@@ -26,9 +29,10 @@ export function PaymentRoundBar({
   onSelectRound,
   onAddRound,
   onQuotePaymentInfo,
+  inputIgnoreHandlers,
 }: PaymentRoundBarProps) {
   return (
-    <div className="flex items-center gap-2 px-4">
+    <div className="flex items-center gap-2 px-4" {...inputIgnoreHandlers}>
       <label
         htmlFor="invoice-count"
         className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}

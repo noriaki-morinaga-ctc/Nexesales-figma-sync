@@ -165,11 +165,11 @@ const gridOverrideStyles = (prefix: string) => `
   /* 固定上段（単位の行）の太字・下罫線。
      ※ AG Grid が固定行へ付与するクラスは ag-row-pinned。ag-row-pinned-top は
         存在せず、指定が効かないため使わない。
-     ※ 行の背景はセル側（下の .ag-floating-top .ag-cell）がテーマのヘッダー色で
+     ※ 行の背景はセル側（下の .ag-floating-top .ag-cell）が入力できないセルのグレーで
         塗り潰すため指定しない（実績登録の同じ行と指定を揃える）。 */
   .${prefix} .ag-row-pinned { font-weight: bold; border-bottom: 0.125rem solid var(--grid-pinned-row-border); }
-  /* 単位の行（固定上段）を themeBalham のヘッダー用変数に束ねる。 */
-  .${prefix} .ag-floating-top .ag-cell { background-color: var(--ag-header-background-color) !important; color: var(--ag-header-text-color, var(--ag-header-foreground-color)); font-weight: var(--ag-header-font-weight, 600); }
+  /* 単位の行（固定上段）は入力できないので、入力できないセルと同じグレー（GRID_COLORS.readonly。UX-127 → 02 §7「単位の行」）。 */
+  .${prefix} .ag-floating-top .ag-cell { background-color: var(--grid-readonly) !important; font-weight: 600; }
   /* ヘッダーテキストの折り返しを有効化 */
   .${prefix} .ag-header-cell-text { white-space: normal !important; line-height: 1.3 !important; word-break: break-word !important; }
   .${prefix} .ag-header-group-cell-label { white-space: normal !important; line-height: 1.3 !important; word-break: break-word !important; }
@@ -2056,15 +2056,16 @@ export default function PlanDetailVending() {
             title="販売計画"
             open={isSalesPlanOpen}
             onOpenChange={setIsSalesPlanOpen}
+            // 見出しの行：表示切替系（実数／差分・数式ガイド）は左、値を書き換える更新系（自動更新）は右
+            //（UI/UX分科会 第2回 決定4・14・UX-127）
             headerActions={
+              <button type="button" className="btn-toolbar-outline">
+                <RefreshCw className="h-4 w-4" />
+                販売計画自動更新
+              </button>
+            }
+            titleActions={
               <>
-                {formulaGuideActions}
-                <HeaderDivider />
-                <button type="button" className="btn-toolbar-outline">
-                  <RefreshCw className="h-4 w-4" />
-                  販売計画自動更新
-                </button>
-                <HeaderDivider />
                 {/* 実数／差分表示の切替（共通部品 SegmentToggle → 02 §6） */}
                 <SegmentToggle
                   ariaLabel="表示値"
@@ -2083,6 +2084,8 @@ export default function PlanDetailVending() {
                   value={isDiffMode ? 'diff' : 'actual'}
                   onChange={(v) => setIsDiffMode(v === 'diff')}
                 />
+                <HeaderDivider />
+                {formulaGuideActions}
               </>
             }
           >
@@ -2305,15 +2308,15 @@ export default function PlanDetailVending() {
             title="経費計画"
             open={isExpensePlanOpen}
             onOpenChange={setIsExpensePlanOpen}
+            // 表示切替系は左、更新系（自動更新）は右（販売計画と同じ。決定4・14・UX-127）
             headerActions={
+              <button type="button" className="btn-toolbar-outline">
+                <RefreshCw className="h-4 w-4" />
+                経費計画自動更新
+              </button>
+            }
+            titleActions={
               <>
-                {formulaGuideActions}
-                <HeaderDivider />
-                <button type="button" className="btn-toolbar-outline">
-                  <RefreshCw className="h-4 w-4" />
-                  経費計画自動更新
-                </button>
-                <HeaderDivider />
                 {/* 実数／差分表示の切替（共通部品 SegmentToggle → 02 §6） */}
                 <SegmentToggle
                   ariaLabel="表示値"
@@ -2332,6 +2335,8 @@ export default function PlanDetailVending() {
                   value={isDiffMode ? 'diff' : 'actual'}
                   onChange={(v) => setIsDiffMode(v === 'diff')}
                 />
+                <HeaderDivider />
+                {formulaGuideActions}
               </>
             }
           >

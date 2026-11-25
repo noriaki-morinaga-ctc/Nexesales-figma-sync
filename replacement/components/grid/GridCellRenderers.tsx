@@ -3,8 +3,7 @@
 import type { ComponentType } from 'react';
 import type { CustomCellRendererProps } from 'ag-grid-react';
 import { Copy, Trash2 } from 'lucide-react';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { RowActionMenu } from './GridComponents';
+import { RowActions, rowActionsColumnWidths } from './RowActions';
 
 // ── ステータス（アイコン＋文言） ─────────────────────────────
 // 一覧のステータス列。値ごとのアイコンと色は画面の STATUS_CONFIG を cellRendererParams.statusConfig で渡す
@@ -45,19 +44,26 @@ export function CopyRowCellRenderer(
   props: CustomCellRendererProps & CopyRowCellRendererParams
 ) {
   const { onCopyRow } = props.context;
+  // 行の操作は共通部品 RowActions（1個。UX-126 → 02 §7「行の操作」）。列の幅は rowActionsColumnWidth(1)
   return (
-    <div className="flex items-center justify-center h-full">
-      <button
-        className="text-green-600 hover:text-green-800 p-1"
-        onClick={() => onCopyRow(props.data)}
-        title={props.label}
-        aria-label={props.label}
-      >
-        <Copy className="w-4 h-4" />
-      </button>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: props.label,
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopyRow(props.data),
+        },
+      ]}
+    />
   );
 }
+
+// 行のコピーの列（セルの部品と幅。幅は操作の数＝1個で決める → UX-126）。列の定義に ...COPY_ROW_COLUMN で書く
+export const COPY_ROW_COLUMN = {
+  cellRenderer: CopyRowCellRenderer,
+  ...rowActionsColumnWidths(1),
+};
 
 // ── 行のコピー・削除（ボタン2つ） ───────────────────────────
 // 明細の行をコピー・削除する。押したときの処理はグリッドの context.onCopy(行)／onDelete(行)。
@@ -74,30 +80,24 @@ export function CopyDeleteCellRenderer(
     return null;
   }
   const { onDelete, onCopy } = props.context;
-  const disabledReason = props.deleteDisabledReason?.(props.data) ?? null;
-  // 行の操作は「︙」のメニュー（共通部品 RowActionMenu）で出す（画面設計標準・UI/UX UX-087 → 02 §7「行の操作」）
+  // 行の操作は共通部品 RowActions（2個なのでアイコンを並べる。UX-126 → 02 §7「行の操作」）。列の幅は rowActionsColumnWidth(2)
   return (
-    <RowActionMenu>
-      <DropdownMenuItem
-        onClick={() => onCopy(props.data)}
-        className="text-green-600 focus:text-green-600"
-      >
-        <Copy className="h-4 w-4 text-green-600" />
-        コピー
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={disabledReason ? undefined : () => onDelete(props.data)}
-        disabled={!!disabledReason}
-        title={disabledReason ?? undefined}
-        className={
-          disabledReason ? 'text-gray-400' : 'text-red-600 focus:text-red-600'
-        }
-      >
-        <Trash2
-          className={`h-4 w-4 ${disabledReason ? 'text-gray-400' : 'text-red-600'}`}
-        />
-        {disabledReason ? `削除（${disabledReason}）` : '削除'}
-      </DropdownMenuItem>
-    </RowActionMenu>
+    <RowActions
+      actions={[
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopy(props.data),
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDelete(props.data),
+          disabledReason: props.deleteDisabledReason?.(props.data) ?? null,
+        },
+      ]}
+    />
   );
 }

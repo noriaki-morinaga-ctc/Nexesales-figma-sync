@@ -12,10 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
-  TEXT_INPUT_CLASS,
+  BASIC_INFO_BODY_CLASS,
   CARD_CLASS,
+  DISPLAY_VALUE_CLASS,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
+  TEXT_INPUT_CLASS,
 } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
@@ -69,7 +71,7 @@ const formatDateCell = (params: { value?: unknown }): string => {
 };
 
 // 借方・貸方 明細テーブルの列メタ情報（表の列定義と明細追加ペインの入力欄で共通利用）。
-// required:true の項目は必須（ヘッダーの＊・入力欄の必須バッジ）。
+// required:true の項目は必須（ヘッダー・入力欄の項目名の後ろに「※必須」＝RequiredBadge）。
 // numeric:true の項目は表で右寄せ＋カンマ区切り、date:true の項目は右寄せ＋yyyy/MM/dd 表示。
 const JOURNAL_COLUMNS: {
   field: string;
@@ -466,29 +468,25 @@ export default function UnamortizedProjectBillingList() {
           open={isOpen}
           onOpenChange={setIsOpen}
         >
-          <div className="p-4">
+          <div className={BASIC_INFO_BODY_CLASS}>
             {/* 1行目: 5列グリッド */}
             <div className={`${SEARCH_GRID_CLASS} mb-2`}>
               {/* 対象年度 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>対象年度</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  2026
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>2026</div>
               </div>
 
               {/* 対象月 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>対象月</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  7
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>7</div>
               </div>
 
               {/* 計画No. */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>計画No.</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900"></div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}></div>
               </div>
             </div>
 
@@ -497,25 +495,19 @@ export default function UnamortizedProjectBillingList() {
               {/* 販売店 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>販売店</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  ▲▲
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>▲▲</div>
               </div>
 
               {/* 三次店 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>三次店</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  A支店
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>A支店</div>
               </div>
 
               {/* 一次店 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>一次店</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  峠台A
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>峠台A</div>
               </div>
 
               {/* 空 */}
@@ -527,15 +519,13 @@ export default function UnamortizedProjectBillingList() {
               {/* 事務所 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>事業場</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  首都圏
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>首都圏</div>
               </div>
 
               {/* 部署 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>部署</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                   首都圏営業第一
                 </div>
               </div>
@@ -543,9 +533,7 @@ export default function UnamortizedProjectBillingList() {
               {/* 営業担当者 */}
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>営業担当者</label>
-                <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-                  xxxxxx
-                </div>
+                <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>xxxxxx</div>
               </div>
 
               {/* 空 */}
@@ -607,7 +595,19 @@ export default function UnamortizedProjectBillingList() {
               <div className={`${CARD_CLASS} overflow-hidden`}>
                 <div className="card-header-accent bg-white px-3 pt-2 pb-4 flex items-center justify-between">
                   <span className="text-gray-900 font-bold text-lg">借方</span>
-                  <div className="flex items-center gap-2">
+                  {/* 選んだ行への操作（明細更新）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
+                  <Button
+                    variant="outline"
+                    disabled={debitSelectedIndex === null}
+                    className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
+                    onClick={() => handleUpdateDetail('debit')}
+                  >
+                    明細更新
+                  </Button>
+                </div>
+                <div className="p-4">
+                  {/* 表のすぐ上の行（右寄せ）：明細追加（右端） */}
+                  <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
                       variant="outline"
                       className="border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg"
@@ -615,17 +615,7 @@ export default function UnamortizedProjectBillingList() {
                     >
                       明細追加
                     </Button>
-                    <Button
-                      variant="outline"
-                      disabled={debitSelectedIndex === null}
-                      className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
-                      onClick={() => handleUpdateDetail('debit')}
-                    >
-                      明細更新
-                    </Button>
                   </div>
-                </div>
-                <div className="p-4">
                   <div className="flex">
                     {/* 表外：選択列（単一選択チェックボックス）。中央の表と同じ体裁 */}
                     <div className="flex flex-col flex-shrink-0 pr-2">
@@ -674,7 +664,19 @@ export default function UnamortizedProjectBillingList() {
               <div className={`${CARD_CLASS} overflow-hidden`}>
                 <div className="card-header-accent bg-white px-3 pt-2 pb-4 flex items-center justify-between">
                   <span className="text-gray-900 font-bold text-lg">貸方</span>
-                  <div className="flex items-center gap-2">
+                  {/* 選んだ行への操作（明細更新）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
+                  <Button
+                    variant="outline"
+                    disabled={creditSelectedIndex === null}
+                    className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
+                    onClick={() => handleUpdateDetail('credit')}
+                  >
+                    明細更新
+                  </Button>
+                </div>
+                <div className="p-4">
+                  {/* 表のすぐ上の行（右寄せ）：明細追加（右端） */}
+                  <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
                       variant="outline"
                       className="border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg"
@@ -682,17 +684,7 @@ export default function UnamortizedProjectBillingList() {
                     >
                       明細追加
                     </Button>
-                    <Button
-                      variant="outline"
-                      disabled={creditSelectedIndex === null}
-                      className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
-                      onClick={() => handleUpdateDetail('credit')}
-                    >
-                      明細更新
-                    </Button>
                   </div>
-                </div>
-                <div className="p-4">
                   <div className="flex">
                     {/* 表外：選択列（単一選択チェックボックス）。中央の表と同じ体裁 */}
                     <div className="flex flex-col flex-shrink-0 pr-2">

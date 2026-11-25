@@ -1,7 +1,8 @@
 // 数式ガイドの ON/OFF（全画面共通。UI/UX UX-063 → 02 §6「数式ガイドの切替（FormulaGuideToggle）」）。
-// 項目名「数式ガイド」＋OFF／ON の切替（SegmentToggle。ほかの表示の切替と同じ見た目）。
-// ON のときだけ、切替の左に凡例（選択セル＝青の実線・参照セル＝緑の実線・影響セル＝オレンジの破線）を出す。
-// カードの見出しの行（headerActions）に置く。
+// 項目名「数式ガイド」＋ON／OFF の切替（SegmentToggle。ほかの表示の切替と同じ見た目）。ON を左、OFF を右に置く。
+// ON のときだけ、切替の右に凡例（選択セル＝青の実線・参照セル＝緑の実線・影響セル＝オレンジの破線）を出す
+// （UI/UX分科会 第2回 決定14・UX-127）。表示を切り替える部品のため、見出しの行の左側（表示切替系）に置く。
+// カードの見出しの行の左（titleActions）に置く（→ 02 §6「カードの見出しの行の左右」）。
 import { SegmentToggle } from './SegmentToggle';
 
 interface FormulaGuideToggleProps {
@@ -34,6 +35,20 @@ export function FormulaGuideToggle({
 }: FormulaGuideToggleProps) {
   return (
     <>
+      <div className="flex items-center gap-1.5">
+        <span className="text-sm font-bold whitespace-nowrap text-gray-700">
+          数式ガイド
+        </span>
+        <SegmentToggle
+          ariaLabel="数式ガイド"
+          options={[
+            { value: 'on', label: 'ON' },
+            { value: 'off', label: 'OFF' },
+          ]}
+          value={shown ? 'on' : 'off'}
+          onChange={(v) => onChange(v === 'on')}
+        />
+      </div>
       {shown && (
         <div className="flex items-center gap-3 text-sm whitespace-nowrap text-gray-600">
           <LegendItem
@@ -50,20 +65,6 @@ export function FormulaGuideToggle({
           />
         </div>
       )}
-      <div className="flex items-center gap-1.5">
-        <span className="text-sm font-bold whitespace-nowrap text-gray-700">
-          数式ガイド
-        </span>
-        <SegmentToggle
-          ariaLabel="数式ガイド"
-          options={[
-            { value: 'off', label: 'OFF' },
-            { value: 'on', label: 'ON' },
-          ]}
-          value={shown ? 'on' : 'off'}
-          onChange={(v) => onChange(v === 'on')}
-        />
-      </div>
     </>
   );
 }

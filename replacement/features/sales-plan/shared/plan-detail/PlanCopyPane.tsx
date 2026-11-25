@@ -19,16 +19,22 @@ import {
 } from '@/components/grid';
 import { RightPane } from '@/components/ui/right-pane';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import type { ChainStore } from '@/types/organization';
+
+import {
+  EXPENSE_LABEL,
+  PlanCopyTargetFields,
+  PlanCopyTargetSummary,
+} from './PlanCopyTargetFields';
 
 // 販売計画（詳細）のコピー用・右ペインウィザード。
 // 「本部計画コピー」「計画コピー」で共通利用する。
 // フロー（課題0386,0433 準拠）：
 //   ①販売店（チェーン）選択 ※showStoreSelection=true のときのみ
-//   ②商品区分の選択（拡売費を含む。初期は「定番商品」のみチェック）
+//   ②コピー対象の選択。販売計画(詳細)（商品区分：定番商品など）と拡売費計画（拡売費）を同じ階層の枠に分け、
+//     「すべて」は両方に効く（初期は「定番商品」のみチェック。UI/UX UX-143）
 //   ③コピー元の何%で函数を入力するかを選択
 //   ④コピー実行の確認（入力中のデータがリセットされる旨）
 
@@ -72,9 +78,6 @@ interface PlanCopyPaneProps {
   /** コピー実行時のコールバック */
   onExecute?: (result: SalesPlanCopyResult) => void;
 }
-
-// 拡売費のラベル（商品区分とは区分けして表示する）
-const EXPENSE_LABEL = '拡売費';
 
 export function PlanCopyPane({
   open,
@@ -168,10 +171,13 @@ export function PlanCopyPane({
     setSelectedChain(rows[0] ?? null);
   };
 
-  // 商品区分「すべて」チェックの切替
-  const allCategoriesSelected = selectedCategories.length === categories.length;
-  const handleToggleAllCategories = (checked: boolean) => {
+  // 「すべて」チェックの切替。販売計画(詳細)の商品区分と拡売費計画の拡売費の両方に効く
+  const allSelected =
+    selectedCategories.length === categories.length &&
+    (!includeExpense || isExpenseSelected);
+  const handleToggleAll = (checked: boolean) => {
     setSelectedCategories(checked ? [...categories] : []);
+    if (includeExpense) setIsExpenseSelected(checked);
   };
 
   // 個別の商品区分チェックの切替
@@ -282,7 +288,7 @@ export function PlanCopyPane({
                 step === 'store'
                   ? '販売店'
                   : step === 'category'
-                    ? '商品区分'
+                    ? 'コピー対象'
                     : 'コピー元％';
               const active = idx === stepIndex;
               const done = idx < stepIndex;
@@ -396,63 +402,17 @@ export function PlanCopyPane({
                   </dl>
                 </div>
               )}
-              <p className="text-sm text-gray-700">
-                コピーする商品区分を選択してください。
-              </p>
-
-              {/* 商品区分セクション */}
-              <div className="rounded-lg border border-gray-200 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-sm font-bold text-gray-900">
-                    商品区分
-                  </span>
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <Checkbox
-                      checked={allCategoriesSelected}
-                      onCheckedChange={(checked) =>
-                        handleToggleAllCategories(checked === true)
-                      }
-                    />
-                    <span className="text-sm text-gray-700">すべて</span>
-                  </label>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {categories.map((category) => (
-                    <label
-                      key={category}
-                      className="flex cursor-pointer items-center gap-2"
-                    >
-                      <Checkbox
-                        checked={selectedCategories.includes(category)}
-                        onCheckedChange={(checked) =>
-                          handleToggleCategory(category, checked === true)
-                        }
-                      />
-                      <span className="text-sm text-gray-900">{category}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* 拡売費セクション（商品区分と区分けして表示） */}
-              {includeExpense && (
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                  <span className="mb-2 block text-sm font-bold text-gray-900">
-                    拡売費
-                  </span>
-                  <label className="flex cursor-pointer items-center gap-2">
-                    <Checkbox
-                      checked={isExpenseSelected}
-                      onCheckedChange={(checked) =>
-                        setIsExpenseSelected(checked === true)
-                      }
-                    />
-                    <span className="text-sm text-gray-900">
-                      {EXPENSE_LABEL}
-                    </span>
-                  </label>
-                </div>
-              )}
+              {/* コピー対象（販売計画(詳細) › 商品区分、拡売費計画 › 拡売費 → ./PlanCopyTargetFields） */}
+              <PlanCopyTargetFields
+                categories={categories}
+                selectedCategories={selectedCategories}
+                onToggleCategory={handleToggleCategory}
+                includeExpense={includeExpense}
+                isExpenseSelected={isExpenseSelected}
+                onExpenseChange={setIsExpenseSelected}
+                allSelected={allSelected}
+                onToggleAll={handleToggleAll}
+              />
             </div>
           )}
 
@@ -477,35 +437,12 @@ export function PlanCopyPane({
                       </dd>
                     </div>
                   )}
-                  <div className="flex gap-2">
-                    <dt className="w-24 shrink-0 text-gray-500">商品区分</dt>
-                    <dd className="flex flex-wrap gap-1">
-                      {selectedCategories.length === 0 ? (
-                        <span className="text-gray-900">未選択</span>
-                      ) : (
-                        selectedCategories.map((category) => (
-                          <span
-                            key={category}
-                            className="rounded bg-white px-2 py-0.5 text-gray-900 ring-1 ring-blue-200"
-                          >
-                            {category}
-                          </span>
-                        ))
-                      )}
-                    </dd>
-                  </div>
-                  {/* 拡売費は商品区分と分けて別の行に出し、コピーするかどうかを示す
-                      （ステップ1の「商品区分」「拡売費」の枠と同じ区分け → UI/UX UX-115） */}
-                  {includeExpense && (
-                    <div className="flex gap-2">
-                      <dt className="w-24 shrink-0 text-gray-500">
-                        {EXPENSE_LABEL}
-                      </dt>
-                      <dd className="text-gray-900">
-                        {isExpenseSelected ? 'コピーする' : 'コピーしない'}
-                      </dd>
-                    </div>
-                  )}
+                  {/* コピー対象は ステップ① と同じ階層で見せる（→ ./PlanCopyTargetFields） */}
+                  <PlanCopyTargetSummary
+                    selectedCategories={selectedCategories}
+                    includeExpense={includeExpense}
+                    isExpenseSelected={isExpenseSelected}
+                  />
                 </dl>
               </div>
 

@@ -33,6 +33,8 @@ import { currentMonthEstimate } from '@/utils/sales-plan/plan-detail/currentMont
 import { toAxisMetaBrand } from '@/utils/sales-plan/common/aggregationAxisMapping';
 import { volumeAddRateOf } from '@/utils/sales-plan/common/aggregationMasterDummy';
 
+import { makeActualCostDeliveryTooltip } from '@/utils/sales-plan/plan-detail/costAxisDisplay';
+
 import { WHOLESALE_COLUMN_LABELS } from './constants';
 
 // 計画詳細・シミュレーション共通のダミー補完（src/mocks/common/salesPlanWholesale）。
@@ -143,6 +145,14 @@ export const wholesaleTooltip = makeDetailTooltip<ProductData>(
   WHOLESALE_COLUMN_LABELS,
   makeDetailValueOf(externalUnitPriceOf, costUnitPriceOf)
 );
+
+// 原価軸が実原価のときの売上原価のセルのツールチップ（表示だけ実原価にする → costAxisDisplay）
+export const deliveryActualCostTooltip =
+  makeActualCostDeliveryTooltip<ProductData>(
+    WHOLESALE_COLUMN_LABELS,
+    externalUnitPriceOf,
+    costUnitPriceOf
+  );
 
 // セル自身の値を結果として使う（明細表は算出結果を行データに保持している）。
 export const fieldResult =

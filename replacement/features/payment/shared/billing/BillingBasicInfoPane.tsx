@@ -16,6 +16,8 @@ import { EmptyValue, valueOrEmpty } from '@/components/ui/empty-value';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/components/ui/utils';
 import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
   FIT_CELL_CLASS,
   FIT_GRID_CLASS,
   FIT_LABEL_CLASS,
@@ -51,7 +53,7 @@ export function BillingBasicInfoPane({
       <label htmlFor={id} className={FIT_LABEL_CLASS}>
         {label}
       </label>
-      <span className="h-8 min-w-0 flex items-center text-sm text-gray-900">
+      <span className={`${DISPLAY_VALUE_CLASS} min-w-0`}>
         {/* 値が無いときはグレーの「-」（→ 05 値が空の項目・UX-068） */}
         {valueOrEmpty(value)}
       </span>
@@ -78,7 +80,7 @@ export function BillingBasicInfoPane({
       open={isBasicInfoOpen}
       onOpenChange={setIsBasicInfoOpen}
     >
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目：データ種別 / 受付日時 / 入力状況（単独の項目）
             2行目：提供企業（コード・名称）/ 請求元企業（コード・名称）
             3行目：請求元企業事業所（コード・名称）

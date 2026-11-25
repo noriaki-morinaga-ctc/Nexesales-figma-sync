@@ -12,7 +12,6 @@ import {
   Check,
   Upload,
   Undo2,
-  ArrowRight,
   CornerUpLeft,
   Stamp,
   ArrowLeft,
@@ -54,8 +53,8 @@ import type {
   ExpenseBasicInfo,
 } from '@/types/paymentDetail';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
-import { usePaymentRounds } from '@/features/payment/shared/payment-detail/usePaymentRounds';
-import { PaymentRoundConfirmDialog } from '@/features/payment/shared/payment-detail/PaymentRoundConfirmDialog';
+import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
+import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 
 // 支払回数の選択肢の初期値（＋支払回数追加で最大回数＋1を末尾へ足す）。
 const INVOICE_COUNT_OPTIONS = ['1', '2', '3'];
@@ -471,7 +470,9 @@ export default function PaymentDetailUnlinked() {
   // 切替・追加の挙動は支払詳細の各画面で共通のフックが持つ
   // （最大回数＋1・切替時の確認・入力中の内容の破棄。→ 20260804_第26回 決定事項23・24）。
   // 破棄は支払情報・拡売費へ key={invoiceCount} を付けた再マウントで行う。
-  const rounds = usePaymentRounds({ initialOptions: INVOICE_COUNT_OPTIONS });
+  const rounds = usePaymentDetailGuard({
+    initialOptions: INVOICE_COUNT_OPTIONS,
+  });
   const invoiceCount = rounds.round;
 
   // 表示中の支払回数が追加で作成したものか（真っさらな入力画面にする）
@@ -553,6 +554,8 @@ export default function PaymentDetailUnlinked() {
   // 保存（確認ダイアログなし・トースト通知のみ）
   const handleSave = () => {
     // TODO: 拡売費支払データの保存処理（API連携・未実装）
+    // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
+    rounds.resetInput();
     toast.success('保存が完了しました。');
   };
 
@@ -647,7 +650,11 @@ export default function PaymentDetailUnlinked() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
+    <div
+      className="flex h-full w-full overflow-hidden bg-gray-100"
+      {...rounds.inputHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -685,10 +692,7 @@ export default function PaymentDetailUnlinked() {
                 {/* 支払回数（共通部品。項目名は下のカードの支払先に縦にそろえる → UX-113） */}
                 <div className="mb-2">
                   <PaymentRoundBar
-                    roundOptions={rounds.options}
-                    invoiceCount={invoiceCount}
-                    onSelectRound={rounds.selectRound}
-                    onAddRound={rounds.requestAddRound}
+                    {...rounds.roundBarProps}
                     onQuotePaymentInfo={handleQuote}
                   />
                 </div>
@@ -754,16 +758,9 @@ export default function PaymentDetailUnlinked() {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細(自販機)と同じ）。
-                  現時点では画面遷移は行わない（表示のみ）。 */}
-              <button
-                type="button"
-                className="btn-action-base btn-action-outline"
-                aria-label="次の伝票へ"
-              >
-                <ArrowRight className="h-4 w-4" />
-                次の伝票へ
-              </button>
+              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
+                  入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
+              <NextSlipButton onClick={rounds.handleNextSlip} />
               {/* 支払無し：当月は支払が発生しない伝票にする。理由はコメント欄へ書く
                   （→ 20260724_第23回_共通 決定事項8）。押下でステータスが
                   未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。 */}
@@ -864,11 +861,7 @@ export default function PaymentDetailUnlinked() {
         {/* 支払回数の切替・追加の確認ダイアログ（支払詳細の各画面で共通）。
             保存は支払回数1回ごとのため、切替時は入力中の内容が破棄される
             （→ 20260804_第26回 決定事項23・24）。 */}
-        <PaymentRoundConfirmDialog
-          pending={rounds.pending}
-          onConfirm={rounds.confirmPending}
-          onCancel={rounds.cancelPending}
-        />
+        {rounds.roundConfirmDialog}
 
         {/* 支払確認ダイアログ（申請／引戻し／承認／検印／差戻し共通・PaymentDetailOther と同一） */}
         <ConfirmDialog

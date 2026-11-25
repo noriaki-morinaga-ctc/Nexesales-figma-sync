@@ -6,7 +6,13 @@ import { useState } from 'react';
 // （一次店 × 三次店 × 販売店 × 末端組織。権限整理 P4）の拡売費計画（ヘッダ）が定まる。
 // パターンごとにどれがダミーコードになるかは権限整理 P9〜P11 に従う（storeInputAvailability）。
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
@@ -120,10 +126,10 @@ export function SearchPane(_props: SearchPaneProps) {
 
   return (
     <CollapsibleCard title="基本情報" open={isOpen} onOpenChange={setIsOpen}>
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 作成単位パターン（②③④のラジオ）を最上部に配置。
               選んだパターンにより、どの商流販売店項目がダミーコードになるかが決まる。 */}
-        <div className="flex items-start gap-2 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`flex items-start gap-2 ${FORM_ROW_DIVIDER_CLASS}`}>
           <label className={`${SEARCH_LABEL_CLASS} pt-1.5`}>作成単位</label>
           <RadioGroup
             value={pattern}
@@ -142,9 +148,7 @@ export function SearchPane(_props: SearchPaneProps) {
         </div>
 
         {/* 2行目: 販売店 / 三次店 / 一次店。パターンによりダミーコード固定になる（権限 P9-11）。 */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>販売店</label>
             {available.dealer ? (
@@ -200,9 +204,7 @@ export function SearchPane(_props: SearchPaneProps) {
         </div>
 
         {/* 3行目: 事業場 / 部署 / 末端組織 / 営業担当者（組織階層順・上段＝販売計画側） */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>事業場</label>
             <div className="flex-1 min-w-0">
@@ -261,14 +263,14 @@ export function SearchPane(_props: SearchPaneProps) {
         <div className={SEARCH_GRID_CLASS}>
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>対象年月</label>
-            <div className="flex-1 h-8 flex items-center text-sm px-2 text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-2`}>
               {TARGET_MONTH}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>支払No</label>
-            <div className="flex-1 h-8 flex items-center text-sm px-2 text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-2`}>
               {PAYMENT_STATEMENT_NO}
             </div>
           </div>

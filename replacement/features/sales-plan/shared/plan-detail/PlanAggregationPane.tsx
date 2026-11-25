@@ -1,23 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import {
-  Calendar,
-  TrendingUp,
-  CalendarRange,
-  SlidersHorizontal,
-} from 'lucide-react';
 import { RotateCcw } from 'lucide-react';
 
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { RightPane } from '@/components/ui/right-pane';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import {
   AggregationFilter,
@@ -40,7 +25,6 @@ import type { AggregationSource } from '@/types/aggregation';
 import {
   canViewActualCost,
   resolveCostAxis,
-  COST_AXIS_LABELS,
   type CostAxis,
 } from '@/utils/sales-plan/common/costUnitPrice';
 import { DEFAULT_COMMON_RATE_SETTINGS } from '@/constants/commonRateSettings';
@@ -50,11 +34,10 @@ import {
   ResizeHandle,
 } from '@/components/ui/resizable-panel';
 import { makeTreeValueFor } from '@/utils/sales-plan/common/aggregationTreeValue';
-import {
-  AggregationItemTreeTable,
-  type AggTreePeriodTab,
-} from '@/features/sales-plan/shared/common/AggregationItemTreeTable';
+import { AggregationItemTreeTable } from '@/features/sales-plan/shared/common/AggregationItemTreeTable';
 import { AnnualTotalTab } from './AnnualTotalTab';
+import { CostAxisToggle } from './CostAxisToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { PromotionCostTotalTab } from './PromotionCostTotalTab';
 import {
   FORM_LABEL_CLASS,
@@ -66,8 +49,15 @@ import {
   PLAN_DETAIL_DIGITS,
   formatPlanRate,
 } from '@/utils/sales-plan/common/planDetailNumberFormat';
-import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { KpiCard } from '@/features/sales-plan/shared/common/KpiCard';
+import {
+  PlanAggregationConditionBar,
+  PLAN_CARD_TITLE_CLASS,
+  PlanAggregationViewSwitch,
+  type PlanAggDisplayUnit,
+  type PlanAggPeriod,
+  type PlanAggView,
+} from './PlanAggregationConditionBar';
 
 interface PlanAggregationPaneProps {
   // 対象年月（販売計画エリアの対象年月。集計値・「○月合計」表記を駆動する）
@@ -86,6 +76,10 @@ interface PlanAggregationPaneProps {
   // 年間集計・拡売費集計タブの基準月も対象年月に連動させるか（計画詳細の手売り2画面で指定）。
   // 未指定時は各タブ内の累計月選択で基準月を選ぶ。
   linkTotalTabsToTargetMonth?: boolean;
+  // 原価軸。開閉カード「販売計画」のタイトル行の切替と連動させるため親が持つ（UI/UX分科会 第2回 決定7・決定9）。
+  // 未指定時は本コンポーネント内で保持する（単体利用時のフォールバック）。
+  costAxis?: CostAxis;
+  onCostAxisChange?: (axis: CostAxis) => void;
 }
 
 export function PlanAggregationPane({
@@ -96,6 +90,8 @@ export function PlanAggregationPane({
   source = EMPTY_AGGREGATION_SOURCE,
   expandStateKey,
   linkTotalTabsToTargetMonth = false,
+  costAxis: costAxisProp,
+  onCostAxisChange,
 }: PlanAggregationPaneProps = {}) {
   const [isOpen, setIsOpen] = useState(true);
   // 対象年月は基本情報（PlanSearchPane）の対象年月に従う。
@@ -109,13 +105,15 @@ export function PlanAggregationPane({
   const [expenseMonthBasis, setExpenseMonthBasis] =
     useState<ExpenseMonthBasis>('target');
   // 原価軸（実原価／支社受渡原価）。補足2-3：権限のあるユーザーのみ切替できる。
-  const [costAxis, setCostAxis] = useState<CostAxis>('transfer');
+  // 親が渡したときは親の値を使い、渡さないときは自分で持つ。
+  const [ownCostAxis, setOwnCostAxis] = useState<CostAxis>('transfer');
+  const costAxis = costAxisProp ?? ownCostAxis;
+  const setCostAxis = onCostAxisChange ?? setOwnCostAxis;
   // 実原価の閲覧権限。無い場合は切替トグル自体を表示しない（補足2-3 FR-0074-11）。
   const canSwitchCostAxis = canViewActualCost();
   // 表示単位（円／千円）。金額の桁が大きいため既定は千円。
-  const [displayUnit, setDisplayUnit] = useState<'yen' | 'thousand'>(
-    'thousand'
-  );
+  const [displayUnit, setDisplayUnit] =
+    useState<PlanAggDisplayUnit>('thousand');
   // 集計単位選択①＝メタブランド、②＝容器容量G（いずれも複数選択）─ 課題0290
   // 確定値：右ペインの「確定」を押下したときのみ更新され、集計対象として扱う。
   const [selectedMetaBrands, setSelectedMetaBrands] = useState<string[]>([]);
@@ -183,9 +181,17 @@ export function PlanAggregationPane({
     );
   };
 
-  const [activeTab, setActiveTab] = useState<
-    'annual' | 'expense' | 'detail' | 'graph'
-  >('graph'); // タブ管理
+  // 集計対象を初期値（集計単位①②・除外する組合せとも未指定＝全件）から変えて確定しているか。
+  // 条件の帯の［集計対象選択］を塗り「指定あり」を出す。除外する組合せは①②とも入った行だけ数える
+  // （「除外ペアを追加」直後の未入力の行は集計に効かないため）。
+  const isAggTargetSpecified =
+    selectedMetaBrands.length > 0 ||
+    selectedContainerCapacities.length > 0 ||
+    excludePairs.some((p) => p.brand && p.capacity);
+
+  // 表示する集計（タイトル行の切替）と、詳細・グラフの期間（タイトル行の「›」の右の切替）
+  const [activeTab, setActiveTab] = useState<PlanAggView>('graph');
+  const [period, setPeriod] = useState<PlanAggPeriod>('monthly');
   // 集計表の高さ（ドラッグで拡縮）
   // 年間集計・拡売費集計は共通の初期値、詳細タブのみ 620
   const PANEL_HEIGHT = 700;
@@ -252,7 +258,7 @@ export function PlanAggregationPane({
     },
   ];
 
-  const buildChartData = (prefix: 'monthly' | 'cumulative' | 'yearly') => {
+  const buildChartData = (prefix: PlanAggPeriod) => {
     const a = periods[prefix];
     return CHART_CARD_ITEMS.map((item) => {
       const d = displayOf(a[item.key], item.isRate);
@@ -271,10 +277,6 @@ export function PlanAggregationPane({
     });
   };
 
-  const prepareMonthlyChartData = () => buildChartData('monthly');
-  const prepareCumulativeChartData = () => buildChartData('cumulative');
-  const prepareYearlyChartData = () => buildChartData('yearly');
-
   // ── 詳細タブ（集計単位別行 × 項目列）─ 集計項目xlsx「販売計画（集計）詳細」準拠 ──
   // 〇項目＝初期表示、△項目＝初期非表示（hide:true、AG Gridの列ツールパネルで表示）、×項目＝列に含めない。
   // ＋ボタンは使わず、AG Grid 標準の列表示/非表示機能で△を出す。
@@ -282,25 +284,22 @@ export function PlanAggregationPane({
   // 親項目を展開すると率/金額/内訳（A口・B口・本社口）の子項目を表示する。
   // derive 指定のノードはエンジン値から派生計算（函単価＝金額÷函数、率＝金額÷売上高 等）。
 
-  // 詳細タブ：表示項目ドリルダウン（資料「各項目_折りたたみ表示」準拠）の対象期間サブタブ。
-  // 各期間を補足3-1 の計算エンジンで算出して valueFor に供給する。
-  // ラベルの `${selectedMonth}` と monthsForPeriod に渡す月は同じ monthIdx0 由来（表示と値がズレないため）。
-  const detailPeriodTabs = useMemo<AggTreePeriodTab[]>(() => {
-    const mk = (p: 'monthly' | 'cumulative' | 'yearly') =>
+  // 詳細タブ：表示項目ドリルダウン（資料「各項目_折りたたみ表示」準拠）の値。
+  // タイトル行の期間の切替で選んだ期間を補足3-1 の計算エンジンで算出して valueFor に渡す
+  // （期間の切替を表の中に出さないため、表へは期間別のタブ〔periodTabs〕を渡さない）。
+  // 期間の表記の `${selectedMonth}` と monthsForPeriod に渡す月は同じ monthIdx0 由来（表示と値がズレないため）。
+  const detailValueFor = useMemo(
+    () =>
       makeTreeValueFor(
         computeMonthsRange(
           source,
-          monthsForPeriod(p, monthIdx0 + 1),
+          monthsForPeriod(period, monthIdx0 + 1),
           aggFilter
         ),
         displayUnit
-      );
-    return [
-      { label: `${selectedMonth}月合計`, valueFor: mk('monthly') },
-      { label: `1～${selectedMonth}月累計`, valueFor: mk('cumulative') },
-      { label: '年間', valueFor: mk('yearly') },
-    ];
-  }, [source, selectedMonth, monthIdx0, aggFilter, displayUnit]);
+      ),
+    [source, period, monthIdx0, aggFilter, displayUnit]
+  );
 
   const renderKpiCard = (data: any, index: number) => {
     const budgetRate = (data.計画 / data.予算) * 100;
@@ -377,237 +376,50 @@ export function PlanAggregationPane({
       open={isOpen}
       onOpenChange={setIsOpen}
       className="mb-4"
+      titleClassName={PLAN_CARD_TITLE_CLASS}
+      // 上段：原価軸（タイトルのすぐ右。販売計画のカードの原価軸と縦にそろえる。実原価の閲覧権限がある部署のみ）、
+      // 表示する集計の切替と、詳細・グラフの期間の切替、表示単位（UI/UX分科会 第2回 決定4・6・7・9・UX-134）
+      titleActions={
+        <>
+          {canSwitchCostAxis && (
+            <>
+              <CostAxisToggle value={costAxis} onChange={setCostAxis} />
+              <HeaderDivider />
+            </>
+          )}
+          <PlanAggregationViewSwitch
+            view={activeTab}
+            onViewChange={setActiveTab}
+            period={period}
+            onPeriodChange={setPeriod}
+            month={selectedMonth}
+            displayUnit={displayUnit}
+            onDisplayUnitChange={setDisplayUnit}
+          />
+        </>
+      }
     >
-      <div className="p-4">
-        <div className="flex flex-col gap-3">
-          {/* 1行目: 集計対象選択ボタン・タブボタン（対象年月は販売計画エリアに従う） */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* 集計対象選択（押下で右ペインを表示。集計単位①×②・除外・プレビューを設定） */}
-            <button
-              type="button"
-              onClick={handleToggleAggFilterPane}
-              className={`flex items-center gap-2 h-8 px-3 rounded-lg border-2 border-blue-600 text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors whitespace-nowrap ${
-                showAggFilterPane
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-blue-600 hover:bg-blue-50'
-              }`}
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-              集計対象選択
-            </button>
-
-            {/* タブボタン群（1行目右側） */}
-            <div className="flex items-center justify-end ml-auto">
-              <div className="flex border-2 border-blue-600 rounded-lg overflow-hidden">
-                <button
-                  onClick={() => setActiveTab('annual')}
-                  className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                    activeTab === 'annual'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-blue-600 hover:bg-blue-50'
-                  }`}
-                >
-                  年間集計
-                </button>
-                <div className="w-px bg-blue-600" />
-                <button
-                  onClick={() => setActiveTab('expense')}
-                  className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                    activeTab === 'expense'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-blue-600 hover:bg-blue-50'
-                  }`}
-                >
-                  拡売費集計
-                </button>
-                <div className="w-px bg-blue-600" />
-                <button
-                  onClick={() => setActiveTab('detail')}
-                  className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                    activeTab === 'detail'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-blue-600 hover:bg-blue-50'
-                  }`}
-                >
-                  詳細
-                </button>
-                <div className="w-px bg-blue-600" />
-                <button
-                  onClick={() => setActiveTab('graph')}
-                  className={`px-4 py-1 h-8 whitespace-nowrap text-sm font-medium transition-colors ${
-                    activeTab === 'graph'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white text-blue-600 hover:bg-blue-50'
-                  }`}
-                >
-                  グラフ
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 2行目: 拡売費集計対象選択・拡売費の集計 */}
-          <div className="flex items-center gap-3">
-            {/* 拡売費集計対象選択 */}
-            <div className="flex items-center gap-2">
-              <label
-                className={`${FORM_LABEL_CLASS} whitespace-nowrap w-35 px-2 py-1`}
-              >
-                拡売費集計対象選択
-              </label>
-              <RadioGroup
-                value={expenseMonthBasis}
-                onValueChange={(value) =>
-                  setExpenseMonthBasis(value as ExpenseMonthBasis)
-                }
-                className="flex items-center gap-4"
-              >
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value="target" id="expense-basis-target" />
-                  <Label
-                    htmlFor="expense-basis-target"
-                    className="cursor-pointer text-sm font-normal"
-                  >
-                    対象月
-                  </Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <RadioGroupItem value="posting" id="expense-basis-posting" />
-                  <Label
-                    htmlFor="expense-basis-posting"
-                    className="cursor-pointer text-sm font-normal"
-                  >
-                    計上月
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
-
-            {/* 拡売費の集計：A口のみチェックボックス（チェックで拡売費A口2費目のみ集計） */}
-            <div className="flex items-center gap-2">
-              <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                拡売費の集計
-              </label>
-              <Checkbox
-                id="a-only-promo"
-                checked={isAOnlyPromo}
-                onCheckedChange={(checked) => setIsAOnlyPromo(checked === true)}
-              />
-              <Label
-                htmlFor="a-only-promo"
-                className="cursor-pointer text-sm font-normal whitespace-nowrap"
-              >
-                A口のみ
-              </Label>
-            </div>
-
-            {/* 原価軸トグル（補足2-3）：実原価の閲覧権限がある部署のみ表示する。
-                権限が無いユーザーには支社受渡原価のみを表示し、切替操作を出さない。 */}
-            {canSwitchCostAxis && (
-              <div className="flex items-center gap-2">
-                <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                  原価軸
-                </label>
-                <SegmentToggle
-                  ariaLabel="原価軸"
-                  options={[
-                    { value: 'transfer', label: COST_AXIS_LABELS.transfer },
-                    { value: 'actual', label: COST_AXIS_LABELS.actual },
-                  ]}
-                  value={costAxis}
-                  onChange={setCostAxis}
-                />
-                {/* モック表現の注記：実原価は支社受渡原価からの仮算出値、閲覧権限もモックログイン
-                    ユーザー固定であることをホバー時に明示する（実装は行わずモック上の表現のみ）。 */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      tabIndex={0}
-                      className="cursor-help text-xs whitespace-nowrap text-gray-600"
-                    >
-                      ※モック表現
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-80">
-                    実原価は支社受渡原価×0.94で仮算出した参考値です（実原価マスタが未実装のため）。閲覧権限もモックログインユーザーに固定して表現しています。
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            )}
-
-            {/* 表示単位トグル（円／千円） */}
-            <div className="flex items-center gap-2">
-              <label className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                表示単位
-              </label>
-              <SegmentToggle
-                ariaLabel="表示単位"
-                options={[
-                  { value: 'yen', label: '円' },
-                  { value: 'thousand', label: '千円' },
-                ]}
-                value={displayUnit}
-                onChange={setDisplayUnit}
-              />
-            </div>
-          </div>
-        </div>
+      {/* 下段：条件の帯（集計対象・拡売費集計対象・拡売費の集計を1行に並べる） */}
+      <div className="px-4 pt-3 pb-3">
+        <PlanAggregationConditionBar
+          isAggTargetSpecified={isAggTargetSpecified}
+          aggFilterPaneOpen={showAggFilterPane}
+          onToggleAggFilterPane={handleToggleAggFilterPane}
+          expenseMonthBasis={expenseMonthBasis}
+          onExpenseMonthBasisChange={setExpenseMonthBasis}
+          isAOnlyPromo={isAOnlyPromo}
+          onAOnlyPromoChange={setIsAOnlyPromo}
+        />
       </div>
 
       {/* タブ内容（集計対象設定は画面右ペインで開く） */}
       <div className="px-4 pb-4">
-        {/* グラフ表示 */}
+        {/* グラフ表示（期間はタイトル行の期間の切替に従う） */}
         {activeTab === 'graph' && (
-          <div className="mb-4">
-            <Tabs defaultValue="monthly" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-4 bg-transparent p-0 h-auto gap-1">
-                <TabsTrigger
-                  value="monthly"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span className="font-medium">{selectedMonth}月合計</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="cumulative"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <TrendingUp className="w-4 h-4" />
-                  <span className="font-medium">1～{selectedMonth}月累計</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="yearly"
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-                >
-                  <CalendarRange className="w-4 h-4" />
-                  <span className="font-medium">年間</span>
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="monthly">
-                <div className="grid grid-cols-6 gap-2">
-                  {prepareMonthlyChartData().map((data, idx) =>
-                    renderKpiCard(data, idx)
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="cumulative">
-                <div className="grid grid-cols-6 gap-2">
-                  {prepareCumulativeChartData().map((data, idx) =>
-                    renderKpiCard(data, idx)
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="yearly">
-                <div className="grid grid-cols-6 gap-2">
-                  {prepareYearlyChartData().map((data, idx) =>
-                    renderKpiCard(data, idx)
-                  )}
-                </div>
-              </TabsContent>
-            </Tabs>
+          <div className="mb-4 grid grid-cols-6 gap-2">
+            {buildChartData(period).map((data, idx) =>
+              renderKpiCard(data, idx)
+            )}
           </div>
         )}
 
@@ -615,10 +427,10 @@ export function PlanAggregationPane({
         {activeTab === 'detail' && (
           <div className="mb-4">
             {/* 課題0623：詳細タブの集計表を表示項目ドリルダウン（資料「各項目_折りたたみ表示」準拠・
-                補足3-1計算・対象月合計/累計/年間タブ・補助項目を表示）へ統一 */}
+                補足3-1計算・補助項目を表示）へ統一。期間はタイトル行の期間の切替に従う */}
             <AggregationItemTreeTable
               view="monthlyDetail"
-              periodTabs={detailPeriodTabs}
+              valueFor={detailValueFor}
               height={tableHeight}
               // ドリルダウンの開閉状態を画面ごとに保存する
               // （補助項目の表示／非表示それぞれで別に保持される）

@@ -4,7 +4,10 @@ import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import {
+  FORM_ROW_DIVIDER_CLASS,
+  TEXT_INPUT_CLASS,
+} from '@/styles/commonStyles';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 
@@ -50,7 +53,7 @@ export function QuotePaymentDetailPane({ status }: PaymentDetailPaneProps) {
     >
       <div className="p-4">
         {/* 1行目: 支払先 / ステータス（支払回数はカード上部へ移動） */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 支払先（単一選択・コード/名称で検索・2列分結合） */}
           <div className="flex items-center gap-2 col-span-2">
             <label
@@ -83,7 +86,7 @@ export function QuotePaymentDetailPane({ status }: PaymentDetailPaneProps) {
         </div>
 
         {/* 2行目: 発生日 / 計上年月 / 拡売費支払予定日 */}
-        <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 発生日（カレンダー付） */}
           <div className="flex items-center gap-2">
             <label

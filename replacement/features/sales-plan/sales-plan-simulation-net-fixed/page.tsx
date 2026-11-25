@@ -65,7 +65,6 @@ import { promotionValid } from '@/utils/sales-plan/common/promotionCategoryHelpe
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import type { ProductData } from '@/types/simulation';
-import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SIMULATION_RATIOS } from '@/mocks/common/aggregationSource';
 
 // ── モックデータ ────────────────────────────────────────────
@@ -438,30 +437,27 @@ export default function SalesPlanSimulationNetFixed() {
               </section>
 
               {/* 販売計画(詳細) */}
-              {/* シミュレーション（詳細）を影付きの開閉カードにする（中の枠は外した → 05「白カード」・UX-065） */}
+              {/* シミュレーション（詳細）は影付きの開閉カード（中の枠は外した → 05「白カード」・UX-065） */}
               <section className="mb-4">
-                <CollapsibleCard title="シミュレーション（詳細）">
-                  <div className="p-4">
-                    <DetailTable
-                      ref={detailTableRef}
-                      onOpenFixedMargin={() =>
-                        togglePane(isFixedMarginPaneShown, () =>
-                          setIsFixedMarginPaneShown(true)
-                        )
-                      }
-                      onOpenAddDetail={handleOpenAddDetail}
-                      onDeleteDetail={handleDeleteDetail}
-                      onCampaignDataChange={setCampaignSummaryRows}
-                      onRowsChange={setAllDetailRows}
-                      targetPeriodFrom={detailFromPeriod}
-                      targetPeriodTo={detailToPeriod}
-                      onTargetPeriodFromChange={setDetailFromPeriod}
-                      onTargetPeriodToChange={setDetailToPeriod}
-                      aggregationPeriodFrom={aggFromPeriod}
-                      aggregationPeriodTo={aggToPeriod}
-                    />
-                  </div>
-                </CollapsibleCard>
+                {/* 開閉カードの枠・見出しの行は DetailTable（SimulationDetailCard）が持つ */}
+                <DetailTable
+                  ref={detailTableRef}
+                  onOpenFixedMargin={() =>
+                    togglePane(isFixedMarginPaneShown, () =>
+                      setIsFixedMarginPaneShown(true)
+                    )
+                  }
+                  onOpenAddDetail={handleOpenAddDetail}
+                  onDeleteDetail={handleDeleteDetail}
+                  onCampaignDataChange={setCampaignSummaryRows}
+                  onRowsChange={setAllDetailRows}
+                  targetPeriodFrom={detailFromPeriod}
+                  targetPeriodTo={detailToPeriod}
+                  onTargetPeriodFromChange={setDetailFromPeriod}
+                  onTargetPeriodToChange={setDetailToPeriod}
+                  aggregationPeriodFrom={aggFromPeriod}
+                  aggregationPeriodTo={aggToPeriod}
+                />
               </section>
             </div>
           </div>

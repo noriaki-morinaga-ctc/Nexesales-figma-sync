@@ -13,7 +13,8 @@ import {
   GRID_MONTH_TEXT_FILTER,
   useChangedCells,
   useLinkedCellUndo,
-  RowActionMenu,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -51,8 +52,15 @@ import {
 import { currentMonthEstimate } from '@/utils/sales-plan/plan-detail/currentMonthEstimate';
 
 import { FIXED_MARGIN_CALC_FIELDS, SUMMARY_MASTER_FIELDS } from './constants';
-import { recalcFixedMargin, linkedRowKeyOf } from './utils';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import {
+  COST_AXIS_HEADER_NOTE,
+  costAxisDeliveryColDef,
+} from '@/utils/sales-plan/plan-detail/costAxisDisplay';
+import {
+  recalcFixedMargin,
+  linkedRowKeyOf,
+  deliveryActualCostTooltip,
+} from './utils';
 import {
   buildEdiMarkerColumn,
   ediPriceCellStyle,
@@ -61,6 +69,7 @@ import {
   withAddedRowRequired,
   withEdiPriceDiffFill,
 } from './utilsEdiColumns';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 明細表から受け取る状態・処理
 interface DetailColumnDeps {
@@ -225,7 +234,7 @@ export const buildDetailColumnDefs = ({
         comboOptions: summaryProductComboOptions(SUMMARY_PRODUCT_VALUES),
         placeholder: 'サマリ商品名を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
       headerTooltip: 'サマリ商品[自動表示]前年同月実績のサマリ商品を取得表示',
       // サマリ商品名選択時、共通マスタから
@@ -311,7 +320,7 @@ export const buildDetailColumnDefs = ({
         })),
         placeholder: '商品区分を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
       headerTooltip:
         '商品区分[自動表示]前年同月実績の商品区分(定番商品/新商品/特殊商品/ギフト)を取得表示',
@@ -352,7 +361,7 @@ export const buildDetailColumnDefs = ({
         params.data?.productCategory === '特殊商品'
           ? '特殊商品'
           : (params.value ?? ''),
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       headerTooltip: '販促区分[自動表示]サマリ商品に紐づく販促区分を取得表示',
       onCellValueChanged: (params) => {
         const updatedData = {
@@ -709,8 +718,14 @@ export const buildDetailColumnDefs = ({
     },
     {
       headerName: '売上原価',
-      headerTooltip: '売上原価[算出]売上原価単価×入数×函数(計画)',
+      headerTooltip: `売上原価[算出]売上原価単価×入数×函数(計画)${COST_AXIS_HEADER_NOTE}`,
       field: 'delivery',
+      // 表示だけ選んだ原価軸で換算する（行の値は支社受渡原価のまま。UI/UX分科会 第2回 決定7・決定9）
+      ...costAxisDeliveryColDef<ProductData>({
+        formulaTooltip: formulaHL.tooltipValueGetter,
+        actualCostTooltip: deliveryActualCostTooltip,
+        isFormulaRow: (row) => !row._isHeader && row.metaBrand !== '合計',
+      }),
       ...GRID_NUMBER_TEXT_FILTER,
       width: 88,
       cellClass: 'cell-right',
@@ -773,10 +788,8 @@ export const buildDetailColumnDefs = ({
       // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
       suppressColumnsToolPanel: true,
       colId: 'actions',
-      // 「︙」のメニューだけを出す列（→ UX-087）
-      width: 45,
-      minWidth: 45,
-      maxWidth: 45,
+      // 行の操作（コピー・削除の2個）を並べる列（→ UX-126）
+      ...rowActionsColumnWidths(2),
       pinned: 'right',
       lockPinned: true,
       cellClass: 'cell-center',
@@ -819,36 +832,28 @@ export const buildDetailColumnDefs = ({
           params.data.prevYear,
           params.data.prevYearPrice
         );
-        const deleteTitle = deleteDisabled
-          ? '前年実績がある行は削除できません'
-          : '削除';
 
-        // 行の操作は「︙」のメニュー（共通部品 RowActionMenu）で出す（画面設計標準・UI/UX UX-087 → 02 §7「行の操作」）
+        // 行の操作は共通部品 RowActions（2個なのでアイコンを並べる。UX-126 → 02 §7「行の操作」）
         return (
-          <RowActionMenu>
-            <DropdownMenuItem
-              onClick={handleCopyForPane}
-              className="text-green-600 focus:text-green-600"
-            >
-              <Copy className="h-4 w-4 text-green-600" />
-              コピー
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={deleteDisabled ? undefined : handleDelete}
-              disabled={deleteDisabled}
-              title={deleteDisabled ? deleteTitle : undefined}
-              className={
-                deleteDisabled
-                  ? 'text-gray-400'
-                  : 'text-red-600 focus:text-red-600'
-              }
-            >
-              <Trash2
-                className={`h-4 w-4 ${deleteDisabled ? 'text-gray-400' : 'text-red-600'}`}
-              />
-              {deleteDisabled ? `削除（${deleteTitle}）` : '削除'}
-            </DropdownMenuItem>
-          </RowActionMenu>
+          <RowActions
+            actions={[
+              {
+                label: 'コピー',
+                icon: Copy,
+                tone: 'green',
+                onClick: handleCopyForPane,
+              },
+              {
+                label: '削除',
+                icon: Trash2,
+                tone: 'red',
+                onClick: handleDelete,
+                disabledReason: deleteDisabled
+                  ? '前年実績がある行は削除できません'
+                  : null,
+              },
+            ]}
+          />
         );
       },
     },

@@ -20,15 +20,8 @@ import {
 import { useScreenTitle } from '@/components/ui/screen-title';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
-
-// 切り替えられる部署（モック。本番はログインユーザーの所属から取得する）
-const DEPARTMENTS = [
-  '首都圏営業二部',
-  '首都圏営業一部',
-  '関西営業部',
-  '中部営業部',
-  '東北営業部',
-];
+import { useDepartment } from '@/components/ui/use-department';
+import { DEPARTMENT_OPTIONS, userNameOf } from '@/constants/departments';
 
 /** ヘッダのメニュー定義。ルート ID は画面ディレクトリ名と一致させること。 */
 export const MENU_ITEMS = [
@@ -257,7 +250,8 @@ export function Header() {
   const screenTitle = useScreenTitle();
   const [activeMenu, setActiveMenu] = useState<string>('');
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-  const [department, setDepartment] = useState<string>('首都圏営業二部');
+  // 選んでいる部署（TOP 画面の表示の切り替えにも使うため DepartmentProvider が持つ → ui/use-department）
+  const { department, setDepartment } = useDepartment();
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
   const [isDepartmentChangeDialogOpen, setIsDepartmentChangeDialogOpen] =
     useState(false);
@@ -426,10 +420,10 @@ export function Header() {
         <DropdownMenu>
           <DropdownMenuTrigger
             className="group flex shrink-0 items-center gap-2 rounded-md px-3 py-1 text-white transition-colors hover:bg-white/12 data-[state=open]:bg-gray-700/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-            aria-label={`ユーザーメニュー（${department} アサヒ太郎）`}
+            aria-label={`ユーザーメニュー（${department} ${userNameOf(department)}）`}
           >
             <span className="whitespace-nowrap">{department}</span>
-            <span className="whitespace-nowrap">アサヒ太郎</span>
+            <span className="whitespace-nowrap">{userNameOf(department)}</span>
             {/* 開いている間はメニューと同じく上向きにする */}
             <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
           </DropdownMenuTrigger>
@@ -443,7 +437,7 @@ export function Header() {
             </DropdownMenuLabel>
             {/* 選択中の部署は、メニューの選択中の画面と同じ金色の背景・紺の文字にし、
                 SingleCombobox と同じ形のチェックマーク（文字と同じ紺）を付ける */}
-            {DEPARTMENTS.map((d) => (
+            {DEPARTMENT_OPTIONS.map((d) => (
               <DropdownMenuItem
                 key={d}
                 role="menuitemradio"

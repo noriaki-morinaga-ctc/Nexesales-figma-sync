@@ -199,15 +199,30 @@ function AggregationTreeCell(params: ICellRendererParams) {
       ) : (
         <span className="inline-block w-6" />
       )}
-      <span>
+      {/* 最上位の項目名は太字（年間集計・拡売費集計の項目と同じ → aggregationTableStyle・UX-133） */}
+      <span className={level === 0 ? 'font-bold' : undefined}>
         {row.label}
         {showCount && (
-          <span className="ml-1 text-gray-500">({descendantCount})</span>
+          <span className="ml-1 font-normal text-gray-500">
+            ({descendantCount})
+          </span>
         )}
       </span>
     </div>
   );
 }
+
+// 計画/実績の列は太字、予算・前年の金額の列は灰色の文字（年間集計・拡売費集計と同じ見た目。
+// UI/UX分科会 第2回 決定11＝ASD木村の案1・UX-133）。マイナスの赤を優先する
+const numberCellStyle = (params: any) => {
+  const style: any = { textAlign: 'right' };
+  const field = params.colDef?.field;
+  if (field === 'plan') style.fontWeight = 'bold';
+  if (field === 'budget' || field === 'prevYear')
+    style.color = GRID_COLORS.aggSubRowText;
+  if (toNum(params.value) < 0) style.color = GRID_COLORS.overText;
+  return style;
+};
 
 // 表示する数値列の定義。key は valueFor の第2引数に渡る。
 export interface AggTreeColumn {
@@ -462,11 +477,6 @@ export function AggregationItemTreeTable({
     cellClassRules: formulaCellClassRules,
   } = formulaHL;
 
-  const numberCellStyle = (params: any) => {
-    const style: any = { textAlign: 'right' };
-    if (toNum(params.value) < 0) style.color = GRID_COLORS.overText;
-    return style;
-  };
   // 比率（予算比・前年比）の 100%超過は、経費の項目は赤・それ以外は青（UX-096）。
   // 経費かどうかは行の最上位の項目（hierarchyPath[0]）で判定する。
   const rateCellStyle = (params: any) => {
@@ -503,8 +513,10 @@ export function AggregationItemTreeTable({
         field: 'label',
         colId: 'label',
         width: 192,
-        // 中身は左寄せ（grid.css の ag-cell-left-pinned）。ヘッダ色・罫線は共通テーマに準拠。
-        cellClass: 'ag-cell-left-pinned',
+        // 中身は左寄せ（年間集計の項目の列と同じ ag-cell-left → 02 §6 セルの寄せ）。背景は薄い灰青
+        //（年間集計・拡売費集計の項目の列と同じ。UX-133）。ヘッダ色・罫線は共通テーマに準拠。
+        cellClass: 'ag-cell-left',
+        cellStyle: { backgroundColor: GRID_COLORS.aggItemBackground },
         cellRenderer: AggregationTreeCell,
       },
       valCol('計画/実績', 'plan'),

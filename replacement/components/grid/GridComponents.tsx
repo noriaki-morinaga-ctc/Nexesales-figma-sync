@@ -366,7 +366,8 @@ function countHiddenColumns(api: GridApi): number {
 // 非表示の列があるときだけ「非表示の列：N列」と「列選択」（AG Grid 公式 showColumnChooser）を出す。
 // 非表示の列が無い表には何も出さない（全グリッドに「列選択」を出すと煩わしいため。UX-054 見直し 2026/11/13）。
 // 件数パネル（GridDisplayedRowsStatusPanel）に組み込み済み。件数表示（statusBar）を付けない表は、
-// カードの見出しの行（headerActions）にこの部品を置き、グリッドの API を渡す。
+// カードの見出しの行の左（titleActions。列の表示は表示の切替のため → 02 §6「カードの見出しの行の左右」）に
+// この部品を置き、グリッドの API を渡す。
 interface HiddenColumnsNoticeProps {
   api: GridApi | null | undefined;
 }

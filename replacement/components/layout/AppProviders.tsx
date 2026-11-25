@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
 import { Toaster } from 'sonner';
 
+import { CellHoverCopyButton } from '@/components/grid';
 import { ConfirmDialogHost } from '@/components/ui/confirm-dialog';
+import { DepartmentProvider } from '@/components/ui/use-department';
 import { ScreenTitleProvider } from '@/components/ui/screen-title';
 import { AppNavigationProvider } from '@/components/ui/use-app-navigation';
 import type { NavigateFn, RouteParams } from '@/types/navigation';
 
 // アプリ全体を囲む共通の Provider と、画面に1つだけ置く部品をまとめる。
-// - 画面の切り替え（AppNavigationProvider）・画面名（ScreenTitleProvider）
+// - 画面の切り替え（AppNavigationProvider）・画面名（ScreenTitleProvider）・選んでいる部署（DepartmentProvider）
 // - トースト（Toaster。設置はここ1か所だけ → 02「Toaster の設置」）
 // - React の外（グリッドの共通処理）から出す確認ダイアログの表示役（ConfirmDialogHost → ui/confirm-dialog の requestConfirm）
+// - グリッドのセルのコピーのボタン（CellHoverCopyButton → grid/CellHoverCopy。全グリッドで1つ）
 // Next.js へ移すときは、この部品をルートの layout から使い、navigate にルーターの処理、params に URL のクエリを渡す。
 
 interface AppProvidersProps {
@@ -41,9 +44,12 @@ export function AppProviders({
   return (
     <AppNavigationProvider navigate={navigate} params={params}>
       <ScreenTitleProvider>
-        <Toaster position="top-right" richColors />
-        <ConfirmDialogHost />
-        {children}
+        <DepartmentProvider>
+          <Toaster position="top-right" richColors />
+          <ConfirmDialogHost />
+          <CellHoverCopyButton />
+          {children}
+        </DepartmentProvider>
       </ScreenTitleProvider>
     </AppNavigationProvider>
   );

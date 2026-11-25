@@ -39,8 +39,10 @@ import {
   GRID_MONTH_TEXT_FILTER,
   GRID_NUMBER_FILTER,
   CopyDeleteCellRenderer,
+  rowActionsColumnWidths,
   asCellStyle,
 } from '@/components/grid';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { CARD_TITLE_CLASS, CARD_CLASS } from '@/styles/commonStyles';
 import { MonthYearCellEditor } from '@/components/ui/month-year-cell-editor';
 import type { SingleComboboxOption } from '@/components/ui/single-combobox';
@@ -77,6 +79,7 @@ import {
   campaignClassNameOf,
   campaignCodeOfName,
 } from '@/utils/common/comboFieldOptions';
+import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
 // 拡売費データ／グリッド操作ハンドルは共有型（types/nonProductExpense）へ集約。
 // 既存の import 元互換のため、ここから再エクスポートする。
@@ -655,7 +658,7 @@ export const NonProductExpensePane = forwardRef<
         ),
         placeholder: '管理区分を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
     },
@@ -672,7 +675,7 @@ export const NonProductExpensePane = forwardRef<
         ),
         placeholder: '管理区分名称を選択',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
     },
@@ -696,7 +699,7 @@ export const NonProductExpensePane = forwardRef<
           placeholder: '管理コードを選択',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
     },
@@ -732,7 +735,7 @@ export const NonProductExpensePane = forwardRef<
           placeholder: '管理コード名称を選択',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
     },
@@ -759,7 +762,7 @@ export const NonProductExpensePane = forwardRef<
         ),
         placeholder: '施策区分を選択（任意）',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignClassChanged,
     },
@@ -776,7 +779,7 @@ export const NonProductExpensePane = forwardRef<
         ),
         placeholder: '施策区分名称を選択（任意）',
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignClassChanged,
     },
@@ -799,7 +802,7 @@ export const NonProductExpensePane = forwardRef<
           placeholder: '施策コードを選択（任意）',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignCodeChanged,
     },
@@ -832,7 +835,7 @@ export const NonProductExpensePane = forwardRef<
           placeholder: '施策コード名称を選択（任意）',
         };
       },
-      cellEditorPopup: true,
+      ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleCampaignCodeChanged,
     },
@@ -880,7 +883,7 @@ export const NonProductExpensePane = forwardRef<
           comboOptions: metaBrandComboOptions(),
           placeholder: 'メタブランドを選択',
         },
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         // コピー由来カラーバー（左端）を編集可否に応じたセルスタイルに重畳
         cellStyle: (params: any) => ({
           ...(!params.data?.isTotal && hasSummaryProduct(params.data)
@@ -909,7 +912,7 @@ export const NonProductExpensePane = forwardRef<
           ),
           placeholder: 'サマリ商品名を選択',
         }),
-        cellEditorPopup: true,
+        ...COMBO_CELL_EDITOR_POPUP,
         cellStyle: editableCellStyle(),
         onCellValueChanged: handleSummaryProductChanged,
       },
@@ -920,10 +923,8 @@ export const NonProductExpensePane = forwardRef<
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'actions',
-        // 「︙」のメニューだけを出す列（→ UX-087）
-        width: 45,
-        minWidth: 45,
-        maxWidth: 45,
+        // 行の操作（コピー・削除の2個）を並べる列（→ UX-126）
+        ...rowActionsColumnWidths(2),
         cellRenderer: CopyDeleteCellRenderer,
         cellRendererParams: COPY_DELETE_PARAMS,
         // 合計行は操作列も含めて合計行のスタイル（白・太字・下の濃い線）に揃える
@@ -992,31 +993,29 @@ export const NonProductExpensePane = forwardRef<
   return (
     <div className={`${CARD_CLASS} overflow-hidden mb-4`}>
       <div className="flex items-center justify-between px-3 pt-2 pb-4 card-header-accent">
-        {/* タイトルの右隣に「拡売費計画(コピー元)」を配置（右端ではない） */}
-        <div className="flex items-center gap-2">
-          {/* タイトル：commonStyles の CARD_TITLE_CLASS（text-base 太字）。
-              コピー元ボタンとは販売計画(詳細)と同等の間隔（pr-12≒3rem）を空ける */}
-          <h2 className={`${CARD_TITLE_CLASS} pr-12`}>拡売費計画</h2>
+        {/* タイトル：commonStyles の CARD_TITLE_CLASS（text-base 太字） */}
+        <h2 className={CARD_TITLE_CLASS}>拡売費計画</h2>
 
-          {/* 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定） */}
-          <button
-            type="button"
-            onClick={() => onOpenReference?.()}
-            className="btn-toolbar-outline"
-          >
-            <Copy className="h-4 w-4" />
-            拡売費計画(コピー元)
-          </button>
+        {/* 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定）。
+            カード全体への操作（コピー）のためタイトル行の右（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
+        <button
+          type="button"
+          onClick={() => onOpenReference?.()}
+          className="btn-toolbar-outline"
+        >
+          <Copy className="h-4 w-4" />
+          拡売費計画(コピー元)
+        </button>
+      </div>
 
-          {/* コピー由来カラーバーの凡例（青=コピー元 / 緑=拡売費コピー / 橙=新規） */}
-          <CopySourceLegend
-            referenceLabel="拡売費計画(コピー元)"
-            detailLabel="拡売費コピー"
-            className="ml-2"
-          />
-        </div>
-
-        {/* 拡売費追加（右端） */}
+      {/* 表のすぐ上の行（右寄せ）：凡例 ｜ 拡売費追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
+      <div className="flex items-center justify-end gap-2 px-3 py-2">
+        {/* コピー由来カラーバーの凡例（青=コピー元 / 緑=拡売費コピー / 橙=新規） */}
+        <CopySourceLegend
+          referenceLabel="拡売費計画(コピー元)"
+          detailLabel="拡売費コピー"
+        />
+        <HeaderDivider />
         <button
           type="button"
           onClick={handleAdd}

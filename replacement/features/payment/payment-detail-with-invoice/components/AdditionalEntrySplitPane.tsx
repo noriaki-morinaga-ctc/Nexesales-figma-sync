@@ -645,7 +645,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           ? '申請後のため、分割の内容は変更できません。'
           : '商流販売店ごとにケースとバラを入力してください。Excel の列をそのまま貼り付けられます（小数は四捨五入して整数にします）。分割しない明細は 0 のままにしてください。金額は「（ケース × 入数 ＋ バラ）× 追加口バラ単価」で自動算出し、自部署負担分には残りが自動で入ります。'}
       </p>
-      <div className="px-4 pb-1">
+      <div className="flex justify-end px-4 pb-1">
         <CellColorLegend items={SPLIT_COLOR_LEGEND} />
       </div>
       <div className="min-h-0 flex-1 px-4">

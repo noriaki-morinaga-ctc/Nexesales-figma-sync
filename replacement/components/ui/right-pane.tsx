@@ -1,8 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type {
-  KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-} from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { XIcon, ChevronLeft, MoveHorizontal } from 'lucide-react';
 import * as SheetPrimitive from '@radix-ui/react-dialog';
 import {
@@ -14,6 +11,7 @@ import {
 } from './sheet';
 import { cn } from './utils';
 import { useExclusivePane } from './use-exclusive-pane';
+import { useInputActivity } from './use-input-activity';
 import { requestConfirm } from './confirm-dialog';
 import { BUTTON_STYLES, SCREEN_TITLE_CLASS } from '@/styles/commonStyles';
 
@@ -112,46 +110,18 @@ export function RightPane({
   // ── 未保存の入力の破棄確認（画面設計標準 3.4）──────────────────────────
   // ×・Esc・別のペインを開いたときに、未保存の入力があれば確認してから閉じる。
   // 行の選択でペインを入れ替える画面は confirmDiscardActivePane（use-exclusive-pane）を呼ぶ。
-  // dirty 未指定時は、ペイン内の input／change で「入力あり」とする（開き直し・フッターのボタン押下で解除）。
-  const userEditedRef = useRef(false);
+  // dirty 未指定時は、ペイン内での入力（input／change、コンボボックスの候補・年月日のカレンダー〔別の層に
+  // 描かれる〕での選択、入力欄の×（クリア）、候補一覧での Enter・Space など → use-input-activity）で
+  // 「入力あり」とする（開き直し・フッターのボタン押下で解除）。
+  const activity = useInputActivity();
+  const { isEdited, reset: resetEdited } = activity;
   useEffect(() => {
-    if (open) userEditedRef.current = false;
-  }, [open]);
+    if (open) resetEdited();
+  }, [open, resetEdited]);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-  const markEdited = () => {
-    userEditedRef.current = true;
-  };
-  // コンボボックスの候補・年月日部品のカレンダー（別の層に描かれる）での選択や、入力欄の×（クリア）も
-  // 「入力あり」とする。React のイベントは描画先が別の層でもペインまで伝わる
-  const handleClickCapture = (e: ReactMouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (
-      target.closest(
-        '[role="option"], [data-radix-popper-content-wrapper] button, button[aria-label$="クリア"]'
-      )
-    ) {
-      markEdited();
-    }
-  };
-  // コンボボックスの候補をキー操作（Enter・Space）だけで選んだときも「入力あり」とする
-  //（候補一覧〔role="listbox"〕か、候補一覧を操作する絞り込み欄〔aria-controls〕でのキー操作）
-  const handleKeyDownCapture = (e: ReactKeyboardEvent) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const target = e.target as HTMLElement;
-    // 開くボタンにも aria-controls が付くため、絞り込み欄（input）のときだけ見る
-    const controls =
-      target.tagName === 'INPUT' ? target.getAttribute('aria-controls') : null;
-    const controlled = controls ? document.getElementById(controls) : null;
-    if (
-      target.closest('[role="listbox"]') ||
-      controlled?.getAttribute('role') === 'listbox'
-    ) {
-      markEdited();
-    }
-  };
   const confirmClose = useCallback(async () => {
-    const hasChanges = dirtyRef.current ?? userEditedRef.current;
+    const hasChanges = dirtyRef.current ?? isEdited();
     if (disableDiscardConfirm || !hasChanges) return true;
     const ok = await requestConfirm({
       title: '入力内容の破棄の確認',
@@ -159,9 +129,9 @@ export function RightPane({
       confirmLabel: '破棄',
       confirmClassName: BUTTON_STYLES.delete,
     });
-    if (ok) userEditedRef.current = false;
+    if (ok) resetEdited();
     return ok;
-  }, [disableDiscardConfirm]);
+  }, [disableDiscardConfirm, isEdited, resetEdited]);
   const requestClose = async () => {
     if (await confirmClose()) onClose();
   };
@@ -326,10 +296,7 @@ export function RightPane({
               {/* コンテンツエリア（スクロール可能・コンテナクエリ対応） */}
               <div
                 className="@container flex flex-1 flex-col overflow-y-auto px-4 py-3"
-                onInputCapture={markEdited}
-                onChangeCapture={markEdited}
-                onClickCapture={handleClickCapture}
-                onKeyDownCapture={handleKeyDownCapture}
+                {...activity.captureHandlers}
               >
                 {children}
               </div>
@@ -339,7 +306,7 @@ export function RightPane({
                 <SheetFooter
                   // 保存・登録などフッターのボタンを押したら「入力あり」を解除する
                   onClickCapture={(e) => {
-                    if ((e.target as HTMLElement).closest('button')) userEditedRef.current = false;
+                    if ((e.target as HTMLElement).closest('button')) resetEdited();
                   }}
                   className={cn(
                     'border-t border-gray-200 bg-white px-4 py-3',

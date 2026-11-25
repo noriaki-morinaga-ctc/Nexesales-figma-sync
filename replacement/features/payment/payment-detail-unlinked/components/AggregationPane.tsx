@@ -39,6 +39,7 @@ import { isSplitDestRow } from '@/features/payment/payment-detail-unlinked/utils
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -362,21 +363,41 @@ export function AggregationPane({
       open={isOpen}
       onOpenChange={setIsOpen}
       className="mb-4"
-      headerActions={
-        /* 詳細／分割（IN）／振替（IN） トグル。
-           詳細＝管理項目別合計値、分割・振替＝他部門から分割・振替を受けた経費明細
-           （受領側であることが分かるよう表示名に「（IN）」を付す）。既定は詳細。 */
-        <SegmentToggle
-          ariaLabel="支払情報サマリの表示"
-          className="shrink-0"
-          options={[
-            { value: '詳細', label: '詳細' },
-            { value: '分割', label: '分割（IN）' },
-            { value: '振替', label: '振替（IN）' },
-          ]}
-          value={summaryTab}
-          onChange={(tab) => onSummaryTabChange?.(tab)}
-        />
+      titleActions={
+        // 表示の切替はタイトル行の左（→ 02 §6）。
+        // 詳細／分割（IN）／振替（IN）：詳細＝管理項目別合計値、分割・振替＝他部門から分割・振替を受けた経費明細
+        // （受領側であることが分かるよう表示名に「（IN）」を付す）。既定は詳細。
+        // 表示単位（円／千円）は詳細のときだけ、切替の並びの最後に置く（金額列のみ千円換算する）。
+        <div className="flex shrink-0 items-center gap-2">
+          <SegmentToggle
+            ariaLabel="支払情報サマリの表示"
+            className="shrink-0"
+            options={[
+              { value: '詳細', label: '詳細' },
+              { value: '分割', label: '分割（IN）' },
+              { value: '振替', label: '振替（IN）' },
+            ]}
+            value={summaryTab}
+            onChange={(tab) => onSummaryTabChange?.(tab)}
+          />
+          {summaryTab === '詳細' && (
+            <>
+              <HeaderDivider />
+              <span className="text-sm font-bold whitespace-nowrap text-blue-900">
+                表示単位
+              </span>
+              <SegmentToggle
+                ariaLabel="表示単位"
+                options={[
+                  { value: 'yen', label: '円' },
+                  { value: 'thousand', label: '千円' },
+                ]}
+                value={displayUnit}
+                onChange={setDisplayUnit}
+              />
+            </>
+          )}
+        </div>
       }
     >
       <>
@@ -390,21 +411,6 @@ export function AggregationPane({
           </div>
         ) : (
           <div className="p-4">
-            {/* 表示単位トグル（円／千円）。金額列のみ千円換算する。グリッド直上に右寄せ配置。 */}
-            <div className="mb-2 flex items-center justify-end gap-2">
-              <label className="text-sm font-bold whitespace-nowrap text-blue-900">
-                表示単位
-              </label>
-              <SegmentToggle
-                ariaLabel="表示単位"
-                options={[
-                  { value: 'yen', label: '円' },
-                  { value: 'thousand', label: '千円' },
-                ]}
-                value={displayUnit}
-                onChange={setDisplayUnit}
-              />
-            </div>
             <div
               className="jbr-expense-summary-grid"
               style={{

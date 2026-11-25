@@ -6,7 +6,13 @@ import { StoreTierFields } from '@/features/sales-plan/shared/common/StoreTierFi
 import { BasicInfoCollapsedSummary } from '@/features/sales-plan/shared/common/BasicInfoCollapsedSummary';
 import type { PlanBasicInfo } from '@/types/planDetail';
 import { joinCodeName } from '@/utils/common/nameCode';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 import { EmptyValue } from '@/components/ui/empty-value';
 
 interface PlanSearchPaneProps {
@@ -60,7 +66,7 @@ export function PlanSearchPane({
   const areaField = (
     <div className="flex items-center gap-2">
       <label className={SEARCH_LABEL_CLASS}>担当エリア</label>
-      <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+      <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
         {joinCodeName(basicInfo.area.code, basicInfo.area.name)}
       </div>
     </div>
@@ -70,7 +76,7 @@ export function PlanSearchPane({
   const tertiaryCompanyField = (
     <div className="flex items-center gap-2">
       <label className={SEARCH_LABEL_CLASS}>三次店企業</label>
-      <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+      <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
         {basicInfo.tertiaryCompany ? (
           joinCodeName(
             basicInfo.tertiaryCompany.code,
@@ -108,7 +114,7 @@ export function PlanSearchPane({
       className="mb-4"
       headerActions={collapsedSummary}
     >
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 対象年月（月ストリップ）とステータス。
             どちらも持たない画面（年間計画作成）では行ごと出力しない。 */}
         {/* ステータスの位置は対象年月の col-span で制御する（等幅5列を維持）。
@@ -117,9 +123,7 @@ export function PlanSearchPane({
             収まる唯一の span が col-span-4。ステータスは5列目に固定され、
             2行目以降の列位置とも縦に揃う。 */}
         {(showTargetYearMonth || showStatus) && (
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {/* 対象年月 */}
             {showTargetYearMonth ? (
               <div className="col-span-4 flex items-center gap-2">
@@ -141,7 +145,9 @@ export function PlanSearchPane({
             {showStatus ? (
               <div className="flex items-center gap-2">
                 <label className={SEARCH_LABEL_CLASS}>ステータス</label>
-                <div className="h-8 flex items-center text-sm text-gray-900 whitespace-nowrap px-2">
+                <div
+                  className={`${DISPLAY_VALUE_CLASS} whitespace-nowrap px-2`}
+                >
                   {basicInfo.status}
                 </div>
               </div>
@@ -153,13 +159,11 @@ export function PlanSearchPane({
 
         {/* 2行目: 5列グリッド。取引制度・チャネルを持たない画面では行ごと出力しない。 */}
         {showTradingSystemAndChannel && (
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {/* 取引制度 */}
             <div className="flex items-center gap-2">
               <label className={SEARCH_LABEL_CLASS}>取引制度</label>
-              <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                 {joinCodeName(
                   basicInfo.tradingSystem.code,
                   basicInfo.tradingSystem.name
@@ -170,7 +174,7 @@ export function PlanSearchPane({
             {/* チャネル */}
             <div className="flex items-center gap-2">
               <label className={SEARCH_LABEL_CLASS}>チャネル</label>
-              <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                 {joinCodeName(basicInfo.channel.code, basicInfo.channel.name)}
               </div>
             </div>
@@ -183,13 +187,11 @@ export function PlanSearchPane({
         )}
 
         {/* 3行目: 5列グリッド（作成者の真横に三次店企業を並べる） */}
-        <div
-          className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-        >
+        <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 事業場 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>事業場</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.office.code, basicInfo.office.name)}
             </div>
           </div>
@@ -197,7 +199,7 @@ export function PlanSearchPane({
           {/* 部署 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>部署</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(
                 basicInfo.department.code,
                 basicInfo.department.name
@@ -211,7 +213,7 @@ export function PlanSearchPane({
           {/* 作成者 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>作成者</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               {joinCodeName(basicInfo.creator.code, basicInfo.creator.name)}
             </div>
           </div>
@@ -227,9 +229,7 @@ export function PlanSearchPane({
           {/* 販売店 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>販売店</label>
-            <div className="flex-1 h-8 flex items-center text-sm text-gray-900">
-              {dealerLabel}
-            </div>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>{dealerLabel}</div>
           </div>
 
           {/* 三次店・一次店（自販機の基本情報と同じ並び。三次店は代表＋「他N件」で残りを開閉する）。

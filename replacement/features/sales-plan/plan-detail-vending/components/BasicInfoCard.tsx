@@ -9,7 +9,10 @@ import {
   PlanBasicInfoRow,
   PlanBasicInfoSpacer,
 } from '@/components/ui/plan-basic-info';
-import { SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 import {
   BASIC_INFO_CREATOR,
   BASIC_INFO_DEALER,
@@ -86,7 +89,7 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
           本画面固有の「販売計画No.」のみ、基準画面の空き列（2行目3列目）へ残す。
           計画書インポート／計画書エクスポート／見積書エクスポートは本画面では扱わないため、
           カードヘッダーのボタンは持たない。 */}
-      <div className="p-4">
+      <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 対象年月（月ストリップ）とステータス。
             月ストリップの必要幅から対象年月を col-span-4 とし、ステータスを5列目に
             固定することで、2行目以降の列位置と縦に揃う（基準画面と同一）。 */}

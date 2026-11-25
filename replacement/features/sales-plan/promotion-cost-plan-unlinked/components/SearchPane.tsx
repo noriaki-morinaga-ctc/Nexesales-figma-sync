@@ -24,7 +24,13 @@ import {
   PLAN_NO_DATA_MONTHS,
 } from '@/mocks/common/planBasicInfo';
 import { SingleCombobox } from '@/components/ui/single-combobox';
-import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  SEARCH_GRID_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 
 interface SearchPaneProps {
   // 対象年月（親で制御する場合に渡す。コピー元の下ペインと共有するため）
@@ -38,11 +44,10 @@ export function SearchPane({
 }: SearchPaneProps) {
   const [isOpen, setIsOpen] = useState(true);
   // 対象年月（カレンダー入力）。親から渡された場合は制御コンポーネントとして共有する。
+  // 入力中のデータがあるときの確認は親が出す（usePlanTargetMonthGuard。何も入力していなければ確認しない）。
   const [internalYearMonth, setInternalYearMonth] = useState('2025/10');
   const targetYearMonth = targetYearMonthProp ?? internalYearMonth;
   const setTargetYearMonth = onChangeTargetYearMonth ?? setInternalYearMonth;
-  // 対象年月変更の確認（入力中データのリセットを確認してから反映）
-  const [pendingYearMonth, setPendingYearMonth] = useState<string | null>(null);
   // パターン（紐づけ種別）。既定は②商流のみに紐づく。
   const [pattern, setPattern] = useState<NoLinkPattern>(
     DEFAULT_NO_LINK_PATTERN
@@ -106,16 +111,14 @@ export function SearchPane({
         onOpenChange={setIsOpen}
         className="mb-4"
       >
-        <div className="p-4">
+        <div className={BASIC_INFO_BODY_CLASS}>
           {/* 1行目: 対象年月（月ストリップ）とステータス */}
           {/* ステータスの位置は対象年月の col-span で制御する（等幅5列を維持）。
               月ストリップの必要幅（ラベル85px＋ストリップ1048px＝約1141px）に対し、
               3列では最大1113px（1920px幅）で収まらずステータスに重なるため、
               収まる唯一の span が col-span-4。ステータスは5列目に固定され、
               2行目以降の列位置とも縦に揃う。 */}
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {/* 対象年月 */}
             <div className="col-span-4 flex items-center gap-2">
               <label className={SEARCH_LABEL_CLASS}>対象年月</label>
@@ -123,7 +126,7 @@ export function SearchPane({
                 <MonthStripPicker
                   disabledMonths={PLAN_NO_DATA_MONTHS}
                   value={targetYearMonth}
-                  onChange={(v) => setPendingYearMonth(v)}
+                  onChange={setTargetYearMonth}
                 />
               </div>
             </div>
@@ -131,7 +134,7 @@ export function SearchPane({
             {/* ステータス（非活性。コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
             <div className="flex items-center gap-2">
               <label className={SEARCH_LABEL_CLASS}>ステータス</label>
-              <div className="h-8 flex items-center text-sm text-gray-900 whitespace-nowrap px-2">
+              <div className={`${DISPLAY_VALUE_CLASS} whitespace-nowrap px-2`}>
                 {BASIC_INFO_STATUS}
               </div>
             </div>
@@ -141,10 +144,12 @@ export function SearchPane({
           {/* パターンの3択は「商流販売店に紐づかない」等の長いラベルがあり、既定のcol-span-2幅
               （1600px基準）のままだと1280pxでラベルが折り返す。2xl(1536px)未満はパターンを
               広く・ロールを狭くし、1600px（2xl）では従来のパターン/ロール比を維持する。 */}
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
-            <fieldset className="col-span-3 2xl:col-span-2 flex items-center gap-2">
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
+            {/* パターンは変更時に自前の確認を出すため、画面の入力の見張りでは入力として数えない */}
+            <fieldset
+              className="col-span-3 2xl:col-span-2 flex items-center gap-2"
+              data-input-activity-ignore
+            >
               <legend className="sr-only">パターン（紐づけ種別）</legend>
               <span className={SEARCH_LABEL_CLASS}>パターン</span>
               <div className="flex flex-1 min-w-0 items-center gap-4">
@@ -168,7 +173,11 @@ export function SearchPane({
             </fieldset>
 
             {/* ロール（モック確認用。営業企画／営業で部署の扱いが変わる） */}
-            <fieldset className="col-span-2 2xl:col-span-3 flex items-center gap-2">
+            {/* ロールはモック確認用の切替のため、入力として数えない */}
+            <fieldset
+              className="col-span-2 2xl:col-span-3 flex items-center gap-2"
+              data-input-activity-ignore
+            >
               <legend className="sr-only">ロール（モック確認用）</legend>
               <span className={SEARCH_LABEL_CLASS}>ロール</span>
               <div className="flex items-center gap-4">
@@ -197,9 +206,7 @@ export function SearchPane({
           </div>
 
           {/* 3行目: 事業場／部署／末端組織／作成者 */}
-          <div
-            className={`${SEARCH_GRID_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {/* 事業場（本画面では常に非活性。販売店と同様、常時disabledのため onChange は no-op） */}
             <div className="flex items-center gap-2">
               <label htmlFor="search-office" className={SEARCH_LABEL_CLASS}>
@@ -349,19 +356,6 @@ export function SearchPane({
           </div>
         </div>
       </CollapsibleCard>
-
-      {/* 対象年月変更の確認: 入力中データのリセットを確認 */}
-      <ConfirmDialog
-        open={pendingYearMonth !== null}
-        title="対象年月変更の確認"
-        confirmLabel="変更"
-        description="入力中のデータがリセットされます。本当によろしいですか？"
-        onConfirm={() => {
-          if (pendingYearMonth !== null) setTargetYearMonth(pendingYearMonth);
-          setPendingYearMonth(null);
-        }}
-        onCancel={() => setPendingYearMonth(null)}
-      />
 
       {/* パターン変更の確認: 入力中データのリセットを確認 */}
       <ConfirmDialog

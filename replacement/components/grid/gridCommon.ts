@@ -32,6 +32,10 @@ import {
 import { GRID_COLORS } from '@/styles/gridStyles';
 import { AG_GRID_LOCALE_JA } from './gridLocale';
 import { exportGridAllRows } from './gridExportAll';
+import {
+  filterClearMenuItems,
+  insertMenuItemsAfter,
+} from './gridFilterClearMenu';
 import { EditableComboboxCellEditor } from '@/components/ui/editable-combobox-cell-editor';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 
@@ -103,7 +107,7 @@ export const GRID_THEME = themeBalham.withParams({
   headerFontWeight: 600,
   headerColumnBorder: { color: GRID_COLORS.headerColumnDivider },
   headerColumnBorderHeight: 'calc(100% - 0.75rem)',
-  // 罫線（全グリッド共通）。明細の縦罫線は引かず、行間の横罫線だけを薄いグレーで引く（→ 02 §7「罫線」）。
+  // 罫線。入力のない表は縦罫線を引かず横罫線だけ（入力のある表は gridInputTheme.ts。→ 02 §7「明細の罫線」）。
   // ヘッダーの列の区切り（headerColumnBorder）は上の「ヘッダーの配色」で指定する。
   borderColor: GRID_COLORS.gridLine,
   columnBorder: false, // 明細の列間の縦罫線は引かない
@@ -334,6 +338,7 @@ function exportAllSubMenu(params: GetContextMenuItemsParams): MenuItemDef {
 // フィルター可能な列でのみ表示し、対象列のフィルターを開く（公式 api.showColumnFilter）。
 // ラベルは共通日本語ロケール（gridLocale.ts）の表記に合わせ「フィルタ」とする。
 // あわせて標準の「エクスポート」を全件エクスポートへ差し替える（全画面共通仕様）。
+// 「フィルタ」のすぐ下に「この列のフィルタを解除」「すべてのフィルタを解除」を足す（→ ./gridFilterClearMenu・UX-136）。
 export function gridFilterContextMenuItems(
   params: GetContextMenuItemsParams
 ): (DefaultMenuItem | MenuItemDef)[] {
@@ -349,16 +354,17 @@ export function gridFilterContextMenuItems(
     .filter((item) => editable || (item !== 'cut' && item !== 'paste'))
     .map((item) => (item === 'export' ? exportAllSubMenu(params) : item));
   const colId = params.column?.getColId();
-  // フィルター不可の列（操作列など filter:false）ではフィルタ項目を出さない
+  const clearItems = filterClearMenuItems(params.api, params.column);
+  // フィルター不可の列（操作列など filter:false）ではフィルタ項目を出さない（解除の2項目は先頭に出す）
   if (!colId || !params.column?.isFilterAllowed()) {
-    return items;
+    return insertMenuItemsAfter(items, clearItems, () => false);
   }
   const filterItem: MenuItemDef = {
     name: 'フィルタ',
     icon: '<span class="ag-icon ag-icon-filter"></span>',
     action: () => params.api.showColumnFilter(colId),
   };
-  return [filterItem, ...items];
+  return [filterItem, ...clearItems, ...items];
 }
 
 // ポップアップ型コンボ（SingleComboboxCellEditor／EditableComboboxCellEditor）編集中の Enter／↑／↓ を

@@ -2,7 +2,8 @@
 //
 // 挙動は支払詳細(商流販売店紐づけなし)にそろえる（→ 20260804_第26回 決定事項23・24）。
 //   ・追加する回数は「選択中の回数＋1」ではなく「現在の最大回数＋1」
-//   ・プルダウンでの切替・「＋支払回数追加」のいずれも確認ダイアログを挟む
+//   ・プルダウンでの切替・「＋支払回数追加」のいずれも、入力があれば確認ダイアログを挟む。
+//     何も入力していなければ確認せずに切り替える（入力の有無は isDirty で受け取る。UI/UX分科会 第2回 決定5）
 //   ・「はい」で入力中の内容は破棄する（保存は支払回数1回ごとのため）。
 //     破棄は呼び出し側が支払情報・明細グリッドへ key={round} を付けて再マウントすることで行う
 //
@@ -18,6 +19,11 @@ interface UsePaymentRoundsOptions {
   initialRound?: string;
   // 回を追加したときに呼ぶ。呼び出し側で当該回の初期データを用意する。
   onRoundAdded?: (round: string) => void;
+  // 入力中の内容があるか（破棄の確認を出すか）。省略時は常に確認する。
+  isDirty?: boolean | (() => boolean);
+  // プルダウン・「＋支払回数追加」で表示する回を切り替えた後に呼ぶ（確認の有無によらない。
+  // 引用の addRoundNow では呼ばない）。入力ありの解除や、回の保存内容の反映に使う。
+  onRoundSwitched?: (round: string) => void;
 }
 
 export interface UsePaymentRoundsResult {
@@ -29,9 +35,9 @@ export interface UsePaymentRoundsResult {
   pending: PendingPaymentRound | null;
   // 表示中の回が追加で作られたものか（真っさらな入力画面にする判定に使う）。
   isNewRound: boolean;
-  // プルダウンの変更：破棄の確認を挟んでから切り替える。
+  // プルダウンの変更：入力があれば破棄の確認を挟んでから切り替える。
   selectRound: (next: string) => void;
-  // 「＋支払回数追加」押下：確認ダイアログを開く。
+  // 「＋支払回数追加」押下：入力があれば確認ダイアログを開く（無ければすぐ追加して表示する）。
   requestAddRound: () => void;
   // 確認ダイアログの「はい」。
   confirmPending: () => void;
@@ -50,6 +56,8 @@ export function usePaymentRounds({
   initialOptions,
   initialRound,
   onRoundAdded,
+  isDirty = true,
+  onRoundSwitched,
 }: UsePaymentRoundsOptions): UsePaymentRoundsResult {
   const [round, setRound] = useState(initialRound ?? initialOptions[0] ?? '1');
   const [options, setOptions] = useState<string[]>(initialOptions);
@@ -64,6 +72,20 @@ export function usePaymentRounds({
     onRoundAdded?.(next);
   };
 
+  const hasInput = () => (typeof isDirty === 'function' ? isDirty() : isDirty);
+
+  // 回を表示する（追加なら選択肢へ足してから）。確認の後・確認不要のときで共通。
+  const switchTo = (target: PendingPaymentRound) => {
+    if (target.isNew) appendRound(target.count);
+    setRound(target.count);
+    onRoundSwitched?.(target.count);
+  };
+  // 入力があれば確認ダイアログを開き、無ければすぐ切り替える。
+  const requestSwitch = (target: PendingPaymentRound) => {
+    if (hasInput()) setPending(target);
+    else switchTo(target);
+  };
+
   return {
     round,
     options,
@@ -72,17 +94,16 @@ export function usePaymentRounds({
 
     selectRound: (next) => {
       if (next === round) return;
-      setPending({ count: next, isNew: false });
+      requestSwitch({ count: next, isNew: false });
     },
 
     requestAddRound: () =>
-      setPending({ count: nextRoundOf(options), isNew: true }),
+      requestSwitch({ count: nextRoundOf(options), isNew: true }),
 
     confirmPending: () => {
       if (!pending) return;
-      if (pending.isNew) appendRound(pending.count);
-      setRound(pending.count);
       setPending(null);
+      switchTo(pending);
     },
 
     cancelPending: () => setPending(null),

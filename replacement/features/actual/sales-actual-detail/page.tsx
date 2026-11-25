@@ -23,7 +23,10 @@ import {
   type FloatingFormulaTooltipValue,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
+import {
+  BASIC_INFO_BODY_CLASS,
+  SEARCH_LABEL_CLASS,
+} from '@/styles/commonStyles';
 import {
   PlanBasicInfoField,
   PlanBasicInfoRow,
@@ -62,7 +65,7 @@ const getSalesPlanRowId = (params: GetRowIdParams) =>
     : String(params.data.category);
 
 // 固定上段（単位の行＝pinnedTopRowData）のセルスタイル。
-// 背景は下の <style> の .ag-floating-top .ag-cell がテーマのヘッダー色で上書きする
+// 背景は下の <style> の .ag-floating-top .ag-cell が入力できないセルのグレーで上書きする（UX-127）
 // （インライン指定はその上書き前のフォールバック）。
 // 文字サイズは共通テーマ GRID_THEME の 0.875rem を継承するため指定しない。
 // 横寄せは cellClass（CATEGORY_CELL_CLASS／numericCellClass）で指定する（→ 02 §7）。
@@ -1420,7 +1423,7 @@ export default function SalesActualDetail() {
           {/* 項目構成は従来どおり。表示体裁は販売計画(自販機)の基本情報へ統一し、
               等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃える。
               コードを持つ項目は同画面と同じ参照元から「コード:名称」で表示する。 */}
-          <div className="p-4">
+          <div className={BASIC_INFO_BODY_CLASS}>
             {/* 1行目: 対象年月（月ストリップ）とステータス。
                 計画詳細(自販機)の基本情報と同じく、月ストリップの必要幅から
                 対象年月を col-span-4 とし、ステータスを5列目に固定することで
@@ -1514,7 +1517,8 @@ export default function SalesActualDetail() {
             title="販売実績"
             open={isSalesPlanOpen}
             onOpenChange={setIsSalesPlanOpen}
-            headerActions={
+            // 数式ガイドは表示切替系のため、タイトルのすぐ右に置く（→ 02 §6・UX-127）
+            titleActions={
               <>
                 {/* 数式ガイドの ON/OFF（共通部品。ON のときは凡例も出す → 02 §6・UX-063） */}
                 <FormulaGuideToggle
@@ -1557,14 +1561,12 @@ export default function SalesActualDetail() {
                       border-bottom: 0.125rem solid ${GRID_COLORS.pinnedRowBorder};
                     }
 
-                    /* 固定上段（単位の行＝floating top）の背景・文字色・太さを
-                       themeBalham のヘッダー用変数に束ねる。インラインの cellStyle 背景を
-                       上書きするため !important。「販売・経費計画申請承認」の固定上段と
-                       同じ標準準拠。 */
+                    /* 固定上段（単位の行＝floating top）は入力できないので、入力できないセルと
+                       同じグレー（GRID_COLORS.readonly。UX-127 → 02 §7「単位の行」）。
+                       インラインの cellStyle 背景を上書きするため !important。 */
                     .sales-plan-grid .ag-floating-top .ag-cell {
-                      background-color: var(--ag-header-background-color) !important;
-                      color: var(--ag-header-text-color, var(--ag-header-foreground-color));
-                      font-weight: var(--ag-header-font-weight, 600);
+                      background-color: var(--grid-readonly) !important;
+                      font-weight: 600;
                     }
 
                     /* 商流販売店計行（rowIndex 0）の背景・太字は cellStyle / getRowStyle

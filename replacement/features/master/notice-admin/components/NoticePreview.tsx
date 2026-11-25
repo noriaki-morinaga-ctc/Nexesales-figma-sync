@@ -5,14 +5,15 @@ import {
   bodyPreviewText,
   renderNoticeBody,
 } from '@/features/master/notice-admin/useNotices';
-import { NOTICE_TYPE_BADGE_CLASS, TYPE_CONFIG } from './NoticeUi';
+import {
+  NOTICE_TITLE_COLOR_CLASS,
+  NOTICE_TYPE_BADGE_CLASS,
+  TYPE_CONFIG,
+} from './NoticeUi';
 import { Badge } from '@/components/ui/badge';
 
 // ===== 編集画面プレビュー =====
 // 一般画面（TOP）での見え方を、折りたたみ（一覧）と展開（詳細）の2形態で表示。
-
-// お知らせタイトルの文字色（TOP画面のお知らせカードと同色）
-const NOTICE_TITLE_COLOR_CLASS = 'text-blue-900';
 
 interface NoticePreviewProps {
   draft: NoticeDraft;

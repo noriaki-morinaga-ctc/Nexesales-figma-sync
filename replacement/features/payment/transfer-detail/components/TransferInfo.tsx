@@ -2,12 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
+  BASIC_INFO_BODY_CLASS,
+  DISPLAY_VALUE_CLASS,
   FIT_CELL_CLASS,
   FIT_GRID_CLASS,
   FIT_LABEL_CLASS,
   FIT_ROW_CLASS,
   FIT_WIDE_CELL_CLASS,
   FIT_WIDE_VALUE_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
 } from '@/styles/commonStyles';
 import { valueOrEmpty } from '@/components/ui/empty-value';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -254,7 +257,7 @@ export function TransferDetailSearch({
   const renderLabelField = (label: string, value: string) => (
     <div className={FIT_CELL_CLASS}>
       <label className={FIT_LABEL_CLASS}>{label}</label>
-      <span className="h-8 min-w-0 flex items-center text-sm text-gray-900">
+      <span className={`${DISPLAY_VALUE_CLASS} min-w-0`}>
         {valueOrEmpty(value)}
       </span>
     </div>
@@ -296,12 +299,10 @@ export function TransferDetailSearch({
       >
         {/* 5列。「振替元担当末端組織」などが 5.625rem に収まらないため、項目名の列をその列で一番長い
             項目名の幅に合わせる並び FIT_GRID_CLASS（各行は subgrid で列を受け継ぐ → 05「ラベルが幅に収まらない画面」） */}
-        <div className={`p-4 ${FIT_GRID_CLASS}`}>
+        <div className={`${BASIC_INFO_BODY_CLASS} ${FIT_GRID_CLASS}`}>
           {/* 1行目: 振替元・振替先のどちらを固定するかの指定（基本情報の最上段・左端）。
               対象年月より上に置き、以降の入力がどちらの立場のものかを先に決める。 */}
-          <div
-            className={`${FIT_ROW_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${FIT_ROW_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             <div className={FIT_WIDE_CELL_CLASS}>
               <label className={FIT_LABEL_CLASS}>固定する側</label>
               <RadioGroup
@@ -338,9 +339,7 @@ export function TransferDetailSearch({
           </div>
 
           {/* 2行目: 対象年月 / 計上年月 */}
-          <div
-            className={`${FIT_ROW_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${FIT_ROW_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {/* 対象年月（カレンダー選択） */}
             <div className={FIT_CELL_CLASS}>
               <label
@@ -385,9 +384,7 @@ export function TransferDetailSearch({
 
           {/* 3行目: 販売店 / 三次店 / 一次店（単一選択・コード/名称で検索）。
               並びはグリッド・支払詳細(追加口請求書有)と揃える。 */}
-          <div
-            className={`${FIT_ROW_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${FIT_ROW_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {renderComboField(
               `${STORE_LABEL_PREFIX[executor]}販売店`,
               'allocate-store',
@@ -424,9 +421,7 @@ export function TransferDetailSearch({
               （STORE_LABEL_PREFIX を共用。課題管理表 No.1080）。
               営業担当者は振替元・振替先で呼び分ける項目ではないためラベルは据え置き、
               値のみ担当組織に追従させる。 */}
-          <div
-            className={`${FIT_ROW_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${FIT_ROW_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {renderLabelField(
               `${STORE_LABEL_PREFIX[executor]}事業場`,
               ownerOrg.office
@@ -449,9 +444,7 @@ export function TransferDetailSearch({
 
           {/* 下段（支払申請者）: 申請事業場 / 申請部署 / 申請末端組織 / 申請者。
               並びは支払詳細(追加口請求書有) の支払情報エリアに合わせる。 */}
-          <div
-            className={`${FIT_ROW_CLASS} mb-2.5 pb-2.5 border-b border-gray-300`}
-          >
+          <div className={`${FIT_ROW_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {renderLabelField('申請事業場', BASIC_INFO.applicantOffice)}
             {renderLabelField('申請部署', BASIC_INFO.applicantDept)}
             {renderLabelField('申請末端組織', BASIC_INFO.applicantTerminalOrg)}
@@ -466,9 +459,7 @@ export function TransferDetailSearch({
               <div
                 className={`flex items-center gap-2 ${FIT_WIDE_VALUE_CLASS}`}
               >
-                <span className="h-8 flex items-center text-sm text-gray-900">
-                  {BASIC_INFO.status}
-                </span>
+                <span className={DISPLAY_VALUE_CLASS}>{BASIC_INFO.status}</span>
               </div>
             </div>
           </div>

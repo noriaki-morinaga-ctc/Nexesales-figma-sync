@@ -21,7 +21,17 @@ interface SegmentToggleProps<T extends string> {
   ariaLabel: string;
   // 追加クラス（余白の調整など。色・枠・高さは指定しない）
   className?: string;
+  // 大きさ。md＝既定（高さ h-8）、sm＝条件の帯など詰めて並べる所の小さい版（高さ h-7・左右の余白 px-2.5）、
+  // lg＝画面でいちばん大事な切替の大きい版（高さ h-12・文字 text-lg・件数 text-sm。計画詳細の「販売計画(詳細)｜拡売費計画」。UI/UX UX-144）
+  size?: 'md' | 'sm' | 'lg';
 }
+
+// 大きさごとの高さ（枠）・ボタンの左右の余白と文字の大きさ・件数の文字の大きさ
+const SIZE_CLASSES = {
+  md: { group: 'h-8', button: 'px-3 text-sm', count: 'text-xs' },
+  sm: { group: 'h-7', button: 'px-2.5 text-sm', count: 'text-xs' },
+  lg: { group: 'h-12', button: 'px-5 text-lg', count: 'text-sm' },
+} as const;
 
 export function SegmentToggle<T extends string>({
   options,
@@ -29,12 +39,13 @@ export function SegmentToggle<T extends string>({
   onChange,
   ariaLabel,
   className = '',
+  size = 'md',
 }: SegmentToggleProps<T>) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`flex h-8 overflow-hidden rounded-lg border-2 border-blue-600 ${className}`}
+      className={`flex ${SIZE_CLASSES[size].group} overflow-hidden rounded-lg border-2 border-blue-600 ${className}`}
     >
       {options.map((option, i) => {
         const selected = option.value === value;
@@ -45,7 +56,7 @@ export function SegmentToggle<T extends string>({
             title={option.title}
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
-            className={`px-3 text-sm font-medium whitespace-nowrap transition-colors ${
+            className={`${SIZE_CLASSES[size].button} font-medium whitespace-nowrap transition-colors ${
               i > 0 ? 'border-l-2 border-blue-600' : ''
             } ${
               selected
@@ -56,7 +67,9 @@ export function SegmentToggle<T extends string>({
             {option.label}
             {/* 件数は名前より小さい文字で右に添える（見出しの行の幅を取りすぎないよう括弧は付けない） */}
             {option.count !== undefined && (
-              <span className="ml-1 text-xs font-normal tabular-nums">
+              <span
+                className={`ml-1 ${SIZE_CLASSES[size].count} font-normal tabular-nums`}
+              >
                 {option.count}
                 <span className="sr-only">件</span>
               </span>

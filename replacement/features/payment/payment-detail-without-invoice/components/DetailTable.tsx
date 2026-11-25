@@ -35,6 +35,7 @@ import {
   useGridColumnState,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
+  cellHoverCopyHandlers,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { WITHOUT_INVOICE_DATA_SOURCE_COLUMNS } from '@/constants/dataSource';
@@ -187,6 +188,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // 計算式セルにマウスオーバーしたら、計算に使われる参照元セルをハイライト対象にする。
     const handleCellMouseOver = (e: CellMouseOverEvent) => {
+      // セルのコピーのボタン（共通。onCellMouseOver を渡すと共通の設定が効かないため、ここで呼ぶ → grid/CellHoverCopy）
+      cellHoverCopyHandlers.onCellMouseOver(e);
       const field = e.colDef?.field;
       const row = e.data as EntryRow | undefined;
       const f = field && row ? getFormula(row, field) : null;
@@ -194,7 +197,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     };
 
     // セルから外れたらハイライトを解除する。
-    const handleCellMouseOut = () => setHoverRefs([]);
+    const handleCellMouseOut = () => {
+      cellHoverCopyHandlers.onCellMouseOut();
+      setHoverRefs([]);
+    };
 
     // 列の並び・幅は支払詳細(追加口請求書有)の追加口明細に合わせる。
     const columnDefs = useMemo<(ColDef | ColGroupDef)[]>(

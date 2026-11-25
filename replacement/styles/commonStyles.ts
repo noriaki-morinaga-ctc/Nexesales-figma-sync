@@ -81,6 +81,18 @@ export const OVERDUE_BADGE_CLASS =
 // 値テキスト（入力値・表示値）。
 export const FORM_VALUE_CLASS = 'text-sm text-gray-900';
 
+// ── 詳細画面の基本情報エリアを低くする（項目の並びは変えず余白だけ詰める。UI/UX分科会 第2回 決定8・UX-131）
+// フォームの行の下の区切り線。線の上下の余白は同じ大きさ（0.375rem）にする（→ 05 §行間の区切り線）。
+// 右ペイン・下ペイン・ダイアログのフォームの区切り線もこれを使い、見た目をそろえる。
+export const FORM_ROW_DIVIDER_CLASS = 'mb-1.5 pb-1.5 border-b border-gray-300';
+// 基本情報のカードの本文の余白（左右 1rem・上下 0.5rem）
+export const BASIC_INFO_BODY_CLASS = 'px-4 py-2';
+// 表示だけの値の箱の高さ（入力欄・プルダウンの高さ h-9.5 は変えない）。値が2行に折り返したときは箱を伸ばし、
+// 文字が区切り線に重ならないよう、高さは固定せず最小の高さにする
+export const DISPLAY_VALUE_HEIGHT_CLASS = 'min-h-7';
+// 表示だけの値の箱（高さ・縦中央・値の文字）。幅・余白などは後ろに足す
+export const DISPLAY_VALUE_CLASS = `${DISPLAY_VALUE_HEIGHT_CLASS} flex items-center ${FORM_VALUE_CLASS}`;
+
 // 文字サイズ・色の共通タイポグラフィ（支払申請一覧参照画面に準拠）。
 // ペインの見出し（右ペイン等）：1.125rem(18px) 太字 黒。
 // 画面名はヘッダー（システム名の右）に出すため本文には置かない（→ ui/screen-title.tsx の ScreenTitle）。

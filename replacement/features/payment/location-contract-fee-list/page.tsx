@@ -15,7 +15,6 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { AgGridReact } from 'ag-grid-react';
-import type { CustomCellEditorProps } from 'ag-grid-react';
 import {
   ColDef,
   ICellRendererParams,
@@ -31,16 +30,20 @@ import {
   useRevealNewRows,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
+  RowActions,
+  rowActionsColumnWidths,
 } from '@/components/grid';
 import { RequiredBadge } from '@/components/ui/required-badge';
-import {
-  SingleCombobox,
-  type SingleComboboxOption,
-} from '@/components/ui/single-combobox';
+import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
+import { SingleCombobox } from '@/components/ui/single-combobox';
 import { DateMonthYearCellEditor } from '@/components/ui/date-month-year-cell-editor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS, CARD_CLASS } from '@/styles/commonStyles';
+import {
+  CARD_CLASS,
+  FORM_ROW_DIVIDER_CLASS,
+  TEXT_INPUT_CLASS,
+} from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { RightPane } from '@/components/ui/right-pane';
 import {
@@ -71,6 +74,10 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { insertRowsAfter } from '@/utils/common/addedRowOrder';
 import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import {
+  COMBO_CELL_EDITOR_POPUP,
+  fixedListCellEditor,
+} from '@/components/ui/combo-cell-editor-col-def';
 
 // 確認ダイアログで扱うアクション種別（支払申請承認に準拠）
 type ConfirmAction =
@@ -215,35 +222,6 @@ const MEASURE_CATEGORY_PANE_OPTIONS =
 const MEASURE_CODE_COMBO_OPTIONS = MEASURE_CODE_OPTIONS.map(toComboOption);
 const MEASURE_CODE_PANE_OPTIONS = MEASURE_CODE_OPTIONS.map(toPaneOption);
 const CRM_CODE_COMBO_OPTIONS = CRM_CODE_OPTIONS.map(toComboOption);
-
-// "コード:名称" の項目をグリッドで「コード列／名称列」に分割編集するための汎用セルエディタ。
-// 選択肢は cellEditorParams.comboOptions で受け取る（単一選択の検索ボックス・popup表示）。
-// AG Grid 35 のリアクティブ方式：props.onValueChange で確定値をプロキシへ反映してから stopEditing。
-const ComboCellEditor = (
-  props: CustomCellEditorProps & {
-    comboOptions: SingleComboboxOption[];
-    clearable?: boolean;
-  }
-) => {
-  return (
-    <div className="p-1" style={{ width: '22rem' }}>
-      <SingleCombobox
-        options={props.comboOptions}
-        value={(props.value as string) ?? ''}
-        clearable={props.clearable}
-        onChange={(v) => {
-          props.onValueChange(v); // 確定値をプロキシへ反映（同期更新）
-          props.stopEditing(); // 選択で編集確定
-        }}
-        autoOpen
-        // ポップアップエディタ内ではポータルにすると外側クリック扱いになり
-        // 選択前に編集確定してしまうため、インライン描画にする。
-        usePortal={false}
-        placeholder="コード または 名称で検索..."
-      />
-    </div>
-  );
-};
 
 // 編集中の Enter / ↑ / ↓ は AG Grid に処理させず、検索ボックス側のキー操作に委ねる。
 const suppressEditNavKeys = (params: SuppressKeyboardEventParams) =>
@@ -417,40 +395,40 @@ const CancellationButtonCellRenderer = (props: ICellRendererParams) => {
   );
 };
 
-// 行アクション（更新・コピー・削除）のレンダラー（支払申請承認に準拠）
+// 行アクション（更新・コピー・削除）のレンダラー（共通部品 RowActions。3個なのでアイコンを並べる → UX-126・02 §7「行の操作」）
 const ActionsCellRenderer = (props: ICellRendererParams) => {
   if (!props.data) return null;
-  // 分割先の行は更新・コピー・削除ボタンを表示しない
-  if (isSplitDestRow(props.data)) return null;
+  // 分割先の行は更新・コピー・削除ができない（消さずに灰色にする）
+  const splitDestReason = isSplitDestRow(props.data)
+    ? '分割先の行は操作できません'
+    : null;
   const { onEditRow, onCopyRow, onDeleteRow } = props.context;
-
   return (
-    <div className="flex items-center justify-center gap-1 h-full">
-      <button
-        onClick={() => onEditRow(props.data)}
-        className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        aria-label="更新"
-        title="更新"
-      >
-        <SquarePen className="w-4 h-4" />
-      </button>
-      <button
-        onClick={() => onCopyRow(props.data)}
-        className="text-green-600 hover:text-green-800 p-1 rounded hover:bg-green-50 transition-colors focus:ring-2 focus:ring-green-500 focus:outline-none"
-        aria-label="コピー"
-        title="コピー"
-      >
-        <Copy className="w-4 h-4" />
-      </button>
-      <button
-        onClick={() => onDeleteRow(props.data)}
-        className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors focus:ring-2 focus:ring-red-500 focus:outline-none"
-        aria-label="削除"
-        title="削除"
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
-    </div>
+    <RowActions
+      actions={[
+        {
+          label: '更新',
+          icon: SquarePen,
+          tone: 'blue',
+          onClick: () => onEditRow(props.data),
+          disabledReason: splitDestReason,
+        },
+        {
+          label: 'コピー',
+          icon: Copy,
+          tone: 'green',
+          onClick: () => onCopyRow(props.data),
+          disabledReason: splitDestReason,
+        },
+        {
+          label: '削除',
+          icon: Trash2,
+          tone: 'red',
+          onClick: () => onDeleteRow(props.data),
+          disabledReason: splitDestReason,
+        },
+      ]}
+    />
   );
 };
 
@@ -758,9 +736,12 @@ export default function LocationContractFeeList() {
           field: 'managementCategory',
           valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
           editable: true,
-          cellEditor: ComboCellEditor,
-          cellEditorParams: { comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS },
-          cellEditorPopup: true,
+          cellEditor: SingleComboboxCellEditor,
+          cellEditorParams: {
+            clearable: false,
+            comboOptions: MANAGEMENT_CATEGORY_COMBO_OPTIONS,
+          },
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -778,9 +759,12 @@ export default function LocationContractFeeList() {
           field: 'managementCode',
           valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
           editable: true,
-          cellEditor: ComboCellEditor,
-          cellEditorParams: { comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS },
-          cellEditorPopup: true,
+          cellEditor: SingleComboboxCellEditor,
+          cellEditorParams: {
+            clearable: false,
+            comboOptions: MANAGEMENT_CODE_COMBO_OPTIONS,
+          },
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -814,17 +798,19 @@ export default function LocationContractFeeList() {
           headerName: '税区分',
           field: 'taxCategory',
           editable: true,
-          cellEditor: 'agSelectCellEditor',
-          cellEditorParams: { values: TAX_CATEGORY_OPTIONS },
+          ...fixedListCellEditor(TAX_CATEGORY_OPTIONS),
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
         {
           headerName: '支払先',
           field: 'payee',
           editable: true,
-          cellEditor: ComboCellEditor,
-          cellEditorParams: { comboOptions: PAYMENT_DESTINATION_COMBO_OPTIONS },
-          cellEditorPopup: true,
+          cellEditor: SingleComboboxCellEditor,
+          cellEditorParams: {
+            clearable: false,
+            comboOptions: PAYMENT_DESTINATION_COMBO_OPTIONS,
+          },
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -870,12 +856,12 @@ export default function LocationContractFeeList() {
           field: 'measureCategory',
           valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
           editable: true,
-          cellEditor: ComboCellEditor,
+          cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
             comboOptions: MEASURE_CATEGORY_COMBO_OPTIONS,
             clearable: true,
           },
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -893,12 +879,12 @@ export default function LocationContractFeeList() {
           field: 'measureCode',
           valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
           editable: true,
-          cellEditor: ComboCellEditor,
+          cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
             comboOptions: MEASURE_CODE_COMBO_OPTIONS,
             clearable: true,
           },
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -916,12 +902,12 @@ export default function LocationContractFeeList() {
           field: 'crmCode',
           valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
           editable: true,
-          cellEditor: ComboCellEditor,
+          cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
             comboOptions: CRM_CODE_COMBO_OPTIONS,
             clearable: true,
           },
-          cellEditorPopup: true,
+          ...COMBO_CELL_EDITOR_POPUP,
           suppressKeyboardEvent: suppressEditNavKeys,
           cellStyle: { backgroundColor: EDITABLE_CELL_BG },
         },
@@ -958,6 +944,7 @@ export default function LocationContractFeeList() {
           // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
           suppressColumnsToolPanel: true,
           field: 'actions',
+          ...rowActionsColumnWidths(3),
           pinned: 'right',
           lockPinned: true,
           sortable: false,
@@ -1063,7 +1050,9 @@ export default function LocationContractFeeList() {
           <CollapsibleContent>
             <div className="p-4">
               {/* 対象年度 / 対象月 / 計画No. */}
-              <div className="grid grid-cols-4 gap-3 mb-2.5 items-center pb-2.5 border-b border-gray-300">
+              <div
+                className={`grid grid-cols-4 gap-3 items-center ${FORM_ROW_DIVIDER_CLASS}`}
+              >
                 {renderLabelField('対象年度', '2026')}
                 {renderLabelField('対象月', '7')}
                 {renderLabelField('計画No.', '')}
@@ -1071,7 +1060,9 @@ export default function LocationContractFeeList() {
               </div>
 
               {/* 販売店 / 三次店 / 一次店 */}
-              <div className="grid grid-cols-4 gap-3 mb-2.5 pb-2.5 border-b border-gray-300">
+              <div
+                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
+              >
                 {renderLabelField('販売店', '▲▲')}
                 {renderLabelField('三次店', 'A支店')}
                 {renderLabelField('一次店', '峠台A')}
