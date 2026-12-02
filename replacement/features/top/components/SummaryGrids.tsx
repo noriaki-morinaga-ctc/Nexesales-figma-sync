@@ -14,6 +14,7 @@ import {
   GRID_DEFAULT_COL_DEF,
   useGridColumnState,
   withHeaderTooltips,
+  withNegativeMark,
 } from '@/components/grid';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import type { NavigateFn } from '@/types/navigation';
@@ -117,7 +118,7 @@ const buildColumnDefs = (
         valueGetter: (p) => p.data?.counts[i],
         flex: 1,
         minWidth: 90,
-        valueFormatter: formatCount,
+        valueFormatter: withNegativeMark(formatCount),
         cellRenderer: CountLinkRenderer,
         cellRendererParams: { link },
         cellClass: 'cell-right',

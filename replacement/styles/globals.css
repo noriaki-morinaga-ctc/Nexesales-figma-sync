@@ -310,7 +310,7 @@ input[type='number'].no-spinner {
 .btn-action-blue:focus {
   box-shadow: 0 0 0 0.125rem var(--color-blue-500);
 }
-/* 承認ワークフローの引戻し（申請者が自分の申請を取り下げる）＝白地・青枠（画面設計標準 3.8 No.4）。
+/* 承認ワークフローの取戻し（申請者が自分の申請を取り下げる）＝白地・青枠（画面設計標準 3.8 No.4）。
    データを消す操作ではないため赤にしない。アイコンは CornerUpLeft */
 .btn-action-outline-blue {
   background-color: var(--color-white);
@@ -372,6 +372,13 @@ input[type='number'].no-spinner {
 .btn-toolbar-outline:focus {
   outline: none;
   box-shadow: 0 0 0 0.125rem var(--color-blue-500);
+}
+/* 押している間だけ効く切替（aria-pressed="true"）は塗りで表す（02 §6「アイコンのみのトグル」と同じ考え方。
+   例：追加口の「赤行のみ表示」UI/UX UX-170） */
+.btn-toolbar-outline[aria-pressed='true'],
+.btn-toolbar-outline[aria-pressed='true']:hover {
+  background-color: var(--color-blue-600);
+  color: var(--color-white);
 }
 /* 非活性（btn-action-base:disabled／commonStyles の BUTTON_STYLES.disabled と同配色）。
    disabled でも :hover は一致するため、:disabled:hover も併せて指定する。 */

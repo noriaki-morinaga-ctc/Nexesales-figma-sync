@@ -21,10 +21,12 @@ import {
   gridHeaderStyle,
   FloatingFormulaTooltip,
   type FloatingFormulaTooltipValue,
+  withNegativeMark,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
   BASIC_INFO_BODY_CLASS,
+  BASIC_INFO_WIDE_CELL_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
 import {
@@ -1378,10 +1380,11 @@ export default function SalesActualDetail() {
       suppressHeaderMenuButton: true,
       // 値が無いセルはグレーの半角「-」を表示する（共通の既定列設定と同じ。画面設計標準 3.11）。
       // 単位の行（固定上段）は単位の無い列を空欄のままにする（→ UI/UX UX-079）
-      valueFormatter: (params: ValueFormatterParams) =>
+      valueFormatter: withNegativeMark((params: ValueFormatterParams) =>
         params.node?.rowPinned
           ? String(params.value ?? '')
-          : formatEmptyAsDash(params),
+          : formatEmptyAsDash(params)
+      ),
       cellClassRules: {
         'cell-empty': GRID_DEFAULT_COL_DEF.cellClassRules!['cell-empty'],
         // 値を変えたセルの強調（判定はグリッドの context.isCellChanged → 02 §7.2）
@@ -1454,7 +1457,7 @@ export default function SalesActualDetail() {
               <PlanBasicInfoSpacer />
             </PlanBasicInfoRow>
 
-            {/* 3行目 */}
+            {/* 3行目。店名は長いため、空いている4・5列目を使って三次店・一次店を2列分にする（→ 05） */}
             <PlanBasicInfoRow>
               <PlanBasicInfoField
                 label="販売店"
@@ -1465,6 +1468,7 @@ export default function SalesActualDetail() {
               />
               <PlanBasicInfoField
                 label="三次店"
+                colSpanClass={BASIC_INFO_WIDE_CELL_CLASS}
                 value={joinCodeName(
                   thirdStoreCode(BASIC_INFO_STORE_TIER.third),
                   BASIC_INFO_STORE_TIER.third
@@ -1472,13 +1476,12 @@ export default function SalesActualDetail() {
               />
               <PlanBasicInfoField
                 label="一次店"
+                colSpanClass={BASIC_INFO_WIDE_CELL_CLASS}
                 value={joinCodeName(
                   firstStoreCode(BASIC_INFO_STORE_TIER.first),
                   BASIC_INFO_STORE_TIER.first
                 )}
               />
-              <PlanBasicInfoSpacer />
-              <PlanBasicInfoSpacer />
             </PlanBasicInfoRow>
 
             {/* 4行目（最終行のため下区切り罫線なし） */}

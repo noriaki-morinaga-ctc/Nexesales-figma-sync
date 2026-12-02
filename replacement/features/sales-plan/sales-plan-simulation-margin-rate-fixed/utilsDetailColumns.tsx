@@ -15,6 +15,7 @@ import {
   GRID_MONTH_TEXT_FILTER,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import { DeltaCell } from '@/components/ui/delta-cell';
 import {
@@ -163,7 +164,9 @@ export const buildDetailColumnDefs = ({
       ...GRID_NUMBER_TEXT_FILTER,
       width: m.width,
       cellClass: 'ag-cell-right',
-      ...(decimalFormatter && { valueFormatter: decimalFormatter }),
+      ...(decimalFormatter && {
+        valueFormatter: withNegativeMark(decimalFormatter),
+      }),
       cellStyle: m.computed
         ? whiteCellStyleWithRedNegative
         : makeAfterStyle(m.field, m.afterStyle),
@@ -199,7 +202,7 @@ export const buildDetailColumnDefs = ({
         cellStyle: whiteCellStyleWithRedNegative,
         editable: false,
         ...rowSpanOverride,
-        valueFormatter: decimalFormatter ?? formatEmptyAsDash,
+        valueFormatter: withNegativeMark(decimalFormatter ?? formatEmptyAsDash),
       },
       afterCol,
       {
@@ -318,8 +321,9 @@ export const buildDetailColumnDefs = ({
       colSpan: (params: any) => (params.node?.rowPinned ? 7 : 1),
       editable: baseEditable,
       cellEditor: 'agTextCellEditor',
-      valueFormatter: (params: any) =>
-        params.node?.rowPinned ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.node?.rowPinned ? '' : formatEmptyAsDash(params)
+      ),
       onCellValueChanged: (params) => {
         routeUpdate(params, {
           ...params.data,
@@ -342,8 +346,9 @@ export const buildDetailColumnDefs = ({
       editable: baseEditable,
       cellEditor: SingleComboboxCellEditor,
       ...COMBO_CELL_EDITOR_POPUP,
-      valueFormatter: (params: any) =>
-        params.node?.rowPinned ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.node?.rowPinned ? '' : formatEmptyAsDash(params)
+      ),
       valueSetter: probabilityValueSetter,
       // 確定の排他（同一計画・同一商品の二重確定）に該当する行は「確定」を選択不可にする。
       // 反映済はシステムが付与する状態のため手動選択肢には含めない。
@@ -419,12 +424,13 @@ export const buildDetailColumnDefs = ({
       // 読み取り専用（自動表示）のため editor 設定は持たない。
       editable: false,
       // 特殊商品/ギフトは販促区分を区分名で固定表示（データ値に依存しない）
-      valueFormatter: (params: any) =>
+      valueFormatter: withNegativeMark((params: any) =>
         params.data?.productCategory === '特殊商品'
           ? PROMOTION_NONE_LABEL
           : params.data?.productCategory === 'ギフト'
             ? 'ギフト'
-            : (params.value ?? ''),
+            : (params.value ?? '')
+      ),
       headerTooltip: '販促区分[自動表示]サマリ商品に紐づく販促区分を取得表示',
     },
     {
@@ -473,8 +479,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       rowSpan: () => 1,
-      valueFormatter: (params: any) =>
-        params.node?.rowPinned ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.node?.rowPinned ? '' : formatEmptyAsDash(params)
+      ),
       headerTooltip:
         '販売期間[自動表示]ギフトは上旬/中旬/下旬の3行1セットで表示',
     },
@@ -562,7 +569,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyleWithRedNegative,
       editable: false,
       // マージン率＝小数第2位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.marginRate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.marginRate)
+      ),
     },
     {
       // ギフト=白（算出値）、その他=グレー（入力不可）
@@ -574,7 +583,9 @@ export const buildDetailColumnDefs = ({
       cellClass: 'ag-cell-right',
       cellStyle: makeCellStyleWithRedNegative({ ギフト: 'white' }, 'gray'),
       // 値入率＝小数第1位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+      ),
     },
     {
       headerName: '管理利益額',
@@ -585,7 +596,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyleWithRedNegative,
       editable: false,
       // 管理利益額＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       headerName: '管理利益率',
@@ -605,7 +618,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyleWithRedNegative,
       editable: false,
       // 売上高＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       headerName: '社外売上高',
@@ -617,7 +632,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyleWithRedNegative,
       editable: false,
       // 社外売上高＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       headerName: '拡売費①',

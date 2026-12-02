@@ -1,10 +1,11 @@
 // 支払詳細(自販機)：分割の開閉の列（見出し・セルの部品）
 // 手売りの支払詳細の拡売費の表（BranchCollapseHeader・BranchCollapseCellRenderer）と同じ形にする（UI/UX UX-088）。
 // ・専用の列（No. の左）に、分割先を持つ分割元の行だけ開閉ボタン（ChevronDown。∨＝閉じている／∧＝開いている）を出す
-// ・見出しの分割（Split）のアイコンで、分割先をまとめて開閉する（全部開いていれば全部閉じる、それ以外は全部開く）。
+// ・見出しの「全展開」「折り畳み」のボタン（ExpandCollapseButton。UI/UX UX-159）で、分割先をまとめて開閉する（全部開いていれば全部閉じる、それ以外は全部開く）。
 //   分割先が1件も無いときは非活性（灰）
-import { ChevronDown, Split } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import type { ICellRendererParams, IHeaderParams } from 'ag-grid-community';
+import { ExpandCollapseButton } from '@/components/shared/common/ExpandCollapseButton';
 import type { ExpenseItemData } from '@/features/payment/payment-detail-vending/paymentDetailVending.types';
 import { hasSplitDestRows } from '@/features/payment/payment-detail-vending/utilsRows';
 
@@ -38,23 +39,16 @@ export const SplitCollapseHeader = (props: IHeaderParams) => {
   const expanded =
     enabled && ids.every((id) => !ctx.collapsedSplitGroups?.includes(id));
   const action = `分割先を全て${expanded ? '折りたたむ' : '展開'}`;
+  // アイコンだけのボタンにせず「全展開」「折り畳み」の文字を出す（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）
   return (
     <div className="flex h-full w-full items-center justify-start">
-      <button
-        type="button"
+      <ExpandCollapseButton
+        isCompact
+        isExpanded={expanded}
         disabled={!enabled}
-        onClick={() => ctx.onSetSplitGroupsCollapsed?.(ids, expanded)}
-        className={`flex h-5 w-5 items-center justify-center rounded focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-          enabled
-            ? 'text-blue-600 hover:bg-gray-200'
-            : 'cursor-not-allowed text-gray-400'
-        }`}
-        aria-expanded={expanded}
-        aria-label={enabled ? action : '分割先なし'}
+        onToggle={() => ctx.onSetSplitGroupsCollapsed?.(ids, expanded)}
         title={enabled ? action : '分割先なし'}
-      >
-        <Split className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };

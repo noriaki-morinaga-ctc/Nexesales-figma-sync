@@ -41,6 +41,7 @@ import {
   CopyDeleteCellRenderer,
   rowActionsColumnWidths,
   asCellStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { CARD_TITLE_CLASS, CARD_CLASS } from '@/styles/commonStyles';
@@ -566,9 +567,11 @@ export const NonProductExpensePane = forwardRef<
       cellDataType: false,
       // 型の推定を止めているため、数値フィルタを明示する（→ grid/gridCommon 列フィルタの種類）
       ...GRID_NUMBER_FILTER,
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 0 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 0 }) ||
+          GRID_EMPTY_TEXT
+      ),
       valueParser: (params: any) => {
         const value = String(params.newValue).replace(/,/g, '');
         return isNaN(Number(value))
@@ -585,9 +588,11 @@ export const NonProductExpensePane = forwardRef<
       field: `${prefix}PriorYearActual`,
       width: 104,
       // 金額は整数表示だが、小数を持つ値が来ても3桁以上出さないよう小数点以下2桁で丸める。
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          GRID_EMPTY_TEXT
+      ),
       // 前年実績は編集不可のため readonly（灰）背景を適用
       cellClass: 'cell-right',
       cellStyle: asCellStyle((params: any) =>
@@ -603,9 +608,11 @@ export const NonProductExpensePane = forwardRef<
       field: `${prefix}PaymentActual`,
       width: 104,
       editable: false,
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          GRID_EMPTY_TEXT
+      ),
       cellClass: 'cell-right',
       cellStyle: asCellStyle((params: any) =>
         params.data?.isTotal
@@ -624,8 +631,9 @@ export const NonProductExpensePane = forwardRef<
       cellEditorPopup: true,
       // 合計行は当グループのスクロール列（計上年月～作成者）を結合して空欄表示
       colSpan: (params: any) => (params.data?.isTotal ? 12 : 1),
-      valueFormatter: (params: any) =>
-        params.data?.isTotal ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.data?.isTotal ? '' : formatEmptyAsDash(params)
+      ),
       // 計上年月はカレンダー（年月）入力のため左寄せ
       cellClass: 'cell-left',
       cellStyle: editableCellStyle(),

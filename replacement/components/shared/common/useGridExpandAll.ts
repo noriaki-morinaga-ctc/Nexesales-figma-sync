@@ -1,13 +1,5 @@
 import type { GridApi } from 'ag-grid-community';
-import { Minus, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
-
-import { BUTTON_BASE, BUTTON_STYLES } from '@/styles/commonStyles';
-
-interface ExpandCollapseButtonProps {
-  // 開閉するグリッドの API（onGridReady で受け取る。準備前は null）
-  api: GridApi | null;
-}
+import { useCallback, useEffect, useState } from 'react';
 
 // 子を持つ行がすべて開いているか（子を持つ行が無ければ false）
 function isAllExpanded(api: GridApi): boolean {
@@ -21,12 +13,12 @@ function isAllExpanded(api: GridApi): boolean {
   return hasParent && isAllOpen;
 }
 
-// 集計表のトグルを一括で開閉するボタン（10/27 第4回 決定事項13・14）。
-// 1つのボタンで、閉じた行があれば「全展開」、すべて開いていれば「折り畳み」に切り替わる。
-export function ExpandCollapseButton({ api }: ExpandCollapseButtonProps) {
+// AG Grid の行（treeData・行グループ）を一括で開閉する状態と処理（ExpandCollapseButton に渡す）。
+// 開閉は AG Grid 公式の expandAll／collapseAll。行ごとの開閉・一括の開閉・行の作り直しのたびに
+// 公式イベントで「すべて開いているか」を合わせる。api は onGridReady で受け取る（準備前は null）。
+export function useGridExpandAll(api: GridApi | null) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // 行ごとの開閉・一括の開閉・行の作り直しのたびに表示を合わせる（AG Grid 公式イベント）
   useEffect(() => {
     if (!api) return;
     const handleSync = () => {
@@ -44,27 +36,14 @@ export function ExpandCollapseButton({ api }: ExpandCollapseButtonProps) {
     };
   }, [api]);
 
-  const handleClick = () => {
+  const onToggle = useCallback(() => {
     if (!api) return;
     if (isExpanded) {
       api.collapseAll();
     } else {
       api.expandAll();
     }
-  };
+  }, [api, isExpanded]);
 
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`${BUTTON_STYLES.cancel} ${BUTTON_BASE} flex items-center gap-1 px-2 py-1 text-sm`}
-    >
-      {isExpanded ? (
-        <Minus className="h-4 w-4" />
-      ) : (
-        <Plus className="h-4 w-4" />
-      )}
-      {isExpanded ? '折り畳み' : '全展開'}
-    </button>
-  );
+  return { isExpanded, onToggle };
 }

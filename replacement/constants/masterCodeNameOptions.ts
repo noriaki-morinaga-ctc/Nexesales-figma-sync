@@ -150,6 +150,18 @@ export const PRODUCT_HANDLING_KBN: CodeNameOption[] = [
   { code: '03', name: '自販機専用商品' },
 ];
 
+/**
+ * 管理対象エリアの「全国」を表すコード（管理対象商品マスタ。修正依頼 SR-018 の指定値。
+ * 採算組織コードの体系には無い値のため、コード値は確認中）
+ */
+export const TARGET_AREA_NATIONWIDE_CODE = '999';
+
+/** 管理対象エリア（全国＋事業場。全国は 1 件の値として持つ。Q&A QM-051 の回答 2026-11-17） */
+export const TARGET_AREA_CODE_NAME: CodeNameOption[] = [
+  { code: TARGET_AREA_NATIONWIDE_CODE, name: '全国' },
+  ...OFFICE_CODE_NAME,
+];
+
 /** 共通会社コード */
 export const COMPANY_CODE_NAME: CodeNameOption[] = [
   { code: '0093', name: 'アサヒ飲料' },
@@ -159,7 +171,7 @@ export const COMPANY_CODE_NAME: CodeNameOption[] = [
 
 // ── 第2陣（通知管理・権限系・表示管理・商品分類導出・担当エリア・新商品系）で使う候補（2026-10-23 追加） ──
 
-/** 採算組織（事業場＋部署。表示管理・役職承認者設定の採算組織の候補） */
+/** 採算組織（事業場＋部署。表示管理の採算組織の候補） */
 export const PROFIT_ORG_CODE_NAME: CodeNameOption[] = uniqueByCode([
   ...OFFICE_CODE_NAME,
   ...PROFIT_ORG_DEPT_CODE_NAME,

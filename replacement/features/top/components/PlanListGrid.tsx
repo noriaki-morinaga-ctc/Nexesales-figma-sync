@@ -15,6 +15,7 @@ import {
   GRID_STATUS_BAR,
   useGridColumnState,
   withHeaderTooltips,
+  withNegativeMark,
 } from '@/components/grid';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import type { PlanListChildRow, PlanListRow } from '@/features/top/top.types';
@@ -89,7 +90,7 @@ const COLUMN_DEFS = withHeaderTooltips<PlanListRow>([
     headerName: '枝番',
     field: 'branch',
     flex: 1,
-    valueFormatter: formatBranch,
+    valueFormatter: withNegativeMark(formatBranch),
     cellClass: 'cell-left',
   },
 ]);

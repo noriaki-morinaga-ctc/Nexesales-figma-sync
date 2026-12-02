@@ -37,6 +37,7 @@ import {
   GRID_EMPTY_TEXT,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
@@ -86,11 +87,13 @@ import {
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { insertRowsAfter } from '@/utils/common/addedRowOrder';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
 import {
   COMBO_CELL_EDITOR_POPUP,
   fixedListCellEditor,
 } from '@/components/ui/combo-cell-editor-col-def';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // 支払確認ダイアログで扱うアクション種別
 type ConfirmAction = 'apply' | 'withdraw' | 'approve' | 'reject' | null;
@@ -114,10 +117,10 @@ const CONFIRM_MESSAGE_MAP: Record<
     buttonClass: 'bg-green-500 hover:bg-green-600',
   },
   withdraw: {
-    title: '引戻しの確認',
-    description: '拡売費支払データを引戻しします。よろしいですか？',
-    toast: '引戻しが完了しました。',
-    button: '引戻し',
+    title: '取戻しの確認',
+    description: '拡売費支払データを取戻しします。よろしいですか？',
+    toast: '取戻しが完了しました。',
+    button: '取戻し',
     buttonClass:
       'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   },
@@ -831,7 +834,9 @@ export default function PaymentDetailOther() {
         headerName: '管理区分',
         colId: 'managementCategoryCode',
         field: 'managementCategory',
-        valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -848,7 +853,9 @@ export default function PaymentDetailOther() {
         headerName: '管理区分名称',
         colId: 'managementCategoryName',
         field: 'managementCategory',
-        valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -864,7 +871,9 @@ export default function PaymentDetailOther() {
         headerName: '管理コード',
         colId: 'managementCodeCode',
         field: 'managementCode',
-        valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -880,7 +889,9 @@ export default function PaymentDetailOther() {
         headerName: '管理コード名称',
         colId: 'managementCodeName',
         field: 'managementCode',
-        valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -896,7 +907,9 @@ export default function PaymentDetailOther() {
         headerName: '施策区分',
         colId: 'measureCategoryCode',
         field: 'measureCategory',
-        valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -912,7 +925,9 @@ export default function PaymentDetailOther() {
         headerName: '施策区分名称',
         colId: 'measureCategoryName',
         field: 'measureCategory',
-        valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -928,7 +943,9 @@ export default function PaymentDetailOther() {
         headerName: '施策コード',
         colId: 'measureCodeCode',
         field: 'measureCode',
-        valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -944,7 +961,9 @@ export default function PaymentDetailOther() {
         headerName: '施策コード名称',
         colId: 'measureCodeName',
         field: 'measureCode',
-        valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+        ),
         editable: true,
         cellEditor: SingleComboboxCellEditor,
         cellEditorParams: {
@@ -1724,6 +1743,13 @@ export default function PaymentDetailOther() {
           description=""
         >
           <div className="space-y-3">
+            {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
+            <CommentDraftField
+              userName={CURRENT_USER_NAME}
+              id="expansion-comment"
+              value={commentInput}
+              onChange={setCommentInput}
+            />
             {commentHistory.map((item, idx) => (
               <div
                 key={idx}
@@ -1802,7 +1828,7 @@ export default function PaymentDetailOther() {
         className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-[75rem]"
       >
         <div className="flex flex-wrap gap-3 justify-between">
-          <div>
+          <div className="flex flex-wrap gap-3">
             <button
               className="btn-action-base btn-action-outline"
               onClick={() => setIsBackDialogOpen(true)}
@@ -1811,16 +1837,15 @@ export default function PaymentDetailOther() {
               <ArrowLeft className="h-4 w-4" />
               一覧へ戻る
             </button>
+            {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+            <FooterCommentButton
+              hasDraft={commentInput.trim() !== ''}
+              isOpen={commentPanelOpen}
+              onClick={() => setCommentPanelOpen((prev) => !prev)}
+            />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-            {/* コメント欄（差戻しボタンの左・支払申請承認を参考） */}
-            <FooterCommentField
-              id="expansion-comment"
-              value={commentInput}
-              onChange={setCommentInput}
-              onOpenHistory={() => setCommentPanelOpen(true)}
-            />
             <button
               className="btn-action-base btn-action-red"
               onClick={() => setConfirmAction('reject')}
@@ -1840,10 +1865,10 @@ export default function PaymentDetailOther() {
             <button
               className="btn-action-base btn-action-outline-blue"
               onClick={() => setConfirmAction('withdraw')}
-              aria-label="引戻し"
+              aria-label="取戻し"
             >
               <CornerUpLeft className="h-4 w-4" />
-              引戻し
+              取戻し
             </button>
             <button
               className="btn-action-base btn-action-green"
@@ -1897,7 +1922,7 @@ export default function PaymentDetailOther() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 支払確認ダイアログ（申請／引戻し／承認／差戻し共通） */}
+      {/* 支払確認ダイアログ（申請／取戻し／承認／差戻し共通） */}
       <AlertDialog
         open={confirmAction !== null}
         onOpenChange={(open) => {

@@ -18,9 +18,7 @@ import {
 } from '@/mocks/common/billingEdi';
 import { setupAgGrid } from '@/components/grid';
 
-LicenseManager.setLicenseKey(
-  'AG_GRID_LICENSE_KEY'
-);
+LicenseManager.setLicenseKey('AG_GRID_LICENSE_KEY');
 
 // AG Grid の全画面共通の設定（モジュール・テーマ・ロケール・右クリックメニュー・列フィルタ等。→ grid/gridSetup）
 setupAgGrid();
@@ -83,7 +81,7 @@ setupAgGrid();
  * - 予算
  *   - `budget-reference-registration` … 予算参照登録
  * - マスタ
- *   - `distribution-retailer-master` … 商流販売店マスタ
+ *   - `distribution-retailer-master` … 商流販売店関連マスタ
  *   - `managed-product-list` … 管理対象商品一覧
  *   - `metadata-maintenance` … メタデータメンテナンス
  *   - `notice-admin` … お知らせメンテ
@@ -106,6 +104,8 @@ setupAgGrid();
  *   - `new-product-sub-brand-master` … 新商品小ブランドマスタ
  *   - `new-product-unit-price-master` … 単価マスタ
  *   - `new-product-bulk-change-master` … 新商品一括変更マスタ
+ *   - `actual-cost-management-master` … 実原価管理マスタ
+ *   - `distribution-retailer-conversion-master` … 商流販売店変換マスタ
  */
 // ログインユーザー（モック。修正履歴の修正者に記録する。実システムでは認証の情報から取る）
 const LOGIN_USER_NAME = 'アサヒ　太郎';

@@ -3,7 +3,6 @@ import { useState, forwardRef, useImperativeHandle } from 'react';
 import { ReceiptText } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
-import { RequiredBadge } from '@/components/ui/required-badge';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { joinCodeName } from '@/utils/common/nameCode';
 import {
@@ -14,16 +13,17 @@ import {
   toSlashYearMonth,
 } from '@/utils/payment/payment-detail/paymentScheduleDate';
 import { BASIC_INFO } from '@/features/payment/shared/payment-detail/AdditionalPaymentBasicInfoPane';
-import {
-  FORM_LABEL_CLASS,
-  FORM_ROW_DIVIDER_CLASS,
-} from '@/styles/commonStyles';
-import { valueOrEmpty } from '@/components/ui/empty-value';
+import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { WITHOUT_INVOICE_DATA_SOURCE_COLUMNS } from '@/constants/dataSource';
+import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
 import {
   PaymentAmountBreakdownTable,
   type PaymentAmountBreakdownItem,
 } from '@/features/payment/shared/payment-detail/PaymentAmountBreakdownTable';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 // 支払情報の入力値（支払回数ごとのデータセットとして親＝PaymentDetailWithoutInvoice が保持する）。
 // 支払全体の備考は持たない（支払無しなどの理由はフッターのコメント欄に書く）。
@@ -223,20 +223,6 @@ export const PaymentDetailPane = forwardRef<
     }),
   }));
 
-  // 参照専用項目（申請組織・申請者・申請日）の共通描画。基本情報エリアと同じ体裁に揃える。
-  const renderLabelField = (label: string, value: string) => (
-    <div className="flex items-center gap-2">
-      <label
-        className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
-      >
-        {label}
-      </label>
-      <span className="h-8 flex items-center text-sm text-gray-900">
-        {valueOrEmpty(value)}
-      </span>
-    </div>
-  );
-
   return (
     // 支払明細情報エリア（支払詳細(その他)と同じ折り畳みカード）
     <CollapsibleCard
@@ -264,117 +250,98 @@ export const PaymentDetailPane = forwardRef<
       }
     >
       <div className="p-4">
-        {/* 1行目: 支払先 / ステータス（支払回数はタブバー直下へ移動） */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 支払先（単一選択・コード/名称で検索・2列分結合） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label
-              htmlFor="payment-destination"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              支払先
-              <RequiredBadge />
-            </label>
-            <div className="w-64">
-              <SingleCombobox
-                id="payment-destination"
-                ariaRequired
-                options={PAYMENT_DESTINATION_OPTIONS}
-                value={paymentDestination}
-                onChange={handleDestinationChange}
-                placeholder="コード または 名称で検索..."
-              />
-            </div>
-          </div>
-          {/* ステータス（支払先の右へ移動。コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right">
-              ステータス
-            </label>
-            <span className="h-8 flex items-center text-sm text-gray-900">
-              {initial.status}
-            </span>
-          </div>
-        </div>
-
-        {/* 2行目: 請求方法 */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          <div className="col-span-2">
-            {renderLabelField('請求方法', initial.billingMethod)}
-          </div>
-        </div>
-
-        {/* 3行目: 発生日 / 計上年月 / 拡売費支払予定日 / 申請日 */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 発生日（カレンダー付）。選べるのは対象年月内（未来日も可 → 第36回 決定事項9）。 */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="occurrence-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              発生日
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="occurrence-date"
-                value={occurrenceDate}
-                onChange={setOccurrenceDate}
-                min={TARGET_MONTH_FIRST_DAY}
-                max={TARGET_MONTH_LAST_DAY}
-                clearable
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {/* 計上年月（参照表示）。直近の有効な会計月をシステムが入れ、手入力はできない
-              （→ 第36回 決定事項6・7）。 */}
-          {renderLabelField('計上年月', postingMonth)}
-
-          {/* 拡売費支払予定日（カレンダー付）。支払先を入れると計算した日が入り、手で変えられる。
-              計算した日から変えたときは、変更ハイライトと同じ色（黄背景・オレンジ枠）で示す。 */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="payment-schedule-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 flex items-center justify-end shrink-0"
-            >
-              拡売費支払予定日
-              <RequiredBadge />
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="payment-schedule-date"
-                value={paymentScheduleDate}
-                onChange={setPaymentScheduleDate}
-                required
-                className={
-                  isScheduleDateEdited
-                    ? 'w-full border-orange-300 bg-yellow-100'
-                    : 'w-full'
-                }
-              />
-              {isScheduleDateEdited && (
-                <span className="sr-only">
-                  {`計算した日（${calculatedScheduleDate}）から変更しています`}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {renderLabelField('申請日', initial.applicationDate)}
-        </div>
-
-        {/* 4行目: 申請事業場 / 申請部署 / 申請末端組織 / 申請者 */}
-        <div
-          className={`grid grid-cols-4 gap-3 ${
-            breakdownItems ? 'mb-3 pb-3 border-b border-gray-300' : ''
-          }`}
-        >
-          {renderLabelField('申請事業場', initial.applicantOffice)}
-          {renderLabelField('申請部署', initial.applicantDept)}
-          {renderLabelField('申請末端組織', initial.applicantTerminalOrg)}
-          {renderLabelField('申請者', initial.applicant)}
-        </div>
+        {/* 支払情報の項目（計画詳細と同じ5列で2行。Figma #80・UI/UX UX-179）。
+            請求方法は支払回数のタブに出しているため、ここには置かない。
+            1行目: 支払先 / ステータス / 発生日 / 計上年月 / 拡売費支払予定日
+            2行目: 申請日 / 申請事業場 / 申請部署 / 申請末端組織 / 申請者 */}
+        <PaymentInfoFields
+          className={breakdownItems ? 'mb-3 border-b border-gray-300 pb-3' : ''}
+          rows={[
+            [
+              {
+                // 支払先（単一選択・コード/名称で検索）
+                label: '支払先',
+                htmlFor: 'payment-destination',
+                required: true,
+                value: (
+                  <SingleCombobox
+                    id="payment-destination"
+                    className="w-full"
+                    ariaRequired
+                    options={PAYMENT_DESTINATION_OPTIONS}
+                    value={paymentDestination}
+                    onChange={handleDestinationChange}
+                    placeholder="コード または 名称で検索..."
+                  />
+                ),
+              },
+              // ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107）
+              {
+                label: 'ステータス',
+                // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
+                value: (
+                  <StatusLabel
+                    status={initial.status}
+                    config={PAYMENT_STATUS_ICONS}
+                  />
+                ),
+              },
+              {
+                // 発生日（カレンダー付）。選べるのは対象年月内（未来日も可 → 第36回 決定事項9）。
+                label: '発生日',
+                htmlFor: 'occurrence-date',
+                value: (
+                  <DateMonthYearPicker
+                    id="occurrence-date"
+                    value={occurrenceDate}
+                    onChange={setOccurrenceDate}
+                    min={TARGET_MONTH_FIRST_DAY}
+                    max={TARGET_MONTH_LAST_DAY}
+                    clearable
+                    className="w-full"
+                  />
+                ),
+              },
+              // 計上年月（参照表示）。直近の有効な会計月をシステムが入れ、手入力はできない
+              // （→ 第36回 決定事項6・7）。
+              { label: '計上年月', value: postingMonth },
+              {
+                // 拡売費支払予定日（カレンダー付）。支払先を入れると計算した日が入り、手で変えられる。
+                // 計算した日から変えたときは、変更ハイライトと同じ色（黄背景・オレンジ枠）で示す。
+                label: '拡売費支払予定日',
+                htmlFor: 'payment-schedule-date',
+                required: true,
+                value: (
+                  <>
+                    <DateMonthYearPicker
+                      id="payment-schedule-date"
+                      value={paymentScheduleDate}
+                      onChange={setPaymentScheduleDate}
+                      required
+                      className={
+                        isScheduleDateEdited
+                          ? 'w-full border-orange-300 bg-yellow-100'
+                          : 'w-full'
+                      }
+                    />
+                    {isScheduleDateEdited && (
+                      <span className="sr-only">
+                        {`計算した日（${calculatedScheduleDate}）から変更しています`}
+                      </span>
+                    )}
+                  </>
+                ),
+              },
+            ],
+            [
+              { label: '申請日', value: initial.applicationDate },
+              { label: '申請事業場', value: initial.applicantOffice },
+              { label: '申請部署', value: initial.applicantDept },
+              { label: '申請末端組織', value: initial.applicantTerminalOrg },
+              { label: '申請者', value: initial.applicant },
+            ],
+          ]}
+        />
 
         {/* 5行目: 支払回全体の合計表（支払詳細(追加口請求書有)と同じ形）。
             追加口計・拡売費計と、2つを足した金額　計を出す（→ 20260710_第16回 決定事項12）。
@@ -386,8 +353,6 @@ export const PaymentDetailPane = forwardRef<
             ariaLabel="支払回の合計"
             items={breakdownItems}
             dataSourceColumns={WITHOUT_INVOICE_DATA_SOURCE_COLUMNS}
-            // マイナスは括弧では分かりにくいため「-」符号で表示する。
-            negativeFormat="minus"
           />
         )}
       </div>

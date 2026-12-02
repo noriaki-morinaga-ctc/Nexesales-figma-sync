@@ -12,6 +12,7 @@ import {
   gridFilterContextMenuItems,
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { ASSIGN_OPTIONS } from '@/mocks/common/billingEdi';
@@ -196,10 +197,11 @@ export function ErrorList({
             placeholder: 'マスタから選択',
           },
         }),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           params.data
             ? assignedLabel(params.data) || GRID_EMPTY_TEXT
-            : GRID_EMPTY_TEXT,
+            : GRID_EMPTY_TEXT
+        ),
         cellStyle: (params) => {
           if (!params.data) return RO_STYLE;
           if (
@@ -245,7 +247,7 @@ export function ErrorList({
         cellClass: 'cell-right',
         valueGetter: (params) =>
           params.data ? (targetCountById.get(params.data.id) ?? 0) : 0,
-        valueFormatter: (params) => `${params.value ?? 0} 件`,
+        valueFormatter: withNegativeMark((params) => `${params.value ?? 0} 件`),
       },
     ],
     [officesById, targetCountById]

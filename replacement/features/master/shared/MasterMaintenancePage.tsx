@@ -6,6 +6,10 @@
 // ・未保存の入力の破棄確認は RightPane（dirty）に任せ、画面では持たない（→ 02 §13.1）
 // ・モック用の権限切替は SingleCombobox（絞り込み欄なし）。shadcn の Select は使わない（→ 02 §4）
 // ・画面初期表示時に先頭の検索条件へフォーカスする（→ 06 初期フォーカス）
+// 2026-11-17 Q&A QC-016：登録・コピー登録で複数選択した項目（multiCreate）は、選んだ値ごとに 1 件ずつ登録する
+// 2026-11-17（2回目）修正依頼 SR-018：未保存の入力の判定に、ラジオボタンの選択（「残りの候補から選ぶ」を選んだだけの状態）も含める
+// 2026-11-25 Q&A QC-024：無効化の解除（確認ダイアログ MSG-C-007 → 無効化フラグを外す → トースト MSG-S-022。型1 ルール R-21）。
+// Q&A QC-026：一覧の既定の並び順は、一覧に渡す行の並びで付ける（masterUtils.sortRowsByDefault。指定の無い画面はデータの並びのまま）
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -36,19 +40,24 @@ import {
   deleteKeyDisplay,
   downloadUploadSheet,
   draftFromRow,
+  draftKeysOf,
   emptyDraft,
   endOfTimeOf,
+  expandDrafts,
   hasUpdate,
+  isExpiredRow,
   nextAutoNumber,
   nowString,
   periodBefore,
   predecessorOf,
+  reactivateErrors,
   resolveMasterDef,
   rowValuesFromDraft,
-  validateDraft,
+  validateDrafts,
   withCascade,
   withGenerationInfo,
 } from './masterUtils';
+import { sortRowsByDefault } from './masterSort';
 
 // 権限（モック）：参照＝全ユーザー、更新＝マスタ管理者。参照のみは更新系ボタンを非活性で表示する（10/2 決定6）
 type MockRole = 'maintainer' | 'viewer';
@@ -57,7 +66,40 @@ const ROLE_OPTIONS: { value: MockRole; label: string }[] = [
   { value: 'viewer', label: '参照のみ' },
 ];
 
-type ConfirmKind = 'delete' | 'inactivate';
+type ConfirmKind = 'delete' | 'inactivate' | 'reactivate';
+
+interface ConfirmTarget {
+  kind: ConfirmKind;
+  row: MasterRow;
+}
+
+/**
+ * 確認ダイアログの文言（共通メッセージ一覧の 1 行目＝タイトル、2 行目＝本文）と実行ボタン（操作名 → 02 §5）。
+ * 削除は世代管理のマスタなら適用開始も主キーのため併せて出す。無効化の解除は Q&A QC-024（2026-11-25）
+ */
+const confirmTextOf = (def: MasterScreenDef, confirm: ConfirmTarget | null) => {
+  if (!confirm)
+    return { title: '', description: '', label: 'OK', className: '' };
+  const target = (display: string) => `${def.entityLabel}「${display}」`;
+  if (confirm.kind === 'delete')
+    return {
+      ...masterConfirmMessage(
+        'MSG-C-001',
+        target(deleteKeyDisplay(def, confirm.row))
+      ),
+      label: '削除',
+      className: BUTTON_STYLES.delete,
+    };
+  const reactivate = confirm.kind === 'reactivate';
+  return {
+    ...masterConfirmMessage(
+      reactivate ? 'MSG-C-007' : 'MSG-C-006',
+      target(businessKeyDisplay(def, confirm.row))
+    ),
+    label: reactivate ? '解除' : '無効化',
+    className: BUTTON_STYLES.primary,
+  };
+};
 
 interface MasterMaintenancePageProps {
   def: MasterScreenDef;
@@ -82,10 +124,7 @@ export function MasterMaintenancePage({
   // 破棄確認の判定に使う、ペインを開いた時点の入力値
   const [baseline, setBaseline] = useState<MasterDraft>(() => emptyDraft(def));
   const [errors, setErrors] = useState<string[]>([]);
-  const [confirm, setConfirm] = useState<{
-    kind: ConfirmKind;
-    row: MasterRow;
-  } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
 
   // 画面初期表示時に先頭の検索条件へフォーカスする（→ 06 初期フォーカス）
   useEffect(() => {
@@ -96,16 +135,23 @@ export function MasterMaintenancePage({
     return () => cancelAnimationFrame(frame);
   }, [def]);
 
-  // 検索条件を適用してから世代を集約する（絞り込みで最新世代が外れても親が欠けないようにする）
+  // 検索条件を適用し、既定の並び順に並べてから世代を集約する（絞り込みで最新世代が外れても親が欠けないようにする）。
+  // 並び順は SQL の ORDER BY に当たる（AG Grid の初期ソートは使わない。Q&A QC-026）
   const gridRows = useMemo<MasterGridRow[]>(
-    () => withGenerationInfo(def, applyCriteria(def, rows, criteria)),
+    () =>
+      withGenerationInfo(
+        def,
+        sortRowsByDefault(def, applyCriteria(def, rows, criteria))
+      ),
     [def, rows, criteria]
   );
 
   // 未保存の入力があるか（ペインを開いた時点の値との差。RightPane の破棄確認に渡す）
   const isDirty = useMemo(
     () =>
-      def.fields.some((f) => (draft[f.key] ?? '') !== (baseline[f.key] ?? '')),
+      draftKeysOf(def).some(
+        (key) => (draft[key] ?? '') !== (baseline[key] ?? '')
+      ),
     [def, draft, baseline]
   );
 
@@ -124,10 +170,11 @@ export function MasterMaintenancePage({
 
   const handleCreate = () => openPane('create', emptyDraft(def), null);
 
-  // 更新ペインは変更できる項目があるマスタだけ（主キーと無効化フラグだけのマスタは登録・無効化・削除のみ。Q&A QM-033）
+  // 更新ペインは変更できる項目があるマスタだけ（主キーと無効化フラグだけのマスタは登録・無効化・削除のみ。Q&A QM-033）。
+  // 適用期間を過ぎた行（lockExpired の画面）は開かない（修正依頼 SR-018 ③）
   const handleEdit = useCallback(
     (row: MasterGridRow) => {
-      if (!hasUpdate(def)) return;
+      if (!hasUpdate(def) || isExpiredRow(def, row)) return;
       openPane('update', draftFromRow(def, row), row.id);
     },
     [def, openPane]
@@ -158,6 +205,11 @@ export function MasterMaintenancePage({
     (row: MasterGridRow) => setConfirm({ kind: 'inactivate', row }),
     []
   );
+  // 無効化の解除（無効化済みの行を有効に戻す。押し間違えの戻しも含む。Q&A QC-024）
+  const handleReactivate = useCallback(
+    (row: MasterGridRow) => setConfirm({ kind: 'reactivate', row }),
+    []
+  );
 
   const handleDraftChange = (key: string, value: string) => {
     setDraft((d) => withCascade(def, d, key, value));
@@ -174,58 +226,75 @@ export function MasterMaintenancePage({
   };
 
   const handleSubmit = () => {
-    const messages = validateDraft(def, draft, rows, paneMode, editingId);
+    // 複数選択して値ごとに登録する項目は、値ごとに重複・適用期間の重なりを見る（1 件でもエラーがあればどれも登録しない。Q&A QC-016）
+    const messages = validateDrafts(def, draft, rows, paneMode, editingId);
     if (messages.length > 0) {
       setErrors(messages);
       return;
     }
     const now = nowString();
-    const values = rowValuesFromDraft(def, draft);
     if (paneMode !== 'update') {
-      const autoNumber =
-        def.autoNumberKey && !draft[def.autoNumberKey]
-          ? {
-              [def.autoNumberKey]: nextAutoNumber(
-                rows,
-                def.autoNumberKey,
-                def.autoNumberPrefix ?? ''
-              ),
-            }
-          : {};
-      const created: MasterRow = {
-        ...values,
-        ...autoNumber,
-        id: `${def.routeId}-${Date.now()}`,
-        createdBy: MOCK_USER_NAME,
-        createdAt: now,
-        updatedBy: MOCK_USER_NAME,
-        updatedAt: now,
-      };
-      // 新しい世代を登録したら、前の世代の適用終了を新しい世代の適用開始の前日（前月）にする（10/21 決定）
+      // 複数選択の項目があれば、選んだ値ごとに 1 件ずつ登録する（無ければ 1 件）
+      const drafts = expandDrafts(def, draft, paneMode);
       const gen = def.generation;
-      const predecessor = gen ? predecessorOf(def, rows, draft) : undefined;
-      const newEnd =
-        gen && predecessor ? periodBefore(def, draft[gen.startKey] ?? '') : '';
-      setRows((prev) => [
-        ...prev.map((r) =>
-          gen && r.id === predecessor?.id
+      const stamp = Date.now();
+      let nextRows = rows;
+      let changedEnd = '';
+      drafts.forEach((d, i) => {
+        const autoNumber =
+          def.autoNumberKey && !d[def.autoNumberKey]
             ? {
-                ...r,
-                [gen.endKey]: newEnd,
-                updatedBy: MOCK_USER_NAME,
-                updatedAt: now,
+                [def.autoNumberKey]: nextAutoNumber(
+                  nextRows,
+                  def.autoNumberKey,
+                  def.autoNumberPrefix ?? ''
+                ),
               }
-            : r
-        ),
-        created,
-      ]);
+            : {};
+        const created: MasterRow = {
+          ...rowValuesFromDraft(def, d),
+          ...autoNumber,
+          id:
+            drafts.length > 1
+              ? `${def.routeId}-${stamp}-${i}`
+              : `${def.routeId}-${stamp}`,
+          createdBy: MOCK_USER_NAME,
+          createdAt: now,
+          updatedBy: MOCK_USER_NAME,
+          updatedAt: now,
+        };
+        // 新しい世代を登録したら、前の世代の適用終了を新しい世代の適用開始の前日（前月）にする（10/21 決定）
+        const predecessor = gen ? predecessorOf(def, nextRows, d) : undefined;
+        const newEnd =
+          gen && predecessor ? periodBefore(def, d[gen.startKey] ?? '') : '';
+        if (predecessor) changedEnd = newEnd;
+        nextRows = [
+          ...nextRows.map((r) =>
+            gen && r.id === predecessor?.id
+              ? {
+                  ...r,
+                  [gen.endKey]: newEnd,
+                  updatedBy: MOCK_USER_NAME,
+                  updatedAt: now,
+                }
+              : r
+          ),
+          created,
+        ];
+      });
+      setRows(nextRows);
       const endLabel = gen
         ? (def.fields.find((f) => f.key === gen.endKey)?.label ?? '')
         : '';
+      // 複数件を登録したときは、対象に件数を添える（共通メッセージの文言は変えない）
+      const createdLabel =
+        drafts.length > 1
+          ? `${def.entityLabel}（${drafts.length}件）`
+          : def.entityLabel;
       toast.success(
-        predecessor
-          ? masterMessage('MSG-S-019', def.entityLabel, endLabel, newEnd)
-          : masterMessage('MSG-S-003', def.entityLabel)
+        changedEnd
+          ? masterMessage('MSG-S-019', createdLabel, endLabel, changedEnd)
+          : masterMessage('MSG-S-003', createdLabel)
       );
       // コピー登録は1件ごとに閉じる（主キーを変更不可にしているため続けての登録には使わない）
       if (paneMode === 'copy') {
@@ -239,6 +308,7 @@ export function MasterMaintenancePage({
       setErrors([]);
       return;
     }
+    const values = rowValuesFromDraft(def, draft);
     setRows((prev) =>
       prev.map((r) =>
         r.id === editingId
@@ -253,24 +323,36 @@ export function MasterMaintenancePage({
   const handleConfirm = () => {
     if (!confirm) return;
     const target = confirm.row;
+    // 無効化の解除：無効化済みの行を除いて一意の組が、ほかの有効な行と同じなら戻さない（エラーはトースト）
+    const reactivateErrs =
+      confirm.kind === 'reactivate' ? reactivateErrors(def, rows, target) : [];
+    if (reactivateErrs.length > 0) {
+      toast.error(reactivateErrs.join('\n'));
+      setConfirm(null);
+      return;
+    }
     if (confirm.kind === 'delete') {
       // 論理削除：削除したデータは業務ユーザーに表示しない（7/30 決定1・10）
       setRows((prev) => prev.filter((r) => r.id !== target.id));
       toast.success(masterMessage('MSG-S-002', def.entityLabel));
     } else {
+      // 無効化はフラグを立て、無効化の解除はフラグを外す（行は残す）
+      const inactive = confirm.kind === 'inactivate';
       setRows((prev) =>
         prev.map((r) =>
           r.id === target.id
             ? {
                 ...r,
-                inactive: true,
+                inactive,
                 updatedBy: MOCK_USER_NAME,
                 updatedAt: nowString(),
               }
             : r
         )
       );
-      toast.success(masterMessage('MSG-S-018', def.entityLabel));
+      toast.success(
+        masterMessage(inactive ? 'MSG-S-018' : 'MSG-S-022', def.entityLabel)
+      );
     }
     setConfirm(null);
   };
@@ -282,30 +364,7 @@ export function MasterMaintenancePage({
     );
   };
 
-  // 確認ダイアログの文言は共通メッセージ一覧（1行目＝タイトル、2行目＝本文）。実行ボタンは操作名（→ 02 §5）
-  const confirmText = (() => {
-    if (!confirm)
-      return { title: '', description: '', label: 'OK', className: '' };
-    if (confirm.kind === 'delete') {
-      // 世代管理のマスタは適用開始も主キーのため併せて出す
-      return {
-        ...masterConfirmMessage(
-          'MSG-C-001',
-          `${def.entityLabel}「${deleteKeyDisplay(def, confirm.row)}」`
-        ),
-        label: '削除',
-        className: BUTTON_STYLES.delete,
-      };
-    }
-    return {
-      ...masterConfirmMessage(
-        'MSG-C-006',
-        `${def.entityLabel}「${businessKeyDisplay(def, confirm.row)}」`
-      ),
-      label: '無効化',
-      className: BUTTON_STYLES.primary,
-    };
-  })();
+  const confirmText = confirmTextOf(def, confirm);
 
   const currentRow = editingId
     ? rows.find((r) => r.id === editingId)
@@ -351,6 +410,7 @@ export function MasterMaintenancePage({
           onCopy={handleCopy}
           onDelete={handleDelete}
           onInactivate={handleInactivate}
+          onReactivate={handleReactivate}
           onDownloadUploadSheet={handleDownloadUploadSheet}
         />
       </div>

@@ -48,6 +48,7 @@ import {
   formatEmptyAsDash,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import { parseFormulaNumber } from '@/components/grid/gridCommon';
 import {
@@ -425,10 +426,11 @@ export function DetailTable({
         // AIC入力の入力単位は判別の元になるデータが無いため画面で選ぶ
         editable: isEditable,
         ...fixedListCellEditor(BILLING_EXPENSE_TYPE_OPTIONS),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           params.data?.expenseUnresolved
             ? `${params.value}（判別不可）`
-            : formatEmptyAsDash(params),
+            : formatEmptyAsDash(params)
+        ),
         tooltipValueGetter: (params) =>
           params.data?.expenseUnresolved
             ? '取込時に費目を判別できず、追加口として取り込みました。誤っている場合は支払詳細画面で拡売費に修正してください。'
@@ -450,8 +452,9 @@ export function DetailTable({
           '数量×請求書記載単価と1円以上ずれている場合は赤字で示す（取込時にはチェックしない）',
         editable: isEditable,
         valueParser: (params) => parseNumberCell(params.newValue),
-        valueFormatter: (params) =>
-          formatNumber(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatNumber(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: (params) =>
           isBillingAmountMismatch(params.data)
@@ -461,8 +464,9 @@ export function DetailTable({
       {
         headerName: '支払金額',
         field: 'payAmount',
-        valueFormatter: (params) =>
-          formatNumber(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatNumber(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: readonlyStyle,
       },
@@ -473,8 +477,9 @@ export function DetailTable({
         headerTooltip:
           '数量 × 請求書記載単価（参考値。小数第3位を四捨五入して第2位まで）。請求金額とずれている場合は赤字で示す',
         valueGetter: (params) => billingCalcAmountOf(params.data),
-        valueFormatter: (params) =>
-          formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: (params) =>
           isBillingAmountMismatch(params.data)
@@ -488,8 +493,9 @@ export function DetailTable({
         ...GRID_NUMBER_FILTER,
         headerTooltip: '請求金額 − 支払金額',
         valueGetter: (params) => billingDiffOf(params.data),
-        valueFormatter: (params) =>
-          formatNumber(params.value, 2) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatNumber(params.value, 2) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: readonlyStyle,
       },
@@ -517,9 +523,11 @@ export function DetailTable({
         headerName: 'サマリ商品コード',
         colId: 'productCode',
         field: 'productName',
-        valueFormatter: (params) =>
-          BILLING_SUMMARY_PRODUCT_BY_NAME.get(params.value)?.code ??
-          GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) =>
+            BILLING_SUMMARY_PRODUCT_BY_NAME.get(params.value)?.code ??
+            GRID_EMPTY_TEXT
+        ),
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
         ...COMBO_CELL_EDITOR_POPUP,
@@ -562,8 +570,9 @@ export function DetailTable({
         headerName: '入数',
         field: 'perCase',
         headerTooltip: 'サマリ商品マスタから自動補完',
-        valueFormatter: (params) =>
-          formatNumber(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatNumber(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: readonlyStyle,
       },
@@ -581,8 +590,9 @@ export function DetailTable({
         ...GRID_NUMBER_FILTER,
         editable: isEditable,
         valueParser: (params) => parseNumberCell(params.newValue),
-        valueFormatter: (params) =>
-          formatNumber(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatNumber(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: inputStyle,
       },
@@ -594,8 +604,9 @@ export function DetailTable({
         ...GRID_NUMBER_FILTER,
         headerTooltip: '請求金額 ÷ 数量（小数第3位を四捨五入して第2位まで）',
         valueGetter: (params) => billingUnitPriceOf(params.data),
-        valueFormatter: (params) =>
-          formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: readonlyStyle,
       },
@@ -608,8 +619,9 @@ export function DetailTable({
           '請求EDIから連携された単価、またはAICが入力した単価（小数第3位を四捨五入して第2位まで）。参考値で、正式な単価は請求金額÷数量で算出する',
         editable: isEditable,
         valueParser: (params) => parseUnitPriceCell(params.newValue),
-        valueFormatter: (params) =>
-          formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatBillingUnitPrice(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         cellStyle: inputStyle,
       },
@@ -738,7 +750,7 @@ export function DetailTable({
         headerName: '支払No.',
         field: 'payNo',
         headerTooltip: '支払画面へ反映した明細の反映先の支払No.',
-        valueFormatter: (params) => params.value || '-',
+        valueFormatter: withNegativeMark((params) => params.value || '-'),
         cellClass: 'cell-left',
         cellStyle: readonlyStyle,
         width: 120,
@@ -747,8 +759,9 @@ export function DetailTable({
         headerName: '支払回数',
         field: 'payCount',
         headerTooltip: '支払画面へ反映した明細の反映先の支払回数',
-        valueFormatter: (params) =>
-          params.value == null ? GRID_EMPTY_TEXT : `${params.value}回目`,
+        valueFormatter: withNegativeMark((params) =>
+          params.value == null ? GRID_EMPTY_TEXT : `${params.value}回目`
+        ),
         cellClass: 'cell-right',
         cellStyle: readonlyStyle,
         width: 88,

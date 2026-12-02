@@ -1,4 +1,4 @@
-// 引用明細選択エリア（共通部品 shared/payment/quote/QuoteSelectionPane）の本画面の設定と、検索条件の初期値
+// 支払引用追加エリア（共通部品 shared/payment/quote/QuoteSelectionPane）の本画面の設定と、検索条件の初期値
 import { TARGET_MONTH } from './components/SearchPane';
 import {
   quoteTargetMonthFrom,
@@ -10,7 +10,6 @@ export {
   QUOTE_PAYEE_ALL,
   QUOTE_PAYEE_OPTIONS,
   type QuoteDetailRow,
-  type QuoteSelectionPaneHandle,
 } from '@/features/payment/shared/quote/QuoteSelectionPane';
 
 // 対象年月の初期値（基本情報の対象年月の1か月前。任意の月へ変更できる）

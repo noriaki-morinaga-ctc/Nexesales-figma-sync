@@ -1,22 +1,16 @@
 // Todo：朴：C追加口・拡売費支払モック修正中
-// 引用明細選択エリア（下ペイン）。支払詳細(追加口請求書有／追加口請求書無／商流販売店紐づけなし)の
-// 「支払情報引用」ボタンで開き（画面ごとの違いは QuoteSelectionConfig で受け取る）、
+// 支払引用追加エリア（下ペイン）。支払詳細(追加口請求書有／追加口請求書無／商流販売店紐づけなし)の
+// 「支払引用追加」ボタンで開き（画面ごとの違いは QuoteSelectionConfig で受け取る）、
 // 新しく追加する支払回へ引用する伝票（支払No＋支払回数）を一覧から選ぶ。
 // 一覧は伝票行の下に明細行（分割の枝番行を含む）を並べた階層表示とし、
 //   ・伝票情報（支払先・対象年月・支払No・支払回数）は左に固定して表示する
 //   ・明細情報は親画面の拡売費一覧（PaymentNonProductExpensePane）と同じ列構成にそろえる
-// 引用元の伝票は伝票行のラジオで1件選び、ペインタイトル右の「引用」で
-// 当該伝票の明細すべてを引用する（→ 20260814_第28回 決定事項2・3・4／課題No.1222）。
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+// 引用元の伝票は伝票行の「引用」ボタンで選び、当該伝票の明細すべてを引用する
+//（→ 20260814_第28回 決定事項2・3・4／課題No.1222。行ごとのボタンは UI/UX UX-161）。
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type {
+  CellClickedEvent,
   ColDef,
   GetRowIdParams,
   GridApi,
@@ -24,8 +18,10 @@ import type {
   ICellRendererParams,
   IHeaderParams,
 } from 'ag-grid-community';
-import { ChevronDown, ChevronsUpDown } from 'lucide-react';
-import { toast } from 'sonner';
+import { ChevronDown } from 'lucide-react';
+import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandCollapseHeaderDef';
+import { ExpandCollapseButton } from '@/components/shared/common/ExpandCollapseButton';
+import { BUTTON_BASE, BUTTON_STYLES } from '@/styles/commonStyles';
 import {
   GRID_COLORS,
   totalCellStyle,
@@ -38,6 +34,7 @@ import {
   GRID_NUMBER_TEXT_FILTER,
   GRID_MONTH_TEXT_FILTER,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import { addMonths, toYearMonth } from '@/utils/common/yearMonth';
 import {
@@ -1233,32 +1230,31 @@ const detailNoValueGetter = (params: QuoteCellParams) => {
 };
 
 // ── セル・ヘッダーの部品 ────────────────────────────────────
-// 伝票行の選択ラジオ。引用元は伝票単位で1件のみ選ぶ（明細単位では選ばせない）。
-// 選んだ伝票の明細すべては、ペインタイトル右の「引用」で引用する
-//（→ 20260814_第28回 決定事項3・4）。
-const SelectVoucherCellRenderer = (props: ICellRendererParams) => {
+// 伝票行の「引用」ボタン。引用元は伝票単位（明細単位では選ばせない）で、押すとその伝票の
+// 明細すべてを引用する（→ 20260814_第28回 決定事項3・4）。ラジオで選んでからペインの右上の
+// 「引用」を押す形をやめ、拡売費計画引用と同じ行ごとのボタンにした
+//（Figma 支払詳細(追加口請求書有) #78・UI/UX UX-161）。
+const QuoteVoucherCellRenderer = (props: ICellRendererParams) => {
   const row = props.data as QuoteGridRow | undefined;
   if (!isVoucherRow(row)) return null;
-  const { isVoucherSelected, onSelectVoucher } = props.context;
-  const label = `引用元にする：${row.paymentNo} ${row.round}回目`;
+  const { onQuoteVoucher } = props.context;
   return (
     <div className="flex h-full items-center justify-center">
-      <input
-        type="radio"
-        name="quote-source-voucher"
-        checked={isVoucherSelected(row)}
-        onChange={() => onSelectVoucher(row)}
-        className="h-4 w-4 cursor-pointer accent-blue-600 focus:ring-2 focus:ring-blue-500"
-        aria-label={label}
-        title={label}
-      />
+      <button
+        type="button"
+        className={`${BUTTON_STYLES.primary} ${BUTTON_BASE} inline-flex h-6 items-center px-3 text-xs font-medium whitespace-nowrap`}
+        onClick={() => onQuoteVoucher(row)}
+        aria-label={`引用：${row.paymentNo} ${row.round}回目`}
+      >
+        引用
+      </button>
     </div>
   );
 };
 
 // 折りたたみ機能列のヘッダー。押下で伝票行を一括開閉する
 //（全て展開中なら全て折りたたみ、それ以外は全て展開）。
-// アイコンは開閉を表す ChevronsUpDown とし、セル側のボタンと同じ幅（w-5）で縦位置をそろえる。
+// 見出しには「全展開」「折り畳み」のボタン（ExpandCollapseButton）を置く（アイコンだけにしない。UI/UX UX-159）。
 // 対象の伝票が1件も無い場合は非活性（灰）にする。
 const VoucherCollapseHeader = (props: IHeaderParams) => {
   // ヘッダーは生成時の params を保持し続けるため、params.context では古い関数を
@@ -1268,23 +1264,16 @@ const VoucherCollapseHeader = (props: IHeaderParams) => {
   const enabled = hasVoucher();
   const expanded = enabled && isAllVouchersExpanded();
   const action = `伝票の明細を全て${expanded ? '折りたたむ' : '展開'}`;
+  // アイコンだけのボタンにせず「全展開」「折り畳み」の文字を出す（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）
   return (
     <div className="flex h-full w-full items-center justify-start">
-      <button
-        type="button"
+      <ExpandCollapseButton
+        isCompact
+        isExpanded={expanded}
         disabled={!enabled}
-        onClick={() => onToggleAllVouchers()}
-        className={`flex h-5 w-5 items-center justify-center rounded focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-          enabled
-            ? 'text-blue-600 hover:bg-gray-200'
-            : 'cursor-not-allowed text-gray-400'
-        }`}
-        aria-expanded={expanded}
-        aria-label={enabled ? action : '引用元の伝票なし'}
+        onToggle={() => onToggleAllVouchers()}
         title={enabled ? action : '引用元の伝票なし'}
-      >
-        <ChevronsUpDown className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };
@@ -1319,6 +1308,11 @@ const VoucherCollapseCellRenderer = (props: ICellRendererParams) => {
   );
 };
 
+// 伝票行は押すと開閉するので、指の形のカーソルにする（UX-162）
+const VOUCHER_ROW_CLASS_RULES = {
+  'cursor-pointer': (p: { data?: QuoteGridRow }) => isVoucherRow(p.data),
+};
+
 // 画面ごとの違い（各画面のモジュール直下の定数で渡す。参照を固定して列定義を作り直さない → 02 §7.1）
 export interface QuoteSelectionConfig {
   // 列状態の保存キー（画面ごとに一意。列を変更したら版数を上げて旧状態を破棄する）
@@ -1332,12 +1326,6 @@ export interface QuoteSelectionConfig {
   guidanceNote: string;
 }
 
-export interface QuoteSelectionPaneHandle {
-  // 「引用」ボタン（ペインタイトル右）から呼ぶ。
-  // ラジオで選んだ伝票の明細すべてを親へ渡す。
-  apply: () => void;
-}
-
 interface QuoteSelectionPaneProps {
   // 明細行の商流・組織列に表示する基本情報の値（拡売費一覧へ渡すものと同じ値）。
   basicInfo: ExpenseBasicInfo;
@@ -1345,26 +1333,20 @@ interface QuoteSelectionPaneProps {
   monthFrom: string;
   monthTo: string;
   payee: string;
-  // 「引用」で確定した明細（選んだ伝票の明細すべて）を親へ通知する。
+  // 伝票行の「引用」で確定した明細（その伝票の明細すべて）を親へ通知する。
   onApply?: (rows: QuoteDetailRow[]) => void;
   // 画面ごとの違い
   config: QuoteSelectionConfig;
 }
 
-export const QuoteSelectionPane = forwardRef<
-  QuoteSelectionPaneHandle,
-  QuoteSelectionPaneProps
->(function QuoteSelectionPane(
-  {
-    basicInfo,
-    monthFrom,
-    monthTo,
-    payee,
-    onApply,
-    config,
-  }: QuoteSelectionPaneProps,
-  ref
-) {
+export function QuoteSelectionPane({
+  basicInfo,
+  monthFrom,
+  monthTo,
+  payee,
+  onApply,
+  config,
+}: QuoteSelectionPaneProps) {
   const gridApiRef = useRef<GridApi | null>(null);
 
   // 列幅・ソート・列固定の永続化（列の並び替えは suppressMovableColumns で不可）。
@@ -1452,66 +1434,45 @@ export const QuoteSelectionPane = forwardRef<
     });
   };
 
-  // ラジオで選んだ引用元の伝票（キー＝支払No｜支払回数）。初期値は未選択。
-  const [selectedVoucherKey, setSelectedVoucherKey] = useState('');
-  const selectedVoucherKeyRef = useRef(selectedVoucherKey);
-  useEffect(() => {
-    selectedVoucherKeyRef.current = selectedVoucherKey;
-    // ラジオのチェック状態を描き替える。
-    gridApiRef.current?.refreshCells({
-      columns: ['selectQuote'],
-      force: true,
-    });
-  }, [selectedVoucherKey]);
-
-  // 検索条件を変えて選択中の伝票が一覧から消えたら、選択を解除する。
-  useEffect(() => {
-    if (selectedVoucherKey && !voucherKeys.includes(selectedVoucherKey)) {
-      setSelectedVoucherKey('');
-    }
-  }, [voucherKeys, selectedVoucherKey]);
-
-  // 伝票行のラジオ選択：引用元の伝票を1件に確定する（引用の実行は行わない）。
-  const handleSelectVoucher = (row: QuoteVoucherRow) => {
-    setSelectedVoucherKey(voucherKeyOf(row));
-  };
-
-  // 「引用」：選んだ伝票の明細すべて（分割の枝番行を含む）を親へ渡す。
+  // 伝票行の「引用」：その伝票の明細すべて（分割の枝番行を含む）を親へ渡す。
   // 折りたたみ中でも行はモデルに保持しているため、展開しなくても引用できる
   //（→ 20260814_第28回 決定事項4）。
-  useImperativeHandle(ref, () => ({
-    apply: () => {
-      const key = selectedVoucherKeyRef.current;
-      if (!key) {
-        toast.error('引用元の伝票を選択してください。');
-        return;
-      }
-      onApply?.(
-        rowsRef.current.filter(
-          (r): r is QuoteDetailRow => isDetailRow(r) && voucherKeyOf(r) === key
-        )
-      );
-    },
-  }));
+  const handleQuoteVoucher = (row: QuoteVoucherRow) => {
+    const key = voucherKeyOf(row);
+    onApply?.(
+      rowsRef.current.filter(
+        (r): r is QuoteDetailRow => isDetailRow(r) && voucherKeyOf(r) === key
+      )
+    );
+  };
 
   // 列定義・context は作り直さず、最新のハンドラを ref 経由で呼ぶ（→ 02 §7.1）。
   const handlersRef = useRef({
-    select: handleSelectVoucher,
+    quote: handleQuoteVoucher,
     toggle: handleToggleVoucher,
     toggleAll: handleToggleAllVouchers,
   });
   handlersRef.current = {
-    select: handleSelectVoucher,
+    quote: handleQuoteVoucher,
     toggle: handleToggleVoucher,
     toggleAll: handleToggleAllVouchers,
   };
+
+  // 伝票行は、行のどこを押しても明細を開閉する（∨のボタン・「引用」のボタンを押したときは除く。
+  // ボタンは自分の onClick で動くため、ここで重ねて動かすと2回開閉して打ち消し合う）
+  //（Figma 支払詳細(追加口請求書有) #72・UI/UX UX-162 → 02 §7「分割した行の開閉」）。
+  const handleCellClicked = (e: CellClickedEvent<QuoteGridRow>) => {
+    const row = e.data;
+    if (!isVoucherRow(row)) return;
+    const target = e.event?.target as HTMLElement | null;
+    if (target?.closest('button')) return;
+    handlersRef.current.toggle(row);
+  };
+
   const gridContext = useMemo(
     () => ({
-      // 伝票行の選択ラジオから参照する。
-      onSelectVoucher: (row: QuoteVoucherRow) =>
-        handlersRef.current.select(row),
-      isVoucherSelected: (row: QuoteVoucherRow) =>
-        selectedVoucherKeyRef.current === voucherKeyOf(row),
+      // 伝票行の「引用」ボタンから参照する。
+      onQuoteVoucher: (row: QuoteVoucherRow) => handlersRef.current.quote(row),
       // 折りたたみボタン（伝票行の左端）・ヘッダー（一括開閉）から参照する。
       onToggleVoucher: (row: QuoteVoucherRow) =>
         handlersRef.current.toggle(row),
@@ -1553,34 +1514,32 @@ export const QuoteSelectionPane = forwardRef<
   const columnDefs: ColDef[] = useMemo(
     () => [
       {
-        // 選択：引用元の伝票を1件だけ選ぶラジオ。伝票行にのみ表示する。
-        // 幅はラジオ（1rem）とセル左右の余白が収まる最小限にとどめる。
+        // 引用：伝票行にだけ「引用」ボタンを出す（拡売費計画引用の「引用」と同じ形・幅）。
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'selectQuote',
-        width: 45,
-        minWidth: 45,
-        maxWidth: 45,
+        width: 72,
+        minWidth: 72,
+        maxWidth: 72,
         sortable: false,
         filter: false,
         resizable: false,
         suppressAutoSize: true,
-        cellRenderer: SelectVoucherCellRenderer,
+        cellRenderer: QuoteVoucherCellRenderer,
         cellStyle: ownCellStyle,
       },
       {
         // 伝票の折りたたみボタン。伝票行にのみ表示し、押下で明細行を開閉する。
-        // 幅はボタン（w-5＝1.25rem）とセル左右の余白が収まる最小限にとどめる
-        //（拡売費一覧の折りたたみ機能列と同じ幅）。
+        // 幅は見出しの「折り畳み」のボタンが収まる共通の幅（EXPAND_COLLAPSE_COLUMN_WIDTH。拡売費一覧と同じ）。
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         headerComponent: VoucherCollapseHeader,
         colId: 'voucherCollapse',
-        width: 32,
-        minWidth: 32,
-        maxWidth: 32,
+        width: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        minWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        maxWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
         sortable: false,
         filter: false,
         resizable: false,
@@ -1691,7 +1650,7 @@ export const QuoteSelectionPane = forwardRef<
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
         valueGetter: billAmountValueGetter,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: ownNumCellStyle,
       },
       {
@@ -1701,7 +1660,7 @@ export const QuoteSelectionPane = forwardRef<
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
         valueGetter: detailValueGetter('payAmount'),
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: ownNumCellStyle,
       },
       {
@@ -1711,7 +1670,7 @@ export const QuoteSelectionPane = forwardRef<
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
         valueGetter: chargeAmountValueGetter,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: ownNumCellStyle,
       },
       {
@@ -1720,7 +1679,7 @@ export const QuoteSelectionPane = forwardRef<
         ...GRID_NUMBER_TEXT_FILTER,
         width: 104,
         valueGetter: billPayDiffValueGetter,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: ownNumCellStyle,
       },
       {
@@ -1775,7 +1734,9 @@ export const QuoteSelectionPane = forwardRef<
         colId: 'mgmtClassCode',
         width: 104,
         valueGetter: branchOwnValueGetter('splitMgmtClass', 'mgmtClass'),
-        valueFormatter: (p) => managementClassCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => managementClassCode(p.value) || GRID_EMPTY_TEXT
+        ),
         cellStyle: ownCellStyle,
       },
       {
@@ -1797,7 +1758,9 @@ export const QuoteSelectionPane = forwardRef<
         colId: 'mgmtCodeName',
         width: 160,
         valueGetter: branchOwnValueGetter('splitMgmtCode', 'mgmtCode'),
-        valueFormatter: (p) => managementCodeName(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => managementCodeName(p.value) || GRID_EMPTY_TEXT
+        ),
         cellStyle: ownCellStyle,
       },
       {
@@ -1806,7 +1769,9 @@ export const QuoteSelectionPane = forwardRef<
         colId: 'measureClassCode',
         width: 88,
         valueGetter: branchOwnValueGetter('splitMeasureClass', 'measureClass'),
-        valueFormatter: (p) => campaignClassCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => campaignClassCode(p.value) || GRID_EMPTY_TEXT
+        ),
         cellStyle: ownCellStyle,
       },
       {
@@ -1828,7 +1793,9 @@ export const QuoteSelectionPane = forwardRef<
         colId: 'measureCodeName',
         width: 152,
         valueGetter: branchOwnValueGetter('splitMeasureCode', 'measureCode'),
-        valueFormatter: (p) => campaignCodeNameOf(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p) => campaignCodeNameOf(p.value) || GRID_EMPTY_TEXT
+        ),
         cellStyle: ownCellStyle,
       },
       // 稟議番号・稟議決裁日・稟議区分は項目として設けない（→ 課題 No.1128）。
@@ -1887,9 +1854,9 @@ export const QuoteSelectionPane = forwardRef<
   return (
     <div className="flex h-full flex-col gap-3">
       <p className="text-sm leading-normal text-gray-700">
-        引用元にする伝票を左端のラジオで1件選び、右上の「引用」を押すと、
+        引用元にする伝票の行の「引用」を押すと、
         その伝票の明細すべて（費用分割の枝番行を含む）を新しい支払回へ引用します。
-        ラジオの右の折りたたみボタンで、伝票の明細を開いて確認できます。
+        伝票の行を押すと、伝票の明細を開いて確認できます。
         {config.guidanceNote}
       </p>
       <div className="quote-selection-grid min-h-0 w-full flex-1">
@@ -1899,8 +1866,11 @@ export const QuoteSelectionPane = forwardRef<
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
           getContextMenuItems={gridFilterContextMenuItems}
-          // 選択ラジオ・折りたたみボタンのセルから操作時の処理を呼ぶ。
+          // 「引用」・折りたたみボタンのセルから操作時の処理を呼ぶ。
           context={gridContext}
+          // 伝票行は行のどこを押しても開閉する（UX-162）
+          onCellClicked={handleCellClicked}
+          rowClassRules={VOUCHER_ROW_CLASS_RULES}
           isExternalFilterPresent={isExternalFilterPresent}
           doesExternalFilterPass={doesExternalFilterPass}
           suppressMovableColumns={true}
@@ -1914,4 +1884,4 @@ export const QuoteSelectionPane = forwardRef<
       </div>
     </div>
   );
-});
+}

@@ -29,7 +29,13 @@ export const EDI_MARKER_LABELS: Record<EdiMatchStatus, string> = {
   auto3: '自動',
   manual: '手動',
   added: '追加',
+  threshold: '閾値',
 };
+
+// 内訳行（閾値内で反映した実販EDIの納価ごとの行。補足8-6 ④）の行頭マーカーの文言とツールチップ
+export const EDI_BREAKDOWN_LABEL = '内訳';
+export const EDI_BREAKDOWN_DESCRIPTION =
+  '内訳：閾値内で反映した実販EDIの納価ごとの実販函数（初回の反映分も含む）。表示だけの行で、入力できない';
 
 // 行頭マーカーのツールチップ（どのように成立したか。補足8-7 ②）
 export const EDI_STATUS_DESCRIPTIONS: Record<EdiMatchStatus, string> = {
@@ -42,6 +48,8 @@ export const EDI_STATUS_DESCRIPTIONS: Record<EdiMatchStatus, string> = {
     '手動：担当者が突合した行（保存するまでは行頭の取消で突合の前に戻せる）',
   added:
     '追加（ルール④）：一致する計画納価が無いため、実販EDIの反映で追加した行。商品区分・販促区分・計画函数・納価・売価を入力するか、同じサマリ商品の計画行へ突合する',
+  threshold:
+    '閾値：計画納価との差が閾値（商流販売店ごとの設定）以内の実販EDIを、優先順位表で選んだこの行に反映した。納価が2つ以上あるときは下に内訳行を出し、EDI反映は函数の加重平均を表示する',
 };
 
 const toNumber = (value: unknown): number => {
@@ -90,6 +98,10 @@ export function ediPriceDiffText(
 // 実販EDIの反映で追加された行か（反映ルール④。突合の元になる行）
 export const isAddedByEdiRow = (row: ProductData | undefined): boolean =>
   row?.ediMatchStatus === 'added';
+
+// 閾値内で反映した実販EDIの内訳行か（表示だけの行。補足8-6 ④）
+export const isEdiBreakdownRow = (row: ProductData | undefined): boolean =>
+  !!row?._ediBreakdownOf;
 
 // 突合先の候補になる計画行か（補足8-7 ⑤）：同じサマリ商品で、まだ実販EDIを反映していない計画行。
 // 反映済みの行（追加の行を含む）は外す（同じEDI納価の実績はルール①で自動で加算されるため）。

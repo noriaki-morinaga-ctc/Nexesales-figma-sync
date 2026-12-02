@@ -96,6 +96,11 @@ import {
   type DetailSections,
 } from '@/features/sales-plan/plan-detail-margin-rate-fixed/useEdiMatching';
 import { EdiMatchBanner } from '@/features/sales-plan/plan-detail-margin-rate-fixed/components/EdiMatchBanner';
+import {
+  EDI_BREAKDOWN_TREE_PROPS,
+  appendEdiBreakdownRows,
+  withEdiBreakdownReadOnly,
+} from '@/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown';
 import { usePlanDetailRowHandlers } from '@/features/sales-plan/shared/plan-detail/usePlanDetailRowHandlers';
 import { makeEmptyProduct } from '@/utils/sales-plan/plan-detail/planDetailEmptyRow';
 import { CHAIN_STORES } from '@/mocks/common/chainStore';
@@ -799,8 +804,12 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     );
 
     // ヘッダー tooltip 付与済みの列定義。参照を安定させ Undo 履歴クリアを防ぐ（同上）。
+    // 閾値の内訳行（表示だけの行）は全列で入力できず灰にする（補足8-6 図4-3）。
     const gridColumnDefs = useMemo(
-      () => withSpanSafeHeaderHeight(withHeaderTooltips(columnDefs)),
+      () =>
+        withEdiBreakdownReadOnly(
+          withSpanSafeHeaderHeight(withHeaderTooltips(columnDefs))
+        ),
       [columnDefs]
     );
 
@@ -868,7 +877,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         annotated[i + Math.floor(size / 2)]._giftMiddle = true;
         i = j;
       }
-      return annotated;
+      // 閾値内で反映した実販EDIの内訳行を計画行の下に足す（表示だけ。明細・合計・保存には含めない → 補足8-6）
+      return appendEdiBreakdownRows(annotated);
       // allData は本文で参照するが依存には含めない（値編集で rowData 参照を変えず
       // Undo 履歴を維持するため、再生成は構造シグネチャ／再構築トークンの変化時のみに限定）。
       // 構造変化・非セル編集の値更新時は allData が最新のため rebuild に必要な値も最新。
@@ -1057,6 +1067,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               onRowDragEnd={ediMatching.handleRowDragEnd}
               onRowDragCancel={ediMatching.handleRowDragCancel}
               getRowClass={ediMatching.getRowClass}
+              // 閾値の内訳行を計画行の下にぶら下げる（公式の treeData。開閉はサマリ商品のセル → 補足8-6）
+              {...EDI_BREAKDOWN_TREE_PROPS}
               context={{
                 onAddRow: handleAddRow,
                 onDeleteRow: handleDeleteClick,

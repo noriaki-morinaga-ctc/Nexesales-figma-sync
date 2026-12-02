@@ -1,11 +1,14 @@
 // 型1 マスタメンテ画面の共通ロジック（検索・世代の集約・入力チェック・採番・UL用シート）。
 // 画面固有の業務ロジックは持たず、MasterScreenDef の定義だけで動く。
 // メッセージの文言は共通メッセージ一覧（constants/masterMessages.ts）から引く（文言をここに書かない）。
+// 2026-11-25 Q&A QC-035〜QC-037 の回答（朝比奈 11/25）：コピー登録・更新で変更できない項目（lockOnEdit）、世代管理のコピー登録の適用開始のチェック（最新世代より後）、
+// 世代管理のマスタの一意制約を適用期間の重なりで判定。既定の並び順（QC-026）は masterSort.ts。
 
 import * as XLSX from 'xlsx';
 import type { SingleComboboxOption } from '@/components/ui/single-combobox';
 import { masterMessage } from '@/utils/common/masterMessages';
 import type {
+  MasterCodeNameOption,
   MasterCriteria,
   MasterCriteriaValue,
   MasterDraft,
@@ -58,6 +61,25 @@ export const nowString = (): string => {
   return `${todayString()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
+/** システム日付（適用期間の粒度に合わせる。年月日は YYYY/MM/DD、年月は YYYY/MM） */
+export const currentPeriod = (def: MasterScreenDef): string =>
+  periodKind(def) === 'month' ? todayString().slice(0, 7) : todayString();
+
+/**
+ * 適用期間を過ぎたため編集できない行か（lockExpired の画面だけ。世代管理の終了がシステム日付より前）。
+ * 例：管理対象商品マスタ＝システム日付（年月）＞管理対象終了年月（修正依頼 SR-018 ③、Q&A QM-052）
+ */
+export const isExpiredRow = (
+  def: MasterScreenDef,
+  row: Record<string, unknown>,
+  today: string = currentPeriod(def)
+): boolean => {
+  const gen = def.generation;
+  if (!def.lockExpired || !gen) return false;
+  const end = String(row[gen.endKey] ?? '');
+  return end !== '' && end < today;
+};
+
 /** 日付入力（YYYY/MM/DD）の形式チェック */
 export const isValidDateString = (value: string): boolean =>
   /^\d{4}\/\d{2}\/\d{2}$/.test(value);
@@ -72,6 +94,10 @@ export const isValidPeriodValue = (
   value: string
 ): boolean =>
   kind === 'month' ? isValidMonthString(value) : isValidDateString(value);
+
+/** 検索条件のラベル（searchLabel があればそれ、無ければ項目名。Q&A QC-025） */
+export const searchLabelOf = (field: MasterFieldDef): string =>
+  field.searchLabel ?? field.label;
 
 export const fieldByKey = (
   def: MasterScreenDef,
@@ -91,13 +117,150 @@ export const isAncestorOfPk = (def: MasterScreenDef, key: string): boolean =>
     (c) => c.parentKey === key && (c.pk === true || isAncestorOfPk(def, c.key))
   );
 
+/** 複数選択の入力値（multiCreate の項目）を 1 つの文字列で持つときの区切り（コードに現れない文字） */
+const MULTI_VALUE_SEPARATOR = '\t';
+/** 複数選択の入力値を値の並びへ（未選択は空の並び） */
+export const splitMultiValue = (value: string): string[] =>
+  value === '' ? [] : value.split(MULTI_VALUE_SEPARATOR);
+/** 値の並びを複数選択の入力値へ */
+export const joinMultiValue = (values: string[]): string =>
+  values.join(MULTI_VALUE_SEPARATOR);
+
 /**
- * 更新ペインで変更できる項目（主キー・固定値・表示のみ・主キーの親（絞り込み用の項目）を除く）
+ * 登録・コピー登録のペインで複数選択にし、選んだ値ごとに 1 件ずつ登録する項目か（Q&A QC-016）。
+ * 更新ペインは 1 件を直すため対象外（単一選択）
+ */
+export const isMultiCreateField = (
+  field: MasterFieldDef,
+  mode: MasterPaneMode
+): boolean =>
+  field.multiCreate === true &&
+  mode !== 'update' &&
+  (field.kind === 'combo' || field.kind === 'select');
+
+/** 右ペインの入力をラジオボタンにする項目か（combo／select で radio の指定があるもの。修正依頼 SR-018） */
+export const isRadioField = (field: MasterFieldDef): boolean =>
+  field.radio !== undefined &&
+  (field.kind === 'combo' || field.kind === 'select');
+
+/** 残りの候補を 1 つのラジオボタンにまとめる項目か（radio.restLabel があるもの。例：「エリア指定」） */
+export const hasRadioRest = (field: MasterFieldDef): boolean =>
+  isRadioField(field) && Boolean(field.radio?.restLabel);
+
+/** ラジオボタンに並べる候補（radio.choices の順。未指定は候補のすべて） */
+export const radioChoiceOptions = (
+  field: MasterFieldDef
+): MasterCodeNameOption[] => {
+  const all = field.options ?? [];
+  const codes = field.radio?.choices;
+  if (!codes) return all;
+  return codes
+    .map((code) => all.find((o) => o.code === code))
+    .filter((o): o is MasterCodeNameOption => Boolean(o));
+};
+
+/** 残りの候補（ラジオボタンに並べた候補を除く）。「残りの候補から選ぶ」ラジオボタンの下の入力欄に出す */
+export const radioRestOptions = (
+  field: MasterFieldDef
+): MasterCodeNameOption[] => {
+  const choiceCodes = radioChoiceOptions(field).map((o) => o.code);
+  return (field.options ?? []).filter((o) => !choiceCodes.includes(o.code));
+};
+
+/** 「残りの候補から選ぶ」ラジオボタンを選んでいることを表す値（候補のコードに現れない値） */
+export const RADIO_REST_VALUE = '__rest';
+
+/**
+ * ラジオボタンの選択を入力値（MasterDraft）に持つときのキー。
+ * 「残りの候補から選ぶ」を選んで、まだ候補を選んでいない状態を区別するために、項目の値とは別に持つ（行には保存しない）
+ */
+export const radioStateKey = (key: string): string => `${key}__radio`;
+
+/** 項目の値からラジオボタンの選択を求める（空＝未選択、候補のコード、RADIO_REST_VALUE） */
+export const radioStateFromValue = (
+  field: MasterFieldDef,
+  value: string
+): string => {
+  if (value === '') return '';
+  if (radioChoiceOptions(field).some((o) => o.code === value)) return value;
+  return hasRadioRest(field) ? RADIO_REST_VALUE : '';
+};
+
+/** 入力値からラジオボタンの選択を求める（残りの候補をまとめる項目は別のキーで持つ。それ以外は項目の値そのもの） */
+export const radioStateOf = (
+  field: MasterFieldDef,
+  draft: MasterDraft
+): string =>
+  hasRadioRest(field)
+    ? (draft[radioStateKey(field.key)] ?? '')
+    : radioStateFromValue(field, draft[field.key] ?? '');
+
+/** 入力値のキー（項目のキー＋ラジオボタンの選択のキー）。未保存の入力があるかの判定に使う */
+export const draftKeysOf = (def: MasterScreenDef): string[] => [
+  ...def.fields.map((f) => f.key),
+  ...def.fields.filter(hasRadioRest).map((f) => radioStateKey(f.key)),
+];
+
+/** ラジオボタンの選択を入力値に足す（ペインを開くとき。項目の値から求める） */
+const withRadioState = (
+  def: MasterScreenDef,
+  draft: MasterDraft
+): MasterDraft =>
+  def.fields.filter(hasRadioRest).reduce<MasterDraft>(
+    (acc, f) => ({
+      ...acc,
+      [radioStateKey(f.key)]: radioStateFromValue(f, acc[f.key] ?? ''),
+    }),
+    draft
+  );
+
+/**
+ * 主キーの項目を変更不可にするか。
+ * ・更新：世代管理の終了以外の主キー（終了は適用期間を途中で終えるために変更できる。Q&A QC-017。型1 ルール R-32）
+ * ・コピー登録：適用期間（開始・終了）と、複数選択して値ごとに登録する項目以外の主キー（Q&A No.34⑦、QC-016）
+ * ・登録：変更不可にしない
+ */
+export const isPkLocked = (
+  def: MasterScreenDef,
+  field: MasterFieldDef,
+  mode: MasterPaneMode
+): boolean => {
+  if (field.pk !== true) return false;
+  const gen = def.generation;
+  if (mode === 'update') return field.key !== gen?.endKey;
+  if (mode === 'copy')
+    return (
+      field.key !== gen?.startKey &&
+      field.key !== gen?.endKey &&
+      !isMultiCreateField(field, mode)
+    );
+  return false;
+};
+
+/**
+ * コピー登録・更新では変更できない項目か（画面定義の lockOnEdit。登録では入力できる）。
+ * 型1 の標準ではなく画面ごとの指定（Q&A QC-035。一般卸メッシュのユニーク制約の 4 項目＝修正依頼 SR-037）
+ */
+export const isLockedOnEdit = (
+  field: MasterFieldDef,
+  mode: MasterPaneMode
+): boolean => field.lockOnEdit === true && mode !== 'create';
+
+/** 右ペインで変更できない項目か（主キーの変更不可＋コピー登録・更新では変更不可の指定。固定値は呼び出し側で見る） */
+export const isFieldLocked = (
+  def: MasterScreenDef,
+  field: MasterFieldDef,
+  mode: MasterPaneMode
+): boolean => isPkLocked(def, field, mode) || isLockedOnEdit(field, mode);
+
+/**
+ * 更新ペインで変更できる項目（主キー・固定値・表示のみ・主キーの親（絞り込み用の項目）・更新では変更不可の項目を除く。
+ * 世代管理の終了は主キーに含まれていても変更できる）
  */
 export const updatableFields = (def: MasterScreenDef): MasterFieldDef[] =>
   formFields(def).filter(
     (f) =>
-      !f.pk &&
+      !isFieldLocked(def, f, 'update') &&
       !f.readOnly &&
       f.fixedValue === undefined &&
       !isAncestorOfPk(def, f.key)
@@ -307,12 +470,15 @@ export const withCascade = <T extends Record<string, MasterCriteriaValue>>(
 
 /** 新規登録の初期値（固定値の項目はその値、適用終了は 4000/12/31（年月は 4000/12）、他は空） */
 export const emptyDraft = (def: MasterScreenDef): MasterDraft =>
-  Object.fromEntries(
-    def.fields.map((f) => {
-      if (f.fixedValue !== undefined) return [f.key, f.fixedValue];
-      if (f.key === def.generation?.endKey) return [f.key, endOfTimeOf(def)];
-      return [f.key, ''];
-    })
+  withRadioState(
+    def,
+    Object.fromEntries(
+      def.fields.map((f) => {
+        if (f.fixedValue !== undefined) return [f.key, f.fixedValue];
+        if (f.key === def.generation?.endKey) return [f.key, endOfTimeOf(def)];
+        return [f.key, ''];
+      })
+    )
   );
 
 /** 行から入力値へ（更新・コピーの初期値） */
@@ -320,8 +486,14 @@ export const draftFromRow = (
   def: MasterScreenDef,
   row: MasterRow
 ): MasterDraft =>
-  Object.fromEntries(
-    def.fields.map((f) => [f.key, row[f.key] == null ? '' : String(row[f.key])])
+  withRadioState(
+    def,
+    Object.fromEntries(
+      def.fields.map((f) => [
+        f.key,
+        row[f.key] == null ? '' : String(row[f.key]),
+      ])
+    )
   );
 
 /** 入力値から行の項目値へ（number は数値に変換） */
@@ -338,7 +510,7 @@ export const rowValuesFromDraft = (
   );
 
 /** 業務キーごとの最新世代（適用開始が最も新しい世代） */
-const latestGenerationByKey = (
+export const latestGenerationByKey = (
   def: MasterScreenDef,
   rows: MasterRow[]
 ): Map<string, MasterRow> => {
@@ -443,6 +615,22 @@ export const withGenerationInfo = (
   });
 };
 
+/** 同じ業務キーの最新世代の適用開始（その業務キーの行が無ければ空） */
+export const latestStartOf = (
+  def: MasterScreenDef,
+  rows: MasterRow[],
+  businessKey: string
+): string => {
+  const gen = def.generation;
+  if (!gen) return '';
+  return rows
+    .filter((r) => businessKeyOf(def, r) === businessKey)
+    .reduce((acc, r) => {
+      const s = String(r[gen.startKey] ?? '');
+      return s > acc ? s : acc;
+    }, '');
+};
+
 /** 自動採番（既存の最大番号＋1。採番ルールは業務チームへ確認中） */
 export const nextAutoNumber = (
   rows: MasterRow[],
@@ -480,7 +668,8 @@ export const periodBefore = (def: MasterScreenDef, value: string): string =>
 /**
  * 新しい世代を登録したときに、適用終了を自動で前日（前月）にする前の世代（10/21 朝比奈決定）。
  * 同じ業務キーで、新しい世代の適用開始より前に始まる最も新しい世代のうち、期間が重なるもの。
- * 適用終了が主キーに含まれるマスタ（管理対象商品など）は主キーが変わるため対象外（重なりはエラー）。
+ * 適用終了が主キーに含まれるマスタ（管理対象商品）も対象にする（修正依頼 SR-018 ④、朝比奈 2026-11-17。
+ * 世代管理の終了は主キーに含まれていても更新できるため＝Q&A QC-017。それまでは対象外で、重なりはエラーだった）。
  */
 export const predecessorOf = (
   def: MasterScreenDef,
@@ -488,7 +677,7 @@ export const predecessorOf = (
   draft: MasterDraft
 ): MasterRow | undefined => {
   const gen = def.generation;
-  if (!gen || fieldByKey(def, gen.endKey)?.pk) return undefined;
+  if (!gen) return undefined;
   const start = draft[gen.startKey] ?? '';
   if (!isValidPeriodValue(fieldByKey(def, gen.startKey)?.kind ?? 'date', start))
     return undefined;
@@ -508,25 +697,22 @@ export const predecessorOf = (
 export const integerDigitsOf = (value: string): number =>
   value.replace(/^-/, '').split('.')[0].length;
 
-/**
- * 入力チェック（フロント側）。
- * 必須・形式・文字数・桁と範囲・適用期間の前後・業務キーの重複・一意制約・世代の期間重複を検査し、
- * エラー文言（共通メッセージ一覧）の配列を返す（右ペイン上部にまとめて表示する）。
- */
-export const validateDraft = (
+/** 項目ごとの入力チェック（必須・形式・文字数・桁と範囲）。他の行は見ない */
+const validateFieldValues = (
   def: MasterScreenDef,
-  draft: MasterDraft,
-  rows: MasterRow[],
-  mode: MasterPaneMode,
-  editingId: string | null
+  draft: MasterDraft
 ): string[] => {
   const errors: string[] = [];
-  const op = mode === 'update' ? '更新' : '登録';
   formFields(def).forEach((f) => {
     if (f.readOnly) return;
     const v = (draft[f.key] ?? '').trim();
     if (f.required && v === '') {
-      errors.push(masterMessage('MSG-E-015', f.label));
+      // 「残りの候補から選ぶ」ラジオボタン（例：「エリア指定」）を選んで候補を選んでいないときは、その入力欄の名前で示す
+      const label =
+        hasRadioRest(f) && radioStateOf(f, draft) === RADIO_REST_VALUE
+          ? (f.radio?.restLabel ?? f.label)
+          : f.label;
+      errors.push(masterMessage('MSG-E-015', label));
       return;
     }
     if (v === '') return;
@@ -570,22 +756,33 @@ export const validateDraft = (
       );
     }
   });
-  if (errors.length > 0) return errors;
+  return errors;
+};
 
+/** 他の行との関係のチェック（適用期間の前後・コピー登録の適用開始・業務キーの重複・一意制約・世代の期間重複） */
+const validateAgainstRows = (
+  def: MasterScreenDef,
+  draft: MasterDraft,
+  rows: MasterRow[],
+  mode: MasterPaneMode,
+  editingId: string | null
+): string[] => {
+  const errors: string[] = [];
+  const op = mode === 'update' ? '更新' : '登録';
   const others = rows.filter((r) => r.id !== editingId || mode !== 'update');
   const gen = def.generation;
   const bizFields = businessKeyFields(def);
   const keyOfDraft = businessKeyOf(def, draft);
   // 自動採番のコードが業務キーのとき、新規登録ではまだ値が無いので業務キーの重複は見ない
   const keyKnown = bizFields.every((f) => (draft[f.key] ?? '') !== '');
+  // 前の世代は登録時に適用終了を前日（前月）にするため、重なりの判定から外す
+  const predecessor =
+    gen && mode !== 'update' ? predecessorOf(def, rows, draft) : undefined;
   if (gen) {
     const start = draft[gen.startKey] ?? '';
     const end = draft[gen.endKey] ?? '';
-    // 前の世代は登録時に適用終了を前日（前月）にするため、重なりの判定から外す
-    const predecessor =
-      mode !== 'update' ? predecessorOf(def, rows, draft) : undefined;
+    const startLabel = fieldByKey(def, gen.startKey)?.label ?? '適用開始';
     if (start && end < start) {
-      const startLabel = fieldByKey(def, gen.startKey)?.label ?? '適用開始';
       const endLabel = fieldByKey(def, gen.endKey)?.label ?? '適用終了';
       errors.push(
         masterMessage(
@@ -594,7 +791,24 @@ export const validateDraft = (
         )
       );
     }
+    // コピー登録：新しい世代の適用開始は、同じ業務キーの最新世代の適用開始より後にする
+    // （以前だと前の世代の適用終了が適用開始より前になり、世代が壊れる。Q&A QC-036。修正依頼 SR-038）。
+    // このエラーのときは、最新世代との期間の重なりのエラーは重ねて出さない
+    const latestStart =
+      mode === 'copy' && keyKnown && start
+        ? latestStartOf(def, others, keyOfDraft)
+        : '';
+    const notAfterLatest = latestStart !== '' && start <= latestStart;
+    if (notAfterLatest) {
+      errors.push(
+        masterMessage(
+          'MSG-E-008',
+          `${startLabel}は、最新世代の${startLabel}（${latestStart}）より後にしてください。`
+        )
+      );
+    }
     const overlapped =
+      !notAfterLatest &&
       keyKnown &&
       others.find((r) => {
         if (r.id === predecessor?.id) return false;
@@ -614,25 +828,166 @@ export const validateDraft = (
       );
     }
   }
-  // 一意制約：同じ値の組（世代管理は同じ適用開始の中で。未設定も同じ値として比べる）を重複して登録できない
+  // 一意制約：同じ値の組を重複して登録できない（未設定も同じ値として比べる）。
+  // 世代管理のマスタは、同じ値の組で適用期間が重なる、業務キーが違うデータがあればエラー（Q&A QC-037。修正依頼 SR-039）。
+  // 同じ業務キーの世代どうしの重なりは、上の世代の期間重複（MSG-E-016）で見る
   uniqueGroupsOf(def).forEach((group) => {
     const fields = group.keys
       .map((k) => fieldByKey(def, k))
       .filter((f): f is MasterFieldDef => Boolean(f));
     if (fields.length === 0) return;
-    const sameUnique = (r: MasterRow): boolean =>
+    const sameValues = (r: MasterRow): boolean =>
       (!group.activeOnly || r.inactive !== true) &&
-      fields.every((f) => String(r[f.key] ?? '') === (draft[f.key] ?? '')) &&
-      (!gen || String(r[gen.startKey] ?? '') === (draft[gen.startKey] ?? ''));
-    if (others.some(sameUnique)) {
-      const names = gen
-        ? `${labelsOf(fields)}・${fieldByKey(def, gen.startKey)?.label ?? ''}`
-        : labelsOf(fields);
-      errors.push(masterMessage('MSG-E-012', names, def.entityLabel, op));
+      fields.every((f) => String(r[f.key] ?? '') === (draft[f.key] ?? ''));
+    if (!gen) {
+      if (others.some(sameValues))
+        errors.push(
+          masterMessage('MSG-E-012', labelsOf(fields), def.entityLabel, op)
+        );
+      return;
+    }
+    const start = draft[gen.startKey] ?? '';
+    const end = draft[gen.endKey] ?? '';
+    const periodOverlaps = (r: MasterRow): boolean =>
+      String(r[gen.startKey] ?? '') <= end &&
+      start <= String(r[gen.endKey] ?? '');
+    const conflicted = others.some(
+      (r) =>
+        businessKeyOf(def, r) !== keyOfDraft &&
+        sameValues(r) &&
+        periodOverlaps(r)
+    );
+    if (conflicted) {
+      errors.push(
+        masterMessage(
+          'MSG-E-012',
+          labelsOf(fields),
+          `${def.entityLabel}（適用期間が重なるもの）`,
+          op
+        )
+      );
     }
   });
   return errors;
 };
+
+/**
+ * 入力チェック（フロント側）。
+ * 必須・形式・文字数・桁と範囲・適用期間の前後・業務キーの重複・一意制約・世代の期間重複を検査し、
+ * エラー文言（共通メッセージ一覧）の配列を返す（右ペイン上部にまとめて表示する）。
+ */
+export const validateDraft = (
+  def: MasterScreenDef,
+  draft: MasterDraft,
+  rows: MasterRow[],
+  mode: MasterPaneMode,
+  editingId: string | null
+): string[] => {
+  const fieldErrors = validateFieldValues(def, draft);
+  if (fieldErrors.length > 0) return fieldErrors;
+  return validateAgainstRows(def, draft, rows, mode, editingId);
+};
+
+/**
+ * 複数選択して値ごとに登録する項目（multiCreate）の入力値を、値ごとの入力値に分ける。
+ * 複数選択の項目が無い・1 つしか選んでいないときは元の 1 件をそのまま返す（Q&A QC-016）
+ */
+export const expandDrafts = (
+  def: MasterScreenDef,
+  draft: MasterDraft,
+  mode: MasterPaneMode
+): MasterDraft[] =>
+  formFields(def)
+    .filter((f) => isMultiCreateField(f, mode))
+    .reduce<MasterDraft[]>(
+      (acc, f) => {
+        const values = splitMultiValue(draft[f.key] ?? '');
+        if (values.length <= 1) return acc;
+        return acc.flatMap((d) => values.map((v) => ({ ...d, [f.key]: v })));
+      },
+      [draft]
+    );
+
+/**
+ * 入力チェック（複数選択して値ごとに登録する項目に対応した版。画面はこちらを使う）。
+ * 項目ごとのチェックは 1 回、他の行との関係のチェック（重複・適用期間の重なり）は値ごとに行い、
+ * 複数の値を選んでいるときはエラー文言の前に値の名称を付ける（どの値のエラーかが分かるようにする）。
+ * 同じ登録の中の行どうしも重複・重なりを見る。1 件でもエラーがあれば呼び出し側はどれも登録しない
+ */
+export const validateDrafts = (
+  def: MasterScreenDef,
+  draft: MasterDraft,
+  rows: MasterRow[],
+  mode: MasterPaneMode,
+  editingId: string | null
+): string[] => {
+  const fieldErrors = validateFieldValues(def, draft);
+  if (fieldErrors.length > 0) return fieldErrors;
+  const drafts = expandDrafts(def, draft, mode);
+  if (drafts.length === 1)
+    return validateAgainstRows(def, drafts[0], rows, mode, editingId);
+  const multiFields = formFields(def).filter((f) =>
+    isMultiCreateField(f, mode)
+  );
+  const errors: string[] = [];
+  let known = rows;
+  drafts.forEach((d, i) => {
+    const valueLabel = multiFields
+      .map((f) => optionName(f, d[f.key]))
+      .join('・');
+    validateAgainstRows(def, d, known, mode, editingId).forEach((message) =>
+      errors.push(`${valueLabel}：${message}`)
+    );
+    known = [
+      ...known,
+      {
+        ...rowValuesFromDraft(def, d),
+        id: `__multi-create-${i}`,
+        createdBy: '',
+        createdAt: '',
+        updatedBy: '',
+        updatedAt: '',
+      },
+    ];
+  });
+  return errors;
+};
+
+/**
+ * 無効化の解除のチェック（Q&A QC-024。型1 ルール R-21）。
+ * 無効化済みの行を除いて一意の組（uniqueGroups の activeOnly。商品分類導出の判断軸の組など）は、
+ * 有効に戻すとほかの有効な行と同じ組になることがあるため、同じ組の有効な行があればエラーにする
+ */
+export const reactivateErrors = (
+  def: MasterScreenDef,
+  rows: MasterRow[],
+  target: MasterRow
+): string[] =>
+  uniqueGroupsOf(def)
+    .filter((g) => g.activeOnly)
+    .flatMap((g) => {
+      const fields = g.keys
+        .map((k) => fieldByKey(def, k))
+        .filter((f): f is MasterFieldDef => Boolean(f));
+      const duplicated = rows.some(
+        (r) =>
+          r.id !== target.id &&
+          r.inactive !== true &&
+          fields.every(
+            (f) => String(r[f.key] ?? '') === String(target[f.key] ?? '')
+          )
+      );
+      return duplicated
+        ? [
+            masterMessage(
+              'MSG-E-012',
+              labelsOf(fields),
+              def.entityLabel,
+              '無効化を解除'
+            ),
+          ]
+        : [];
+    });
 
 /** 行を示す表示（「コード:名称」で並べる。displayKeys があればその項目、無ければ業務キー。適用開始・終了は含まない） */
 export const businessKeyDisplay = (

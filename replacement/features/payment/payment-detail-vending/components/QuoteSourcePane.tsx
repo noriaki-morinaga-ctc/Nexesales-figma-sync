@@ -1,6 +1,6 @@
-// 支払詳細(自販機)：引用明細選択ペイン（下ペイン）。「支払情報引用」ボタンで開き、「引用」で当画面へ取り込む。
-// タイトル・条件の置き方・高さは手売りの支払詳細の引用明細選択（shared/payment/quote/QuoteSelectionPane を包む下ペイン）と
-// そろえる（UI/UX UX-076 → 02 BottomPane）：タイトル「引用明細選択」、条件はタイトル直下の固定ヘッダー（headerContent）に横一列、
+// 支払詳細(自販機)：支払引用追加ペイン（下ペイン）。「支払引用追加」ボタンで開き、「引用」で当画面へ取り込む。
+// タイトル・条件の置き方・高さは手売りの支払詳細の支払引用追加（shared/payment/quote/QuoteSelectionPane を包む下ペイン）と
+// そろえる（UI/UX UX-076 → 02 BottomPane）：タイトル「支払引用追加」、条件はタイトル直下の固定ヘッダー（headerContent）に横一列、
 // 高さは画面の半分（initialHeightRatio 0.5・最小22・最大52）。
 
 import { AgGridReact } from 'ag-grid-react';
@@ -15,8 +15,9 @@ import {
 import {
   BUTTON_BASE,
   BUTTON_STYLES,
-  FORM_LABEL_CLASS,
   FORM_ROW_DIVIDER_CLASS,
+  PANE_HEADER_LABEL_CLASS,
+  PANE_HEADER_VALUE_CLASS,
 } from '@/styles/commonStyles';
 
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -70,19 +71,19 @@ export function QuoteSourcePane({
     <BottomPane
       open={open}
       onClose={onClose}
-      title="引用明細選択"
-      // 親画面と当ペインの表示領域が半分ずつになるよう自動調整する（手売りの引用明細選択と同じ）。
+      title="支払引用追加"
+      // 親画面と当ペインの表示領域が半分ずつになるよう自動調整する（手売りの支払引用追加と同じ）。
       initialHeightRatio={0.5}
       minHeight={22}
       maxHeight={52}
-      // タイトル直下（固定ヘッダー内）へ条件を横一列に置く（手売りの引用明細選択と同じ置き方）。
+      // タイトル直下（固定ヘッダー内）へ条件を横一列に置く（手売りの支払引用追加と同じ置き方）。
       headerContent={
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {/* 対象年月（引用元は当画面の対象年月に固定のため入力不可） */}
           <div className="flex items-center gap-2">
             <label
               htmlFor="quote-source-target-month"
-              className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
+              className={PANE_HEADER_LABEL_CLASS}
             >
               対象年月
             </label>
@@ -95,17 +96,18 @@ export function QuoteSourcePane({
           </div>
 
           {/* 支払No（引用元が定まると自動で決まるため入力不可） */}
-          <LabelField
-            label="支払No"
-            value={QUOTE_SOURCE_PAYMENT_NO}
-            labelClassName={`${FORM_LABEL_CLASS} whitespace-nowrap`}
-          />
+          <div className="flex items-center gap-2">
+            <span className={PANE_HEADER_LABEL_CLASS}>支払No</span>
+            <span className={PANE_HEADER_VALUE_CLASS}>
+              {QUOTE_SOURCE_PAYMENT_NO}
+            </span>
+          </div>
 
           {/* 支払回数 */}
           <div className="flex items-center gap-2">
             <label
               htmlFor="quote-source-round"
-              className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
+              className={PANE_HEADER_LABEL_CLASS}
             >
               支払回数
             </label>

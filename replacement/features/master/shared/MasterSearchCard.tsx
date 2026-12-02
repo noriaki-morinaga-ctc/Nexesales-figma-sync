@@ -12,6 +12,8 @@
 // ・ラベルの固定幅（SEARCH_LABEL_CLASS 5.625rem）をやめ、5 列を「ラベル列（max-content）＋入力列（minmax(0,1fr)）」の 10 トラックの grid にする。
 //   型1 の項目名は 8〜15 文字あり、固定幅だと 1 列目がカードの左端で切れ、2 列目以降は左隣の入力欄に重なっていた（→ 05 ラベルが幅に収まらない画面）
 // ・ラベル・入力欄は grid の直接の子（Fragment）。範囲指定は label・開始・「～」・終了の 4 トラック
+// 2026-11-25 Q&A QC-025（修正依頼 SR-020・SR-028）：検索条件だけのラベル・プレースホルダー（項目の searchLabel・searchPlaceholder）。
+// 右ペイン・一覧の見出しは項目名（label）のまま
 
 import { Fragment } from 'react';
 import { Search } from 'lucide-react';
@@ -40,6 +42,7 @@ import {
   childOptions,
   criteriaValues,
   fieldByKey,
+  searchLabelOf,
   startFromKey,
   startToKey,
   toComboOptions,
@@ -110,7 +113,7 @@ export function MasterSearchCard({
   };
   const searchSummary = buildSearchSummary([
     ...fields.map((field) => ({
-      label: field.label,
+      label: searchLabelOf(field),
       value: summaryValueOf(field),
     })),
     ...(def.inactivation
@@ -164,13 +167,13 @@ export function MasterSearchCard({
     return (
       <Fragment key={field.key}>
         <label htmlFor={id} className={labelClass}>
-          {field.label}
+          {searchLabelOf(field)}
         </label>
         <div className={SEARCH_FIELD_CLASS}>
           {renderDatePicker(
             id,
             startFromKey(def),
-            `${field.label}（開始）`,
+            `${searchLabelOf(field)}（開始）`,
             kind,
             {
               max: to,
@@ -187,7 +190,7 @@ export function MasterSearchCard({
           {renderDatePicker(
             `${id}-to`,
             startToKey(def),
-            `${field.label}（終了）`,
+            `${searchLabelOf(field)}（終了）`,
             kind,
             { min: from }
           )}
@@ -212,14 +215,21 @@ export function MasterSearchCard({
         );
       case 'date':
       case 'month':
-        return renderDatePicker(id, field.key, field.label, field.kind);
+        return renderDatePicker(
+          id,
+          field.key,
+          searchLabelOf(field),
+          field.kind
+        );
       case 'number':
         return (
           <NumericInput
             id={id}
             value={textOf(field.key)}
             onChange={(e) => onChange(field.key, e.target.value)}
-            placeholder={field.placeholder ?? '完全一致'}
+            placeholder={
+              field.searchPlaceholder ?? field.placeholder ?? '完全一致'
+            }
             maxFractionDigits={FRACTION_DIGITS[field.format ?? 'integer']}
             className={`${TEXT_INPUT_CLASS} text-right`}
           />
@@ -230,7 +240,11 @@ export function MasterSearchCard({
             id={id}
             value={textOf(field.key)}
             onChange={(e) => onChange(field.key, e.target.value)}
-            placeholder={field.placeholder ?? 'コード または 名称（部分一致）'}
+            placeholder={
+              field.searchPlaceholder ??
+              field.placeholder ??
+              'コード または 名称（部分一致）'
+            }
             className={TEXT_INPUT_CLASS}
           />
         );
@@ -253,7 +267,7 @@ export function MasterSearchCard({
           htmlFor={`${def.routeId}-search-${field.key}`}
           className={SEARCH_LABEL_CLASS}
         >
-          {field.label}
+          {searchLabelOf(field)}
         </label>
         <div className={SEARCH_FIELD_CLASS}>{renderControl(field)}</div>
       </Fragment>

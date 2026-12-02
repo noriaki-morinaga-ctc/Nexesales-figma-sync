@@ -1,608 +1,436 @@
-import { Search, Upload } from 'lucide-react';
-import { useState, useMemo, useRef, useCallback } from 'react';
-import { AgGridReact } from 'ag-grid-react';
-import type { ColDef, GetRowIdParams } from 'ag-grid-community';
+// 商流販売店関連マスタ（手書きの画面）。画面の外枠・状態・表示の切替・ペインと確認の開閉を受け持つ。
+// 構成：
+//   本文の 1 行目 表示の切替（商流販売店一覧｜計画単位ビュー）・表示基準月・全期間表示（どちらの表示でも同じ値）
+//   A 一覧（検索条件＋商流販売店の一覧）
+//   B 計画単位ビュー（一覧の計画単位コードから開いた計画単位を保持し、表示の切替で一覧と行き来する）
+//   C 商流販売店の登録・編集（右ペイン） D 取引制度区分の設定（右ペイン） E 枝番の登録・変更（右ペイン）
+//   F 確認（削除・影響のある保存・未保存の破棄）とトースト
+// ・商流販売店は一次店・三次店・販売店の組が業務キー。計画単位は 販売店・部署・枝番（その他販売店は三次店企業も）で決まり、
+//   取引制度区分は計画単位ごとに期間で持つ。商品分類は計画単位の中で 1 つの商流販売店だけが担当する
+// ・一括アップロードはこの画面に置かない（一括アップロード画面で行う）。全件ダウンロードは一覧の右クリックのエクスポート
+// ・モックのためデータはメモリ上で持ち、操作時点の年月は 2026/11 に固定する（constants.ts の OPERATION_MONTH）
+// ・権限（モック）：参照は全ユーザー、更新はマスタ管理者。参照のみは更新系を非活性で表示する
 
-import { CopyableArea } from '@/components/ui/copyable-area';
-import {
-  buildSearchSummary,
-  formatSummaryValue,
-} from '@/components/ui/search-summary';
-import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { SingleCombobox } from '@/components/ui/single-combobox';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  SEARCH_GRID_CLASS,
-  SEARCH_LABEL_CLASS,
-  TEXT_INPUT_CLASS,
-  CARD_CLASS,
-} from '@/styles/commonStyles';
-import { SearchClearButton } from '@/components/ui/search-clear-button';
-import {
-  GRID_BASE_PROPS,
-  GRID_DEFAULT_COL_DEF,
-  GRID_STATUS_BAR,
-  gridFilterContextMenuItems,
-  useGridColumnState,
-} from '@/components/grid';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FilterModel } from 'ag-grid-community';
+import { toast } from 'sonner';
+import { masterMessage } from '@/utils/common/masterMessages';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { confirmDiscardActivePane } from '@/components/ui/use-exclusive-pane';
+import { useOrgCascadeSearch } from '@/components/ui/use-org-cascade-search';
+import { nowString } from '@/features/master/shared';
+import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
+import { BranchNumberPane } from './components/BranchNumberPane';
+import { EditPane } from './components/EditPane';
+import { ListCard } from './components/ListCard';
+import { MockRoleSwitch, type MockRole } from './components/MockRoleSwitch';
+import { PlanUnitView } from './components/PlanUnitView';
+import {
+  DeleteConfirmDialog,
+  DiscardConfirmDialog,
+  InUseDialog,
+  SaveConfirmDialog,
+} from './components/RetailerDialogs';
+import { SearchCard, type SearchValues } from './components/SearchCard';
+import { TradeSystemPane } from './components/TradeSystemPane';
+import { ViewSwitchBar } from './components/ViewSwitchBar';
+import type {
+  ListCriteria,
+  ListRow,
+  MasterState,
+  ProductClassOwners,
+} from './distributionRetailer.types';
+import {
+  OPERATION_MONTH,
+  SCREEN_MESSAGES,
+  SCREEN_TITLE,
+  VIEW_BASE_MONTH_ID,
+  type MasterView,
+} from './constants';
+import { buildListRows } from './utils';
+import { downloadUploadSheet } from './utilsUploadSheet';
+import { orgCodesOf } from './masterOptions';
+import {
+  INITIAL_OWNERS,
+  INITIAL_PLAN_UNITS,
+  INITIAL_PRIVATE_CODE_CHANNELS,
+  INITIAL_RETAILERS,
+} from '@/mocks/master/distribution-retailer-master/mockData';
+import {
+  activePlanUnitsOf,
+  membersOfPlanUnit,
+  planUnitRangeOf,
+} from './utilsPlanUnit';
+import { useBranchNumbers } from './useBranchNumbers';
+import { useRetailerDelete } from './useRetailerDelete';
+import { useRetailerEditPane } from './useRetailerEditPane';
+import { useTradeSystemPane } from './useTradeSystemPane';
+import { planUnitKeyTextOf } from './utilsView';
 
-interface DistributionRetailerData {
-  id: string;
-  distributionRetailerManager: string; // 商流販売店担当者（部署名／担当者名）
-  retailer: string; // 販売店
-  retailerAccountingOrg: string; // 販売店計上組織
-  tertiaryDepartment: string; // 三次店担当部署
-  tertiaryManager: string; // 三次店担当者
-  tertiaryStore: string; // 三次店
-  primaryStore: string; // 一次店
-  beverageDivision: string; // 飲料事業区分
-  channel: string; // チャネル
-}
-
-// サンプルデータ生成用の基本データ
-const DEPARTMENTS = [
-  '北海道支社営業一部',
-  '北海道支社営業二部',
-  '北海道支社営業三部',
-  '東北支社営業一部',
-  '関東支社営業一部',
-];
-const MANAGERS = [
-  '平山 智己',
-  '二階堂 拓哉',
-  '竹原 幸奈',
-  '田中 太郎',
-  '鈴木 花子',
-  '佐藤 次郎',
-  '山田 花子',
-  '高橋 一郎',
-];
-const RETAILERS = [
-  '21102278:ホーマック',
-  '21102279:コープさっぽろ',
-  '21102280:イオン北海道',
-  '21102281:ツルハドラッグ',
-  '21102282:サツドラ',
-];
-const TERTIARY_STORES = [
-  '10760813:国分北海道株式会社恵庭流通センター',
-  '10760814:国分北海道株式会社札幌流通センター',
-  '10760815:国分北海道株式会社旭川流通センター',
-  '10760816:三菱食品株式会社北海道支社',
-  '10760817:日本アクセス北海道株式会社',
-];
-const PRIMARY_STORES = [
-  '10888833:国分北海道株式会社経理財務部 経理財務課',
-  '10888834:国分北海道株式会社営業企画部',
-  '10888835:三菱食品株式会社営業本部',
-  '10888836:日本アクセス株式会社営業統括部',
-];
-const BEVERAGE_DIVISIONS = ['CA', 'CB', 'CC', 'CD'];
-const CHANNELS = [
-  '全国/DS･HC',
-  '全国/CVS',
-  '全国/SM',
-  '北海道/DS･HC',
-  '北海道/CVS',
-];
-
-// 検索条件の初期値（クリアで戻す値）。未選択（''）＝条件なし（「指定なし」）
-const INITIAL_SEARCH_FILTERS = {
-  department1: 'hokkaido-sales-1',
-  department2: 'hokkaido-sales-1-as',
-  salesRep: 'hirayama-tomoki',
-  channel: '',
+// 検索条件の組織項目の連動（事業場 → 部署 → 営業担当。末端組織は検索条件に置かない）
+const ORG_CASCADE_CONFIG: OrgCascadeConfig = {
+  levels: ['office', 'department', 'salesRep'],
+  labels: { office: '事業場', department: '部署', salesRep: '営業担当' },
+  units: { salesRep: '名' },
 };
 
-// 検索条件の選択肢。value は条件の状態、label は一覧の表示値（絞り込みで突き合わせる）
-const DEPARTMENT1_OPTIONS = [
-  { value: 'hokkaido-sales-1', label: '北海道支社営業一部' },
-  { value: 'hokkaido-sales-2', label: '北海道支社営業二部' },
-  { value: 'hokkaido-sales-3', label: '北海道支社営業三部' },
-];
-const DEPARTMENT2_OPTIONS = [
-  { value: 'hokkaido-sales-1-as', label: '北海道支社営業一部AS' },
-  { value: 'hokkaido-sales-1-bs', label: '北海道支社営業一部BS' },
-];
-const SALES_REP_OPTIONS = [
-  { value: 'hirayama-tomoki', label: '平山 智己' },
-  { value: 'nikaido-takuya', label: '二階堂 拓哉' },
-  { value: 'takehara-yukina', label: '竹原 幸奈' },
-];
-const CHANNEL_OPTIONS = [
-  { value: 'national-ds-hc', label: '全国/DS･HC' },
-  { value: 'national-cvs', label: '全国/CVS' },
-  { value: 'national-sm', label: '全国/SM' },
-  { value: 'hokkaido-ds-hc', label: '北海道/DS･HC' },
-];
+// 検索条件の初期値（クリアで戻す値）。すべて未選択（条件なし）。表示基準月・全期間表示は検索条件の外に持つ
+const INITIAL_SEARCH_VALUES: SearchValues = {
+  retailerCodes: [],
+  tertiaryWholesalerCodes: [],
+  primaryWholesalerCodes: [],
+  channelCodes: [],
+  tradeSystemKeys: [],
+};
 
-// 選択値（value）から一覧の表示値（label）を引く。未選択は ''
-const optionLabel = (
-  options: { value: string; label: string }[],
-  value: string
-) => options.find((option) => option.value === value)?.label ?? '';
+// マスタの初期状態（モックデータ）
+const INITIAL_MASTER: MasterState = {
+  retailers: INITIAL_RETAILERS,
+  planUnits: INITIAL_PLAN_UNITS,
+  ownersByPlanUnit: INITIAL_OWNERS,
+  privateCodeChannels: INITIAL_PRIVATE_CODE_CHANNELS,
+};
 
-// 一覧グリッドの行ID（→ 画面設計標準 4.7）。サンプルデータで採番した id（1〜100）を使う
-const getRowId = (params: GetRowIdParams<DistributionRetailerData>) =>
-  params.data.id;
-
-// 100行のサンプルデータ生成関数
-function generateSampleData(): DistributionRetailerData[] {
-  const data: DistributionRetailerData[] = [];
-
-  // 1行目は指定されたデータ
-  data.push({
-    id: '1',
-    distributionRetailerManager: '北海道支社営業一部／平山 智己',
-    retailer: '21102278:ホーマック',
-    retailerAccountingOrg: '北海道支社営業一部',
-    tertiaryDepartment: '北海道支社営業二部',
-    tertiaryManager: '二階堂 拓哉',
-    tertiaryStore: '10760813:国分北海道株式会社恵庭流通センター',
-    primaryStore: '10888833:国分北海道株式会社経理財務部 経理財務課',
-    beverageDivision: 'CA',
-    channel: '全国/DS･HC',
-  });
-
-  // 2行目以降の99行を生成
-  for (let i = 2; i <= 100; i++) {
-    const deptIndex = (i - 1) % DEPARTMENTS.length;
-    const managerIndex = (i - 1) % MANAGERS.length;
-    const retailerIndex = (i - 1) % RETAILERS.length;
-    const tertiaryIndex = (i - 1) % TERTIARY_STORES.length;
-    const primaryIndex = (i - 1) % PRIMARY_STORES.length;
-    const beverageIndex = (i - 1) % BEVERAGE_DIVISIONS.length;
-    const channelIndex = (i - 1) % CHANNELS.length;
-
-    data.push({
-      id: String(i),
-      distributionRetailerManager: `${DEPARTMENTS[deptIndex]}／${MANAGERS[managerIndex]}`,
-      retailer: RETAILERS[retailerIndex],
-      retailerAccountingOrg: DEPARTMENTS[deptIndex],
-      tertiaryDepartment: DEPARTMENTS[(deptIndex + 1) % DEPARTMENTS.length],
-      tertiaryManager: MANAGERS[(managerIndex + 1) % MANAGERS.length],
-      tertiaryStore: TERTIARY_STORES[tertiaryIndex],
-      primaryStore: PRIMARY_STORES[primaryIndex],
-      beverageDivision: BEVERAGE_DIVISIONS[beverageIndex],
-      channel: CHANNELS[channelIndex],
-    });
-  }
-
-  return data;
-}
+// 組織項目の選択値をつないで持つときの区切り
+const ORG_KEY_SEPARATOR = ',';
+const splitOrgKey = (key: string): string[] =>
+  key ? key.split(ORG_KEY_SEPARATOR) : [];
 
 export default function DistributionRetailerMaster() {
-  // 画面の切り替え（→ ui/use-app-navigation）
-  const navigate = useAppNavigation();
-  const [isOpen, setIsOpen] = useState(true);
+  const [master, setMaster] = useState<MasterState>(INITIAL_MASTER);
+  const { branchNumbers, handleBranchNumberAdd, handleBranchNumberRename } =
+    useBranchNumbers();
+  const [role, setRole] = useState<MockRole>('maintainer');
+  const canEdit = role === 'maintainer';
 
-  // 検索条件の状態管理。リアルタイム検索とし、この状態を直接 filteredData の絞り込み条件に用いる
-  //（検索ボタンは設けない。画面設計標準 3.2）
-  const [department1, setDepartment1] = useState(
-    INITIAL_SEARCH_FILTERS.department1
+  // 表示の切替（一覧／計画単位ビュー）と、保持している計画単位（計画単位ビューは 1 つ。開き直すと置き換える）
+  const [activeView, setActiveView] = useState<MasterView>('list');
+  const [heldPlanUnitCode, setHeldPlanUnitCode] = useState<string | null>(null);
+  // 表示基準月・全期間表示（一覧と計画単位ビューで同じ値。タブを切り替えても続く）
+  const [viewMonth, setViewMonth] = useState(OPERATION_MONTH);
+  const [isAllPeriods, setIsAllPeriods] = useState(false);
+  // 計画単位ビューに保存していない商品分類の変更があるか（一覧へ切り替えるときの破棄の確認に使う）
+  const [isPlanUnitDirty, setIsPlanUnitDirty] = useState(false);
+  const [isViewDiscardOpen, setIsViewDiscardOpen] = useState(false);
+
+  // 検索条件（検索ボタンは無く、変えるたびに一覧を絞り込む）
+  const [searchValues, setSearchValues] = useState<SearchValues>(
+    INITIAL_SEARCH_VALUES
   );
-  const [department2, setDepartment2] = useState(
-    INITIAL_SEARCH_FILTERS.department2
-  );
-  const [salesRep, setSalesRep] = useState(INITIAL_SEARCH_FILTERS.salesRep);
-  const [channel, setChannel] = useState(INITIAL_SEARCH_FILTERS.channel);
-  // const [retailer, setRetailer] = useState(""); // 未使用のため削除
+  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG);
+  // 一覧の列フィルター（計画単位ビューから一覧へ切り替えたときに戻す）
+  const listFilterModelRef = useRef<FilterModel | null>(null);
 
-  // アップロード用の状態管理
-  const [selectedFileName, setSelectedFileName] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // E 枝番ペイン
+  const [isBranchNumberPaneOpen, setIsBranchNumberPaneOpen] = useState(false);
 
-  // サンプルデータ（100行）
-  const [rowData] = useState<DistributionRetailerData[]>(generateSampleData());
+  // 計画単位ビューを、確認を出さずに開く（右ペインを閉じ、計画単位を保持して計画単位ビューを選ぶ）
+  const showPlanUnitView = useCallback((planUnitCode: string) => {
+    setIsBranchNumberPaneOpen(false);
+    setHeldPlanUnitCode(planUnitCode);
+    setActiveView('planUnit');
+  }, []);
 
-  // 検索条件で絞り込んだ一覧（未選択の条件は絞り込まない）。
-  // 部署1・営業担当者は商流販売店担当者（部署名／担当者名）と、チャネルはチャネルと完全一致で突き合わせる。
-  // ※部署2（AS/BS）はサンプルデータに対応する項目が無いため絞り込まない
-  const filteredData = useMemo(() => {
-    const departmentLabel = optionLabel(DEPARTMENT1_OPTIONS, department1);
-    const salesRepLabel = optionLabel(SALES_REP_OPTIONS, salesRep);
-    const channelLabel = optionLabel(CHANNEL_OPTIONS, channel);
-    return rowData.filter((row) => {
-      const [managerDepartment, managerName] =
-        row.distributionRetailerManager.split('／');
-      if (departmentLabel && managerDepartment !== departmentLabel)
-        return false;
-      if (salesRepLabel && managerName !== salesRepLabel) return false;
-      if (channelLabel && row.channel !== channelLabel) return false;
-      return true;
+  // C 登録・編集ペイン（「登録して／更新して計画単位ビューへ」は保存の後にペインを閉じてから開く）
+  const editPane = useRetailerEditPane({
+    master,
+    setMaster,
+    baseMonth: viewMonth,
+    isAllPeriods,
+    onShowPlanUnit: showPlanUnitView,
+  });
+  const { closeEditPane } = editPane;
+
+  // 画面を開いたとき、表示基準月へフォーカスする（権限切替より先に当てる）
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(VIEW_BASE_MONTH_ID)?.focus();
     });
-  }, [rowData, department1, salesRep, channel]);
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
-  const handleDetail = useCallback(
-    (_data: DistributionRetailerData) => {
-      // 商流販売店マスタ詳細画面に遷移
-      navigate('distribution-retailer-detail');
-    },
-    [navigate]
+  // ---- 一覧 ----
+  // 組織項目の選択値は毎回新しい配列で返るため、文字列にして変化を見る（一覧の行を作り直しすぎない）
+  const officeKey = org.values('office').join(ORG_KEY_SEPARATOR);
+  const departmentKey = org.values('department').join(ORG_KEY_SEPARATOR);
+  const salesRepKey = org.values('salesRep').join(ORG_KEY_SEPARATOR);
+  const criteria = useMemo<ListCriteria>(
+    () => ({
+      ...searchValues,
+      baseMonth: viewMonth,
+      isAllPeriods,
+      officeCodes: orgCodesOf('office', splitOrgKey(officeKey)),
+      departmentCodes: orgCodesOf('department', splitOrgKey(departmentKey)),
+      salesRepCodes: orgCodesOf('salesRep', splitOrgKey(salesRepKey)),
+    }),
+    [
+      searchValues,
+      viewMonth,
+      isAllPeriods,
+      officeKey,
+      departmentKey,
+      salesRepKey,
+    ]
+  );
+  const listRows = useMemo(
+    () => buildListRows(master, branchNumbers, criteria),
+    [master, branchNumbers, criteria]
   );
 
-  // 詳細ボタンレンダラー（列定義の useMemo で使うため、描画のたびに作り直さない）
-  const DetailButtonRenderer = useCallback(
-    (props: any) => (
-      <div className="flex items-center h-full">
-        <button
-          className="px-4 py-1 rounded-full bg-white text-blue-600 border-2 border-blue-600 font-medium hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm whitespace-nowrap"
-          onClick={() => handleDetail(props.data)}
-          aria-label="編集"
-        >
-          編集
-        </button>
-      </div>
-    ),
-    [handleDetail]
+  const handleSearchChange = (patch: Partial<SearchValues>) =>
+    setSearchValues((values) => ({ ...values, ...patch }));
+  // クリア：検索条件だけを未選択に戻す（表示基準月・全期間表示・列フィルタ・並べ替えは変えない）
+  const handleSearchClear = () => {
+    setSearchValues(INITIAL_SEARCH_VALUES);
+    org.reset();
+  };
+
+  // F 削除の確認・削除できないことの知らせ（削除した商流販売店を編集ペインで開いていたら閉じる）
+  const retailerDelete = useRetailerDelete({
+    master,
+    setMaster,
+    onDeleted: (id) => {
+      if (editPane.editingId === id) closeEditPane();
+    },
+  });
+
+  // ---- B 計画単位ビュー ----
+  // 保持している計画単位（論理削除した計画単位〔構成する商流販売店が 0 件になった。決定 Q-14〕は開けない）
+  const heldPlanUnit = heldPlanUnitCode
+    ? activePlanUnitsOf(master.planUnits).find(
+        (u) => u.code === heldPlanUnitCode
+      )
+    : undefined;
+  const heldMembers = useMemo(
+    () =>
+      heldPlanUnit ? membersOfPlanUnit(master.retailers, heldPlanUnit) : [],
+    [master.retailers, heldPlanUnit]
   );
+  const heldUnitRange = useMemo(
+    () => planUnitRangeOf(heldMembers),
+    [heldMembers]
+  );
+  const heldOwners = useMemo<ProductClassOwners>(
+    () =>
+      heldPlanUnitCode ? (master.ownersByPlanUnit[heldPlanUnitCode] ?? {}) : {},
+    [master.ownersByPlanUnit, heldPlanUnitCode]
+  );
+  // 保持している計画単位が論理削除されたら、保持を外して「計画単位ビュー」を押せない状態に戻す（知らせは出さない）
+  const isHeldPlanUnitLost = heldPlanUnitCode !== null && !heldPlanUnit;
+  useEffect(() => {
+    if (!isHeldPlanUnitLost) return;
+    setHeldPlanUnitCode(null);
+    setActiveView('list');
+  }, [isHeldPlanUnitLost]);
 
-  // 検索条件を初期値へ戻す（一覧は条件に合わせて即時に絞り込み直される）
-  // 検索条件を折り畳んだときに見出しの行へ出す要約（値が入っている項目だけ。UI/UX UX-024）
-  const searchSummary = buildSearchSummary([
-    {
-      label: '部署1',
-      value: formatSummaryValue(department1, DEPARTMENT1_OPTIONS),
-    },
-    {
-      label: '部署2',
-      value: formatSummaryValue(department2, DEPARTMENT2_OPTIONS),
-    },
-    {
-      label: '営業担当者',
-      value: formatSummaryValue(salesRep, SALES_REP_OPTIONS),
-    },
-    { label: 'チャネル', value: formatSummaryValue(channel, CHANNEL_OPTIONS) },
-  ]);
+  // D 取引制度区分の設定ペイン
+  const tradeSystemPane = useTradeSystemPane({
+    setMaster,
+    planUnit: heldPlanUnit,
+    unitRange: heldUnitRange,
+  });
+  const { closeTradeSystemPane } = tradeSystemPane;
 
-  const handleClear = () => {
-    setDepartment1(INITIAL_SEARCH_FILTERS.department1);
-    setDepartment2(INITIAL_SEARCH_FILTERS.department2);
-    setSalesRep(INITIAL_SEARCH_FILTERS.salesRep);
-    setChannel(INITIAL_SEARCH_FILTERS.channel);
+  // 一覧の計画単位コード・商品分類のセルから計画単位ビューを開く。
+  // 開いている右ペインに未保存の入力があれば、破棄を確認してから切り替える
+  const openPlanUnitView = useCallback(
+    async (planUnitCode: string) => {
+      if (!(await confirmDiscardActivePane())) return;
+      closeEditPane();
+      showPlanUnitView(planUnitCode);
+    },
+    [closeEditPane, showPlanUnitView]
+  );
+  // 「商流販売店一覧」へ切り替える（取引制度区分設定ペインを閉じる。保持している計画単位は残す）
+  const showListView = () => {
+    closeTradeSystemPane();
+    setIsPlanUnitDirty(false);
+    setActiveView('list');
+  };
+  // 保存していない商品分類の変更の破棄の確認で「破棄」を押したとき
+  const handleViewDiscardConfirm = () => showListView();
+  // 表示の切替を押したとき
+  const handleSelectView = async (view: MasterView) => {
+    if (view === activeView) return;
+    if (view === 'planUnit') {
+      // 一覧から：右ペインの未保存の入力を確かめて閉じ、保持している計画単位を最新のデータで出す
+      if (!heldPlanUnit) return;
+      void openPlanUnitView(heldPlanUnit.code);
+      return;
+    }
+    // 計画単位ビューから：取引制度区分設定ペインの入力 → 保存していない商品分類の変更 の順に破棄を確かめる
+    if (!(await confirmDiscardActivePane())) return;
+    if (isPlanUnitDirty) setIsViewDiscardOpen(true);
+    else showListView();
   };
 
-  const handleRetailerSelect = () => {
-    // TODO: 販売店選択（未実装）
+  const handleSaveOwners = (owners: ProductClassOwners) => {
+    if (!heldPlanUnitCode) return;
+    setMaster((current) => ({
+      ...current,
+      ownersByPlanUnit: {
+        ...current.ownersByPlanUnit,
+        [heldPlanUnitCode]: owners,
+      },
+    }));
+    toast.success(SCREEN_MESSAGES.productClassSaved);
   };
 
-  const handleFileUpload = () => {
-    const fileInput = fileInputRef.current;
-    if (fileInput && fileInput.files && fileInput.files.length > 0) {
-      setSelectedFileName(fileInput.files[0].name);
+  // アップロード用シート：一覧に出ている行（列フィルタ・並べ替えの後）を、現在の値で出す
+  const handleDownloadUploadSheet = (rows: ListRow[]) => {
+    const fileName = downloadUploadSheet(
+      rows,
+      master.retailers,
+      SCREEN_TITLE,
+      nowString().replace(/[/ :]/g, '')
+    );
+    toast.success(
+      masterMessage('MSG-S-004', `アップロード用シート（${fileName}）`)
+    );
+  };
+
+  // 権限（モック）の切替。参照のみに切り替えたら、右ペイン（登録・編集、取引制度区分、枝番）を閉じる
+  const handleRoleChange = (nextRole: MockRole) => {
+    setRole(nextRole);
+    if (nextRole === 'viewer') {
+      closeEditPane();
+      closeTradeSystemPane();
+      setIsBranchNumberPaneOpen(false);
     }
   };
 
-  // AG Grid列定義
-  const columnDefs: ColDef<DistributionRetailerData>[] = useMemo(
-    () => [
-      {
-        headerName: '',
-        // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
-        suppressColumnsToolPanel: true,
-        // 操作列（行のデータを持たない）のため field ではなく colId
-        colId: 'detail',
-        width: 64,
-        cellRenderer: DetailButtonRenderer,
-        sortable: false,
-        filter: false,
-        suppressMovable: true,
-        resizable: false,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '商流販売店担当者',
-        field: 'distributionRetailerManager',
-        width: 160,
-        wrapText: true,
-        autoHeight: true,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '販売店',
-        field: 'retailer',
-        width: 144,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '販売店計上組織',
-        field: 'retailerAccountingOrg',
-        width: 128,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '三次店担当部署',
-        field: 'tertiaryDepartment',
-        width: 128,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '三次店担当者',
-        field: 'tertiaryManager',
-        width: 96,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '三次店',
-        field: 'tertiaryStore',
-        width: 224,
-        wrapText: true,
-        autoHeight: true,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '一次店',
-        field: 'primaryStore',
-        width: 224,
-        wrapText: true,
-        autoHeight: true,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: '飲料事業区分',
-        field: 'beverageDivision',
-        width: 96,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-      {
-        headerName: 'チャネル',
-        field: 'channel',
-        width: 112,
-        cellStyle: {
-          justifyContent: 'flex-start',
-          paddingLeft: '0.5rem',
-        },
-      },
-    ],
-    [DetailButtonRenderer]
-  );
+  const isPlanUnitShown = activeView === 'planUnit' && heldPlanUnit;
 
-  // defaultColDef設定（共通の既定列設定。見出しのフィルタボタンは出さず、フィルタは右クリックで開く）
-  const defaultColDef = useMemo<ColDef<DistributionRetailerData>>(
-    () => ({
-      // 共通の既定（行の型を持たない ColDef）を、この表の行の型の列設定として混ぜる
-      ...(GRID_DEFAULT_COL_DEF as ColDef<DistributionRetailerData>),
-      cellClass: 'cell-center',
-    }),
-    []
-  );
-
-  // 列幅・並び・ソートの状態を保存／復元する（→ 02 §7 列状態の永続化）
-  const retailerGridColumnStateProps = useGridColumnState(
-    '商流販売店マスタ.一覧.columnState'
-  );
+  // 一覧と計画単位ビューは同じ外枠。画面側に縦スクロールを出さず、グリッドの中だけをスクロールさせる
   return (
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
-        {/* 画面名はヘッダー（システム名の右）に表示する */}
-        <ScreenTitle title="商流販売店マスタ一覧" />
-        {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
-        <CopyableArea className="shrink-0">
-          <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
-            open={isOpen}
-            onOpenChange={setIsOpen}
-            // 画面が低くてもグリッドに押しつぶされないよう縮めない
-            className="shrink-0"
-            // クリアはヘッダーバーに置く（検索はリアルタイムのため検索ボタンは設けない）
-            headerActions={<SearchClearButton onClick={handleClear} />}
-            collapsedSummary={searchSummary || undefined}
-          >
-            <div className="px-4 py-1.5">
-              {/* 一覧画面の検索条件は全画面共通の5列（→ 05 一覧画面の検索条件） */}
-              <div className={SEARCH_GRID_CLASS}>
-                {/* 部署1 */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="search-department1"
-                    className={SEARCH_LABEL_CLASS}
-                  >
-                    部署1
-                  </label>
-                  <SingleCombobox
-                    id="search-department1"
-                    className="flex-1 min-w-0"
-                    options={DEPARTMENT1_OPTIONS}
-                    value={department1}
-                    onChange={setDepartment1}
-                    placeholder="指定なし"
-                    clearable
-                    searchable={false}
-                  />
-                </div>
-                {/* 部署2 */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="search-department2"
-                    className={SEARCH_LABEL_CLASS}
-                  >
-                    部署2
-                  </label>
-                  <SingleCombobox
-                    id="search-department2"
-                    className="flex-1 min-w-0"
-                    options={DEPARTMENT2_OPTIONS}
-                    value={department2}
-                    onChange={setDepartment2}
-                    placeholder="指定なし"
-                    clearable
-                    searchable={false}
-                  />
-                </div>
-                {/* 営業担当者 */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="search-sales-rep"
-                    className={SEARCH_LABEL_CLASS}
-                  >
-                    営業担当者
-                  </label>
-                  <SingleCombobox
-                    id="search-sales-rep"
-                    className="flex-1 min-w-0"
-                    options={SALES_REP_OPTIONS}
-                    value={salesRep}
-                    onChange={setSalesRep}
-                    placeholder="指定なし"
-                    clearable
-                    searchable={false}
-                  />
-                </div>
-                {/* チャネル */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="search-channel"
-                    className={SEARCH_LABEL_CLASS}
-                  >
-                    チャネル
-                  </label>
-                  <SingleCombobox
-                    id="search-channel"
-                    className="flex-1 min-w-0"
-                    // 未選択＝「指定なし」（条件なし）。「全て」の選択肢は持たない（→ 02 §9）
-                    options={CHANNEL_OPTIONS}
-                    value={channel}
-                    onChange={setChannel}
-                    placeholder="指定なし"
-                    clearable
-                    searchable={false}
-                  />
-                </div>
-
-                {/* 販売店（選択ペインは未実装） */}
-                <div className="flex items-center gap-2">
-                  <span className={SEARCH_LABEL_CLASS}>販売店</span>
-                  <button
-                    className="px-4 py-1 rounded-full bg-white text-blue-600 border-2 border-blue-600 font-medium hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm whitespace-nowrap"
-                    onClick={handleRetailerSelect}
-                    aria-label="販売店選択"
-                  >
-                    選択
-                  </button>
-                </div>
-              </div>
-            </div>
-          </CollapsibleCard>
-        </CopyableArea>
-
-        {/* 一覧カード（fillParent でページの余り高さいっぱいまで広げ、折り畳み時は下限を外してヘッダーのみの高さへ戻す） */}
-        <CollapsibleCard
-          title="商流販売店マスタ一覧"
-          fillParent
-          className="data-[state=open]:min-h-95"
-          contentClassName="p-2 flex flex-col flex-1 min-h-0"
-        >
-          <div className="flex-1 min-h-0 w-full">
-            <AgGridReact<DistributionRetailerData>
-              {...retailerGridColumnStateProps}
-              {...GRID_BASE_PROPS}
-              rowData={filteredData}
-              columnDefs={columnDefs}
-              defaultColDef={defaultColDef}
-              getRowId={getRowId}
-              getContextMenuItems={gridFilterContextMenuItems}
-              domLayout="normal"
-              rowSelection={{
-                mode: 'multiRow',
-                checkboxes: false,
-                headerCheckbox: false,
-                enableClickSelection: false,
-              }}
-              animateRows={true}
-              statusBar={GRID_STATUS_BAR}
-            />
-          </div>
-        </CollapsibleCard>
-
-        {/* 商流販売店マスタ アップロードセクション */}
-        <div className={`${CARD_CLASS} shrink-0 overflow-hidden`}>
-          {/* タイトルヘッダー */}
-          <div className="bg-white px-3 pt-2 pb-4 card-header-accent">
-            <span className="text-gray-900 font-bold text-lg">
-              商流販売店マスタ アップロード
-            </span>
-          </div>
-
-          {/* アップロードコンテンツ */}
-          <div className="p-4">
-            <div className="flex items-center gap-2">
-              {/* ファイル名表示領域と参照ボタン（連結） */}
-              <div className="flex items-center">
-                <Input
-                  type="text"
-                  value={selectedFileName}
-                  readOnly
-                  aria-label="選択したファイル名"
-                  placeholder=""
-                  className={`${TEXT_INPUT_CLASS} w-100 text-gray-900 border-r-0 rounded-r-none`}
-                />
-                <Button
-                  variant="outline"
-                  className="h-8 border-gray-400 text-gray-700 hover:bg-gray-50 rounded-l-none border-l"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  参照…
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".csv,.xlsx,.xls"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files.length > 0) {
-                      setSelectedFileName(e.target.files[0].name);
-                    }
-                  }}
-                />
-              </div>
-
-              {/* アップロードボタン */}
-              <Button
-                className="bg-blue-500 hover:bg-blue-600 text-white py-6 rounded-lg"
-                onClick={handleFileUpload}
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                アップロード
-              </Button>
-            </div>
-          </div>
-        </div>
+      {/* 画面名はヘッダー（システム名の右）に表示する */}
+      <ScreenTitle title={SCREEN_TITLE} />
+      {/* 本文の 1 行目（どちらの表示でも同じ位置・同じ高さ） */}
+      <div className="px-6 pt-3 shrink-0">
+        <ViewSwitchBar
+          activeView={isPlanUnitShown ? 'planUnit' : 'list'}
+          canOpenPlanUnit={heldPlanUnit !== undefined}
+          onSelectView={handleSelectView}
+          baseMonth={viewMonth}
+          onBaseMonthChange={setViewMonth}
+          isAllPeriods={isAllPeriods}
+          onAllPeriodsChange={setIsAllPeriods}
+          rightSlot={<MockRoleSwitch role={role} onChange={handleRoleChange} />}
+        />
       </div>
+      {isPlanUnitShown && (
+        <PlanUnitView
+          planUnit={heldPlanUnit}
+          members={heldMembers}
+          branchNumbers={branchNumbers}
+          savedOwners={heldOwners}
+          previewPeriods={tradeSystemPane.previewPeriods}
+          baseMonth={viewMonth}
+          isAllPeriods={isAllPeriods}
+          canEdit={canEdit}
+          onBaseMonthChange={setViewMonth}
+          onOpenTradeSystemPane={tradeSystemPane.handleOpenTradeSystemPane}
+          onSaveOwners={handleSaveOwners}
+          onDirtyChange={setIsPlanUnitDirty}
+        />
+      )}
+      {/* 計画単位ビューの間も検索条件カードは消さずに隠す（タブで一覧へ戻っても開閉が続くように。点検の No.9）。
+          共通部品の CollapsibleCard は、閉じた状態で作り直すと中身が見えたままになるため、作り直さない */}
+      <div
+        className={
+          isPlanUnitShown ? 'hidden' : 'px-6 pb-3 flex-1 min-h-0 flex flex-col'
+        }
+      >
+        <SearchCard
+          values={searchValues}
+          org={org}
+          onChange={handleSearchChange}
+          onClear={handleSearchClear}
+        />
+        {!isPlanUnitShown && (
+          <ListCard
+            rows={listRows}
+            canEdit={canEdit}
+            filterModelRef={listFilterModelRef}
+            onCreate={editPane.handleCreate}
+            onEdit={editPane.handleEdit}
+            onDelete={retailerDelete.handleDeleteRequest}
+            onOpenPlanUnit={openPlanUnitView}
+            onOpenBranchNumbers={() => setIsBranchNumberPaneOpen(true)}
+            onDownloadUploadSheet={handleDownloadUploadSheet}
+          />
+        )}
+      </div>
+
+      <EditPane
+        open={editPane.isEditPaneOpen}
+        mode={editPane.paneMode}
+        draft={editPane.draft}
+        dirty={editPane.isPaneDirty}
+        errors={editPane.paneErrors}
+        original={editPane.original}
+        privateCodeChannels={master.privateCodeChannels}
+        branchNumbers={branchNumbers}
+        impact={editPane.impact}
+        onChange={editPane.handleDraftChange}
+        onSubmit={editPane.handleSubmit}
+        onClose={closeEditPane}
+      />
+
+      <TradeSystemPane
+        open={tradeSystemPane.isTradeSystemPaneOpen}
+        planUnit={heldPlanUnit ?? null}
+        planUnitKeyText={
+          heldPlanUnit ? planUnitKeyTextOf(heldPlanUnit, branchNumbers) : ''
+        }
+        unitRange={heldUnitRange}
+        memberCount={heldMembers.length}
+        rows={tradeSystemPane.periodRows}
+        dirty={tradeSystemPane.isPeriodDirty}
+        errors={tradeSystemPane.periodErrors}
+        onRowsChange={tradeSystemPane.setPeriodRows}
+        onSubmit={tradeSystemPane.handleTradeSystemSubmit}
+        onClose={closeTradeSystemPane}
+      />
+
+      <BranchNumberPane
+        open={isBranchNumberPaneOpen}
+        branchNumbers={branchNumbers}
+        retailers={master.retailers}
+        canEdit={canEdit}
+        onAdd={handleBranchNumberAdd}
+        onRename={handleBranchNumberRename}
+        onClose={() => setIsBranchNumberPaneOpen(false)}
+      />
+
+      <DeleteConfirmDialog
+        open={retailerDelete.deleteTarget !== undefined}
+        title={retailerDelete.deleteTitle}
+        lines={retailerDelete.deleteLines}
+        onClose={retailerDelete.closeDeleteConfirm}
+        onConfirm={retailerDelete.handleDeleteConfirm}
+      />
+      <InUseDialog
+        target={retailerDelete.inUseTarget}
+        onClose={retailerDelete.closeInUse}
+      />
+      <SaveConfirmDialog
+        open={editPane.pendingSave !== null}
+        actionLabel={editPane.actionLabel}
+        lines={editPane.confirmLines}
+        onClose={() => editPane.setPendingSave(null)}
+        onConfirm={() =>
+          editPane.commitSave(
+            editPane.pendingSave?.isPlanUnitOpenedAfter === true
+          )
+        }
+      />
+      <DiscardConfirmDialog
+        open={isViewDiscardOpen}
+        onClose={() => setIsViewDiscardOpen(false)}
+        onConfirm={handleViewDiscardConfirm}
+      />
     </div>
   );
 }

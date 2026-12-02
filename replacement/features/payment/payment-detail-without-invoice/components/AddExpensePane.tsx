@@ -1,8 +1,9 @@
 // 拡売費の「明細追加」ペイン（右ペインの本文）。
 // 項目・並び・活性/非活性は拡売費一覧（PaymentNonProductExpensePane）の列にそろえる。
 //   活性  … グリッドで編集できる列（卸からの請求名称〜摘要2（社外用）・税区分）
-//   非活性… グリッドで編集できない列（自動採番・自動算出・画面の基本情報の参照表示・
-//           分割先の枝番行でだけ入力する列）
+//   非活性… グリッドで編集できない列（自動採番・画面の基本情報の参照表示）
+// 追加後に自動算出する列（請求－支払：差額）と分割先の枝番行でだけ入力する列（負担金額）は、
+// 縦のスクロールを減らすため出さない（UI/UX UX-174・#57＝梶田案）
 // 管理区分／管理コード／施策区分／施策コードは、グリッドと同じくコード列と名称列の
 // 両方を項目として並べる。8項目とも活性（選択可）で、どれを選んでも対になる項目へ
 // 同じ値を反映し、区分を選ぶとコードの候補をその区分に属するものだけへ絞り込む
@@ -93,9 +94,6 @@ const EMPTY_FORM: ExpenseFormValues = {
   billNo: '',
   billPage: '',
 };
-
-const BRANCH_ONLY_HINT = '分割先の行で入力';
-const AUTO_CALC_HINT = '追加後に自動算出';
 
 export const AddExpensePane = forwardRef<
   AddExpensePaneHandle,
@@ -215,7 +213,7 @@ export const AddExpensePane = forwardRef<
   }));
 
   return (
-    <div className="space-y-5 bg-white p-4">
+    <div className="space-y-3 bg-white">
       <FieldGroup title="明細">
         <ReadOnlyField id="add-exp-no" label="No." hint="追加時に自動採番" />
         <ReadOnlyField
@@ -267,18 +265,10 @@ export const AddExpensePane = forwardRef<
           onChange={(v) => set('payAmount', v)}
           numeric
           maxFractionDigits={0}
-          placeholder="未入力なら請求金額を初期表示"
+          placeholder="空欄なら請求金額"
         />
-        <ReadOnlyField
-          id="add-exp-split-amount"
-          label="負担金額"
-          hint={BRANCH_ONLY_HINT}
-        />
-        <ReadOnlyField
-          id="add-exp-bill-pay-diff"
-          label="請求－支払：差額"
-          hint={AUTO_CALC_HINT}
-        />
+        {/* 負担金額（分割先の行で入力）と請求－支払：差額（追加後に自動算出）は、ここでは入力できず
+            一覧で見えるため出さない（縦のスクロールを減らす。UI/UX UX-174・#57＝梶田案） */}
         <SelectField
           id="add-exp-match-type"
           label="照合支払区分"

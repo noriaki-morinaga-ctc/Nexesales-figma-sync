@@ -57,7 +57,7 @@ import {
   PlanReferencePeriodField,
   usePlanReferencePeriod,
 } from '@/features/sales-plan/shared/plan-detail/PlanReferenceTable';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 
 // 未入力の必須項目名を列挙してトースト文言にする。
 const requiredMsg = (fields: string[]): string =>
@@ -294,7 +294,7 @@ export default function PromotionCostPlanUnlinked() {
           className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
         >
           <div className="flex flex-wrap gap-3 justify-between">
-            <div>
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-outline"
@@ -304,20 +304,19 @@ export default function PromotionCostPlanUnlinked() {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* コメント欄（支払詳細(追加口請求書有)と同一の複数行テキストエリア） */}
-              <FooterCommentField
-                id="sales-plan-no-link-comment"
-                value={commentInput}
-                onChange={setCommentInput}
-                onOpenHistory={() =>
+              {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+              <FooterCommentButton
+                hasDraft={commentInput.trim() !== ''}
+                isOpen={isCommentHistoryPaneShown}
+                onClick={() =>
                   togglePane(isCommentHistoryPaneShown, () =>
                     setIsCommentHistoryPaneShown(true)
                   )
                 }
               />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
@@ -337,10 +336,10 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => toast.success('計画を引き戻しました。')}
+                onClick={() => toast.success('計画を取り戻しました。')}
               >
                 <CornerUpLeft className="h-4 w-4" />
-                引戻し
+                取戻し
               </button>
               <button
                 type="button"
@@ -515,6 +514,12 @@ export default function PromotionCostPlanUnlinked() {
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
         items={COMMENT_HISTORY_DATA}
+        draft={{
+          userName: CURRENT_USER_NAME,
+          id: 'sales-plan-no-link-comment',
+          value: commentInput,
+          onChange: setCommentInput,
+        }}
       />
     </div>
   );

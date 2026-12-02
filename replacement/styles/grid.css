@@ -348,6 +348,13 @@
   color: var(--color-gray-400);
 }
 
+/* マイナスの値（▲）の赤字（→ 02 §7「マイナスの表記」・UX-160）。
+   GRID_DEFAULT_COL_DEF の cellClassRules('cell-negative') が付与する。
+   区切り行・補助の行の文字色（cellStyle・画面の <style>）よりマイナスの赤を優先するため !important。 */
+.ag-cell.cell-negative {
+  color: var(--grid-over-text) !important;
+}
+
 /* ============================================
    ヘッダーの寄せ（全グリッド左寄せ。画面で寄せを指定しない → 02 §7）
    ============================================ */
@@ -374,6 +381,13 @@
 /* ============================================
    画面専用（特定の画面だけで使うグリッドの指定）
    ============================================ */
+
+/* 商流販売店マスタ（計画単位ビュー）：商品分類のチェックボックスを列の中央に置く。
+   AG Grid 公式のチェックボックスのセルは flex の枠（.ag-checkbox-cell）で描かれるため、
+   セルの寄せ（cell-center＝text-align）だけでは寄らない。枠の中身を中央に寄せる。 */
+.plan-unit-class-grid .ag-cell.cell-center .ag-checkbox-cell {
+  justify-content: center;
+}
 
 /* ============================================
    販売計画一覧グリッド専用スタイル
@@ -630,4 +644,60 @@
 .ag-cell.cell-pulldown.ag-cell-inline-editing::after,
 .ag-cell.cell-pulldown.ag-cell-popup-editing::after {
   display: none;
+}
+
+/* ============================================
+   分割のまとまり（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
+   No. 列の左端の帯（親＝濃い青・枝番＝薄い青）、枝番の No. は「└」で字下げ、
+   開いている分割の親行の上と最後の枝番行の下に太い線（splitNoCellClassRules・splitGroupRowClassRules）。
+   行ホバーの線（セルの box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
+   ============================================ */
+/* 帯は背景の画像で描く（セルの背景色〈cellStyle〉・行ホバーの線〈box-shadow〉とぶつからない） */
+.ag-cell.cell-split-parent,
+.ag-cell.cell-split-branch {
+  background-repeat: no-repeat;
+  padding-left: 0.75rem;
+}
+.ag-cell.cell-split-parent {
+  background-image: linear-gradient(
+    to right,
+    var(--grid-split-parent-band) 0.25rem,
+    transparent 0.25rem
+  );
+}
+.ag-cell.cell-split-branch {
+  background-image: linear-gradient(
+    to right,
+    var(--grid-split-branch-band) 0.25rem,
+    transparent 0.25rem
+  );
+}
+/* 枝番の「└」は文字を使わず左と下の線で描く（content に記号を書くと Figma Make で文字化けする → 08 css-content-ascii） */
+.ag-cell.cell-split-branch::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.625rem;
+  margin-left: 0.25rem;
+  margin-right: 0.25rem;
+  vertical-align: 0.25rem;
+  border-left: 0.125rem solid var(--grid-split-parent-band);
+  border-bottom: 0.125rem solid var(--grid-split-parent-band);
+}
+.ag-row.row-split-start::before,
+.ag-row.row-split-end::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.1875rem;
+  background-color: var(--grid-split-group-line);
+  z-index: 2;
+  pointer-events: none;
+}
+.ag-row.row-split-start::before {
+  top: 0;
+}
+.ag-row.row-split-end::after {
+  bottom: 0;
 }

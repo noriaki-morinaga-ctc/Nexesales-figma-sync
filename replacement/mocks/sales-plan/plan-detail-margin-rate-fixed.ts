@@ -27,11 +27,15 @@ const priceOf = (value: unknown): string =>
 const isAddedByEdi = (row: ProductData): boolean =>
   row.ediMatchStatus === 'added';
 
+// 閾値内で反映した行か（補足8-6。EDI納価・内訳は題材の行に入っている）
+const isThresholdReflected = (row: ProductData): boolean =>
+  row.ediMatchStatus === 'threshold';
+
 // 計画行に、自動で反映済みの実販EDI（EDI納価・突合の状態「自動」）を付ける。
-// 反映していない行のEDI納価は空欄にする。実販EDIの反映で追加された行はそのまま。
+// 反映していない行のEDI納価は空欄にする。実販EDIの反映で追加された行・閾値内で反映した行はそのまま。
 export const withMockAutoEdi = (rows: ProductData[]): ProductData[] =>
   rows.map((row) => {
-    if (isAddedByEdi(row)) return row;
+    if (isAddedByEdi(row) || isThresholdReflected(row)) return row;
     return isAutoReflected(row)
       ? { ...row, ediPrice: priceOf(row.planPrice), ediMatchStatus: 'auto2' }
       : { ...row, ediPrice: '', ediMatchStatus: undefined };
@@ -118,8 +122,67 @@ const addedByEdiRow = (edi: {
     _ediActualId: edi.id,
   });
 
+// ── 補足8-6 4. 図4-3 の題材（閾値±0.50円、月中更新時〔15日頃〕） ──
+// 79.50円の反映後に閾値内の80.00円の実績が上がり、定番行（計画納価80.00）に反映した。
+// 内訳行（79.50円 1,000函・80.00円 500函）を出し、EDI反映は加重平均 79.67 を表示する。
+const JUROKUCHA_PET630 = '十六茶ＰＥＴ６３０';
+
+const THRESHOLD_SCENARIO_REGULAR_ROW: ProductData = scenarioRow({
+  section: '定番商品',
+  productCategory: '定番商品',
+  metaBrand: '十六茶',
+  summaryProduct: JUROKUCHA_PET630,
+  promotion: '定番・EDLP',
+  plan: '1,200',
+  estimate: '2,000',
+  actual: '1,500',
+  prevYear: '2,000',
+  ratio: '60%',
+  planPrice: '80.00',
+  prevYearPrice: '80.00',
+  price: '98',
+  ediPrice: '79.67',
+  ediMatchStatus: 'threshold',
+  ediBreakdown: [
+    { ediPrice: '79.50', count: '1,000' },
+    { ediPrice: '80.00', count: '500' },
+  ],
+});
+
+// 同じサマリ商品の特売の2行（実販EDIはまだ反映していない）
+const THRESHOLD_SCENARIO_PROMOTION_ROWS: ProductData[] = [
+  scenarioRow({
+    section: '特売',
+    productCategory: '特売',
+    metaBrand: '十六茶',
+    summaryProduct: JUROKUCHA_PET630,
+    promotion: 'アプリ販促',
+    plan: '600',
+    actual: '0',
+    prevYear: '0',
+    planPrice: '80.00',
+    prevYearPrice: '80.00',
+    price: '98',
+  }),
+  scenarioRow({
+    section: '特売',
+    productCategory: '特売',
+    metaBrand: '十六茶',
+    summaryProduct: JUROKUCHA_PET630,
+    promotion: '景品企画',
+    plan: '800',
+    actual: '0',
+    prevYear: '1,000',
+    ratio: '80%',
+    planPrice: '79.00',
+    prevYearPrice: '79.00',
+    price: '98',
+  }),
+];
+
 // 定番の題材行：P1（E1 がルール②で自動反映済み）・P3・E3 の追加行（E3 は一致する納価が無いため追加）
 export const EDI_SCENARIO_REGULAR_ROWS: ProductData[] = [
+  THRESHOLD_SCENARIO_REGULAR_ROW,
   scenarioRow({
     section: '定番商品',
     productCategory: '定番商品',
@@ -159,6 +222,7 @@ export const EDI_SCENARIO_REGULAR_ROWS: ProductData[] = [
 
 // 特売の題材行：P2・E2 の追加行（担当者が「特売（計画78.00）で商談した分」と判断し、P2 へ突合する想定）
 export const EDI_SCENARIO_PROMOTION_ROWS: ProductData[] = [
+  ...THRESHOLD_SCENARIO_PROMOTION_ROWS,
   scenarioRow({
     section: '特売',
     productCategory: '特売',
@@ -181,16 +245,18 @@ export const EDI_SCENARIO_PROMOTION_ROWS: ProductData[] = [
 
 // 実販EDIの一覧：自動で反映済みの分（当月実績がある計画行）と、反映で追加した行の分。
 export const mockEdiActualsOf = (allRows: ProductData[]): EdiActual[] => [
-  ...allRows.filter(isAutoReflected).map(
-    (row): EdiActual => ({
-      id: `A-${row.id}`,
-      summaryProduct: row.summaryProduct,
-      ediPrice: priceOf(row.planPrice),
-      count: String(toNumber(row.actual)),
-      status: 'auto2',
-      planRowId: row.id,
-    })
-  ),
+  ...allRows
+    .filter((row) => isAutoReflected(row) && !isThresholdReflected(row))
+    .map(
+      (row): EdiActual => ({
+        id: `A-${row.id}`,
+        summaryProduct: row.summaryProduct,
+        ediPrice: priceOf(row.planPrice),
+        count: String(toNumber(row.actual)),
+        status: 'auto2',
+        planRowId: row.id,
+      })
+    ),
   ...allRows.filter(isAddedByEdi).map(
     (row): EdiActual => ({
       id: row._ediActualId ?? `A-${row.id}`,
@@ -201,11 +267,24 @@ export const mockEdiActualsOf = (allRows: ProductData[]): EdiActual[] => [
       planRowId: row.id,
     })
   ),
+  // 閾値内で反映した分（内訳の納価ごとに1件。補足8-6）
+  ...allRows.filter(isThresholdReflected).flatMap((row) =>
+    (row.ediBreakdown ?? []).map(
+      (item, index): EdiActual => ({
+        id: `T-${row.id}-${index + 1}`,
+        summaryProduct: row.summaryProduct,
+        ediPrice: priceOf(item.ediPrice),
+        count: String(toNumber(item.count)),
+        status: 'threshold',
+        planRowId: row.id,
+      })
+    )
+  ),
 ];
 
 // コメント履歴ペイン（shared/common/CommentHistoryPane）のモックデータ。
-// 操作（申請・引戻し・承認・差戻し）と、その操作の後の計画ステータスで表す。
-// 流れ：申請 → 引戻し → 申請 → 差戻し → 申請 → 承認
+// 操作（申請・取戻し・承認・差戻し）と、その操作の後の計画ステータスで表す。
+// 流れ：申請 → 取戻し → 申請 → 差戻し → 申請 → 承認
 // 共通ペインの持ち方に合わせて古い順（日時の昇順）で並べる（表示は新しい順）。
 export const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
   {
@@ -216,11 +295,11 @@ export const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
     comment: '販促NETは競合対策提示条件。',
   },
   {
-    actionType: '引戻し',
+    actionType: '取戻し',
     status: '未申請',
     datetime: '2025/02/20 16:02:10',
     userName: '河〇　雅◇',
-    comment: '販促の条件を見直すため引き戻します。',
+    comment: '販促の条件を見直すため取り戻します。',
   },
   {
     actionType: '申請',

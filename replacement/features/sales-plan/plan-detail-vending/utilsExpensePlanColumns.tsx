@@ -11,6 +11,7 @@ import {
   GRID_COLORS,
   totalCellStyle,
   sectionRowCellStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import { REF_HIGHLIGHT_BORDER } from './constants';
@@ -98,7 +99,9 @@ export const buildExpensePlanColumnDefs = ({
         return branchValue(params.api, r, field);
       return params.data[field];
     },
-    valueFormatter: (params: any) => formatExpenseNumber(params.value),
+    valueFormatter: withNegativeMark((params: any) =>
+      formatExpenseNumber(params.value)
+    ),
     cellStyle: (params: any) => getExpenseCellStyle(params),
     onCellValueChanged: onBranchChanged,
   });
@@ -126,7 +129,7 @@ export const buildExpensePlanColumnDefs = ({
       }
       return params.data[field];
     },
-    valueFormatter: (params: any) => {
+    valueFormatter: withNegativeMark((params: any) => {
       // 条件口率(6)・ロケ運転費率(8) は率行のため % 付きで表示。
       // 小数第1位まで表示（小数第2位を四捨五入）。
       const r = params.node?.rowIndex ?? -1;
@@ -138,7 +141,7 @@ export const buildExpensePlanColumnDefs = ({
         return isNaN(n) ? String(v) : formatDecimal1(n) + '%';
       }
       return formatExpenseNumber(params.value);
-    },
+    }),
     cellStyle: (params: any) => getExpenseCellStyle(params),
   });
 
@@ -204,8 +207,8 @@ export const buildExpensePlanColumnDefs = ({
         const label = params.value != null ? String(params.value) : '';
         if (params.node?.rowPinned) return label;
         const data = params.data;
-        // レート行（オペ条件口=exp_col16 等）は項目名の右に
-        // 参照用のレート（オペ条件口率）を編集可能なテキストボックスで表示
+        // レート行（オペ条件口=exp_col16 等）は項目名の右に、項目名「率」と
+        // 参照用のレート（オペ条件口率）を編集可能なテキストボックスで表示（UX-175）
         if (data?.rateField) {
           const rate = data[data.rateField] ?? '';
           const rowIndex = params.node?.rowIndex ?? -1;
@@ -254,8 +257,15 @@ export const buildExpensePlanColumnDefs = ({
               // 文字色は増減で変わる動的値のため style で渡す。
               <span className="flex w-full items-center">
                 <span>{label}</span>
+                {/* 何の値か分かるよう、項目名「率」を添える（正式名は title。Figma 計画詳細(自販機) #34・UI/UX UX-175） */}
                 <span
-                  className="ml-auto text-xs font-medium"
+                  className="ml-auto mr-1 text-xs text-gray-600"
+                  title={data.rateLabel}
+                >
+                  率
+                </span>
+                <span
+                  className="text-xs font-medium"
                   style={{ color: diffColor }}
                 >
                   {diffText}
@@ -287,6 +297,15 @@ export const buildExpensePlanColumnDefs = ({
             // （category 列の cell-wrapper/value は下部 style で幅100%に拡張）。
             <span className="flex w-full items-center">
               <span>{label}</span>
+              {/* 何の値か分かるよう、入力欄の左に項目名「率」を添える（正式名〔オペ条件口率・帳合料率〕は title と
+                  読み上げ名。列幅に収めるため短く出す。Figma 計画詳細(自販機) #34・UI/UX UX-175） */}
+              <span
+                className="ml-auto mr-1 text-xs text-gray-600"
+                title={data.rateLabel}
+                aria-hidden="true"
+              >
+                率
+              </span>
               <Input
                 type="text"
                 // 入力中の再レンダリングでフォーカスが外れないよう非制御入力にし、
@@ -314,7 +333,7 @@ export const buildExpensePlanColumnDefs = ({
                 title={data.rateLabel}
                 aria-label={data.rateLabel}
                 // 入力欄はほかの入力欄と同じ標準の見た目（TEXT_INPUT_CLASS → 02 §10.2）
-                className={`${TEXT_INPUT_CLASS} ml-auto w-20 min-w-0 text-right text-blue-600 ${
+                className={`${TEXT_INPUT_CLASS} w-20 min-w-0 text-right text-blue-600 ${
                   isRateEditable ? 'cursor-text' : 'cursor-pointer'
                 }`}
                 style={{
@@ -362,7 +381,7 @@ export const buildExpensePlanColumnDefs = ({
         }
         return true;
       },
-      valueFormatter: (params: any) => {
+      valueFormatter: withNegativeMark((params: any) => {
         if (params.data?.isParent && !params.data?.showAsValue) return '';
         const r = params.node?.rowIndex ?? -1;
         if (r === 6) {
@@ -379,7 +398,7 @@ export const buildExpensePlanColumnDefs = ({
           return isNaN(n) ? String(v) : formatDecimal1(n) + '%';
         }
         return formatExpenseNumber(params.value);
-      },
+      }),
       cellStyle: (params: any) => getExpenseCellStyle(params),
       onCellValueChanged: (params: any) => {
         const newData = expensePlanDataRef.current.map((row, idx) =>

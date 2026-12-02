@@ -2,9 +2,7 @@
 // 行は項目ごとに「請求／支払／差額」の3行、列は「合計」の右に税率別（4列）・データ元別（画面ごとの列）を並べる。
 // 見出しはグループ名の行（税率別／データ元別）と列名の行の2段。
 // 並べ替え・絞り込みの要らない小さな静的な表のため、AG Grid ではなく ui/table で組む（→ 02）。
-// 数値の書式は Excel の表示形式 #,##0;[Red]\(#,##0\);\- に合わせる
-//（マイナスは赤字＋括弧で、色だけに頼らない → 06）。
-// マイナスの表記は negativeFormat で「-」符号（例：-100）に切り替えられる（支払詳細(追加口請求書無)）。
+// 数値の書式は 0 を「-」、マイナスは赤字＋▲（色だけに頼らない → 06。全画面共通の表記 → 02 §7「マイナスの表記」・UX-160）。
 // 請求データを持たない項目（請求書無の全項目）は、請求・差額の行を値にかかわらず「-」で表示する。
 // 差額を出さない項目（請求書有のセンターフィ。請求と支払が同じ値）は、差額の行を「-」で表示する。
 // データ元別の列は画面ごとに渡す（請求書有＝請求EDI・AIC入力・手入力、
@@ -35,7 +33,6 @@ import {
 import {
   TAX_RATE_COLUMNS,
   formatBreakdownAmount,
-  type BreakdownNegativeFormat,
 } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import {
   breakdownCellValues,
@@ -57,8 +54,6 @@ interface PaymentAmountBreakdownTableProps {
   // データ元別の列（表示順）。既定は支払詳細(追加口請求書有)の列。
   // 支払詳細(追加口請求書無)は WITHOUT_INVOICE_DATA_SOURCE_COLUMNS を渡す。
   dataSourceColumns?: readonly DataSource[];
-  // 負の値の表記。既定は括弧付き（Excel の表示形式）。支払詳細(追加口請求書無)は「-」符号。
-  negativeFormat?: BreakdownNegativeFormat;
 }
 
 type KindKey = BreakdownKind;
@@ -102,12 +97,10 @@ const ITEM_DOUBLE_SEPARATOR_CLASS = 'border-b-4 border-double border-blue-400';
 const AmountCell = ({
   value,
   kind,
-  negativeFormat,
   isTotalColumn = false,
 }: {
   value: number | null;
   kind: KindKey;
-  negativeFormat?: BreakdownNegativeFormat;
   isTotalColumn?: boolean;
 }) => {
   const rounded = value === null ? 0 : Math.round(value);
@@ -124,11 +117,7 @@ const AmountCell = ({
       )}
     >
       {/* データが無いセルはグレーの「-」（画面設計標準 3.11） */}
-      {value === null ? (
-        <EmptyValue />
-      ) : (
-        formatBreakdownAmount(value, negativeFormat)
-      )}
+      {value === null ? <EmptyValue /> : formatBreakdownAmount(value)}
     </TableCell>
   );
 };
@@ -138,11 +127,9 @@ const AmountCell = ({
 const KindCells = ({
   values,
   kind,
-  negativeFormat,
 }: {
   values: (number | null)[];
   kind: KindKey;
-  negativeFormat?: BreakdownNegativeFormat;
 }) => (
   <>
     {values.map((value, index) => (
@@ -151,7 +138,6 @@ const KindCells = ({
         key={index}
         value={value}
         kind={kind}
-        negativeFormat={negativeFormat}
         isTotalColumn={index === 0}
       />
     ))}
@@ -163,7 +149,6 @@ export function PaymentAmountBreakdownTable({
   ariaLabel,
   className,
   dataSourceColumns = WITH_INVOICE_DATA_SOURCE_COLUMNS,
-  negativeFormat,
 }: PaymentAmountBreakdownTableProps) {
   return (
     // 表が横に長い場合は、表だけを横スクロールさせる（Table のコンテナが overflow-x-auto）。
@@ -268,11 +253,7 @@ export function PaymentAmountBreakdownTable({
                 >
                   {kind.label}
                 </TableCell>
-                <KindCells
-                  values={cells[kind.key]}
-                  kind={kind.key}
-                  negativeFormat={negativeFormat}
-                />
+                <KindCells values={cells[kind.key]} kind={kind.key} />
               </TableRow>
             ));
           })}

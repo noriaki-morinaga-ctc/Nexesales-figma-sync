@@ -4,7 +4,11 @@ import type { MutableRefObject, Dispatch, SetStateAction } from 'react';
 import type { CellClassParams, GridApi } from 'ag-grid-community';
 import type { AgGridReact } from 'ag-grid-react';
 import type { createSalesPlanInitialRows } from '@/mocks/sales-plan/plan-detail-vending/salesPlan';
-import { GRID_COLORS, totalCellStyle } from '@/components/grid';
+import {
+  GRID_COLORS,
+  totalCellStyle,
+  withNegativeMark,
+} from '@/components/grid';
 import { REF_HIGHLIGHT_BORDER } from './constants';
 import {
   computeSalesCol18,
@@ -169,7 +173,7 @@ export const buildSalesPlanColumnDefs = ({
           }
           return params.data.col1;
         },
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           // 数式が設定されているセルはすべて計算結果を整数に四捨五入して表示
           if (params.data.col1_formula && typeof params.value === 'number') {
             return Math.round(params.value).toLocaleString();
@@ -178,7 +182,7 @@ export const buildSalesPlanColumnDefs = ({
             return params.value.toLocaleString();
           }
           return params.value;
-        },
+        }),
         valueSetter: (params: any) => {
           // 数式が入力された場合の処理
           const newValue = params.newValue;
@@ -262,7 +266,7 @@ export const buildSalesPlanColumnDefs = ({
               }
               return params.data.col22;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const rowIndex = params.node?.rowIndex ?? -1;
               if (
                 params.data.col22_formula &&
@@ -273,7 +277,7 @@ export const buildSalesPlanColumnDefs = ({
                 return formatDecimal1(params.value) + '%';
               }
               return params.value;
-            },
+            }),
             cellStyle: (params: any) => getCellStyle(params),
           },
         ],
@@ -392,7 +396,7 @@ export const buildSalesPlanColumnDefs = ({
               }
               return params.data.col3;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               // col3（割り算あり）: 小数第1位まで表示（小数第2位を四捨五入）
               if (
                 params.data.col3_formula &&
@@ -409,7 +413,7 @@ export const buildSalesPlanColumnDefs = ({
                 }
               }
               return params.value;
-            },
+            }),
             valueSetter: (params: any) => {
               // 数式が入力された場合の処理
               const newValue = params.newValue;
@@ -533,7 +537,7 @@ export const buildSalesPlanColumnDefs = ({
           }
           return params.data.col6;
         },
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           if (
             params.data.col6_formula &&
             (params.node?.rowIndex === 0 ||
@@ -547,7 +551,7 @@ export const buildSalesPlanColumnDefs = ({
             }
           }
           return params.value;
-        },
+        }),
         valueSetter: (params: any) => {
           const rowIndex = params.node?.rowIndex ?? -1;
           const newValue = params.newValue;
@@ -618,7 +622,7 @@ export const buildSalesPlanColumnDefs = ({
               }
               return params.data.col24;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const rowIndex = params.node?.rowIndex ?? -1;
               if (
                 params.data.col24_formula &&
@@ -629,7 +633,7 @@ export const buildSalesPlanColumnDefs = ({
                 return formatDecimal1(params.value) + '%';
               }
               return params.value;
-            },
+            }),
             cellStyle: (params: any) => getCellStyle(params),
           },
         ],
@@ -731,7 +735,7 @@ export const buildSalesPlanColumnDefs = ({
               }
               return params.data.col8;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               if (
                 params.data.col8_formula &&
                 (params.node?.rowIndex === 0 ||
@@ -747,7 +751,7 @@ export const buildSalesPlanColumnDefs = ({
                 }
               }
               return params.value;
-            },
+            }),
             valueSetter: (params: any) => {
               const newValue = params.newValue;
               if (newValue && newValue.startsWith('=')) {
@@ -783,14 +787,14 @@ export const buildSalesPlanColumnDefs = ({
         width: 64,
         hide: true, // 初期非表示（→ SALES_PLAN_INITIAL_HIDDEN_COLS）
         editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           if (params.node?.rowPinned) return params.value;
           const v = params.value;
           if (v == null || v === '' || v === '－') return v;
           const num = parseFloat(String(v).replace(/,/g, ''));
           if (isNaN(num)) return v;
           return num.toFixed(1);
-        },
+        }),
         cellStyle: (params: any) => getCellStyle(params),
         onCellValueChanged: (params: any) => {
           const newData = salesPlanDataRef.current.map((row, idx) =>
@@ -884,12 +888,12 @@ export const buildSalesPlanColumnDefs = ({
           }
           return params.data.col10;
         },
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           if (typeof params.value === 'number') {
             return params.value.toLocaleString();
           }
           return params.value;
-        },
+        }),
         valueSetter: (params: any) => {
           const newValue = params.newValue;
           if (newValue && newValue.startsWith('=')) {
@@ -965,7 +969,7 @@ export const buildSalesPlanColumnDefs = ({
 
               return params.data.col11 || 0;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const rowIndex = params.node?.rowIndex ?? -1;
               // 数式セルは小数点1桁で表示
               if (
@@ -980,7 +984,7 @@ export const buildSalesPlanColumnDefs = ({
                 }
               }
               return params.value;
-            },
+            }),
             valueSetter: (params: any) => {
               const newValue = params.newValue;
               if (newValue && newValue.startsWith('=')) {
@@ -1016,13 +1020,13 @@ export const buildSalesPlanColumnDefs = ({
             field: 'col25',
             width: 80,
             // col11 と同じ小数第1位まで表示。"－"・空は素通し。
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const v = params.value;
               if (v == null || v === '' || v === '－') return v ?? '';
               const num = parseFloat(String(v).replace(/,/g, ''));
               if (isNaN(num)) return v;
               return formatDecimal1(num);
-            },
+            }),
             cellStyle: (params: any) => getCellStyle(params),
           },
           {
@@ -1033,13 +1037,13 @@ export const buildSalesPlanColumnDefs = ({
               !params.node?.rowPinned &&
               isCellEditable(params.node?.rowIndex ?? -1, 'col12'),
             // 比率(%)を小数第1位まで表示（小数第2位を四捨五入）。"－"・空は素通し
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const v = params.value;
               if (v == null || v === '' || v === '－') return v ?? '';
               const num = parseFloat(String(v).replace(/[%,]/g, ''));
               if (isNaN(num)) return v;
               return formatDecimal1(num) + '%';
-            },
+            }),
             cellStyle: (params: any) => getCellStyle(params),
             onCellValueChanged: (params: any) => {
               const newData = salesPlanDataRef.current.map((row, idx) =>
@@ -1058,13 +1062,13 @@ export const buildSalesPlanColumnDefs = ({
         width: 72,
         editable: false, // 入力できない列（入力できるのは合計函数・PM/PC商談見込・台/コラム商談見込・函単価だけ＝isCellTrigger。宿題14・UX-127）
         // 比率(%)を小数第1位まで表示（小数第2位を四捨五入）。"－"・空は素通し
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           const v = params.value;
           if (v == null || v === '' || v === '－') return v ?? '';
           const num = parseFloat(String(v).replace(/[%,]/g, ''));
           if (isNaN(num)) return v;
           return formatDecimal1(num) + '%';
-        },
+        }),
         cellStyle: (params: any) => getCellStyle(params),
         onCellValueChanged: (params: any) => {
           const newData = salesPlanDataRef.current.map((row, idx) =>
@@ -1145,7 +1149,7 @@ export const buildSalesPlanColumnDefs = ({
 
               return params.data.col14;
             },
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const rowIndex = params.node?.rowIndex ?? -1;
               if (
                 params.data.col14_formula &&
@@ -1156,7 +1160,7 @@ export const buildSalesPlanColumnDefs = ({
                 }
               }
               return params.value;
-            },
+            }),
             valueSetter: (params: any) => {
               const newValue = params.newValue;
               if (newValue && newValue.startsWith('=')) {
@@ -1193,13 +1197,13 @@ export const buildSalesPlanColumnDefs = ({
             field: 'col26',
             width: 96,
             // 台数（コラム数）は整数で3桁区切り表示。"－"・空は素通し。
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const v = params.value;
               if (v == null || v === '' || v === '－') return v ?? '';
               const num = parseFloat(String(v).replace(/,/g, ''));
               if (isNaN(num)) return v;
               return Math.round(num).toLocaleString();
-            },
+            }),
             cellStyle: (params: any) => getCellStyle(params),
           },
           {
@@ -1210,7 +1214,7 @@ export const buildSalesPlanColumnDefs = ({
               !params.node?.rowPinned &&
               isCellEditable(params.node?.rowIndex ?? -1, 'col15'),
             cellStyle: (params: any) => getCellStyle(params),
-            valueFormatter: (params: any) => {
+            valueFormatter: withNegativeMark((params: any) => {
               const val = params.value;
               if (
                 val === null ||
@@ -1227,7 +1231,7 @@ export const buildSalesPlanColumnDefs = ({
               if (num > 0) return `+${num.toLocaleString()}`;
               if (num < 0) return `▲${Math.abs(num).toLocaleString()}`;
               return '0';
-            },
+            }),
             valueSetter: (params: any) => {
               const raw = String(params.newValue ?? '').trim();
               if (raw.startsWith('▲')) {
@@ -1275,12 +1279,12 @@ export const buildSalesPlanColumnDefs = ({
           }
           return params.data.col18;
         },
-        valueFormatter: (params: any) => {
+        valueFormatter: withNegativeMark((params: any) => {
           const v = params.value;
           if (v === null || v === undefined || v === '') return v ?? '';
           const num = parseFloat(String(v).replace(/,/g, ''));
           return isNaN(num) ? String(v) : num.toLocaleString();
-        },
+        }),
         valueSetter: (params: any) => {
           // 手入力時は数式を一時クリアして入力値を保持
           // （経費計画表のロケ運転費の計画金額(rowIndex 7)と同じ挙動）

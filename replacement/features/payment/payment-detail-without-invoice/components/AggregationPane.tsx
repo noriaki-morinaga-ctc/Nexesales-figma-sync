@@ -11,7 +11,10 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import { ColDef, ColGroupDef, GetRowIdParams } from 'ag-grid-community';
-import { Minus, Plus } from 'lucide-react';
+import {
+  formatSignedNumber,
+  isNegativeDisplay,
+} from '@/utils/common/numberFormat';
 import {
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
@@ -37,8 +40,14 @@ import {
   WITHOUT_INVOICE_ACTUAL_FUNC,
   WITHOUT_INVOICE_SUMMARY_FIXED_VALUES,
 } from '@/mocks/payment/payment-detail-without-invoice';
-import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import {
+  SegmentToggle,
+  type SegmentToggleOption,
+} from '@/components/shared/common/SegmentToggle';
+import type { SplitInTab } from '@/types/paymentDetail';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
+import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
+import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -288,7 +297,7 @@ const fnHighlightOf = (
     parseFormulaNumber(rows.find((r) => r.key === key)?.vals.pay);
   const pay = payOf('payFunc');
   const actual = payOf('actualFunc');
-  const fmt = (n: number) => (Number.isFinite(n) ? n.toLocaleString() : '');
+  const fmt = (n: number) => (Number.isFinite(n) ? formatSignedNumber(n) : '');
   return [
     { label: '支払', value: fmt(pay) },
     { label: '実販', value: fmt(actual) },
@@ -404,12 +413,20 @@ interface AggregationPaneProps {
   // 支払情報サマリ右端のトグル（詳細／分割／振替）の選択値。
   //   詳細＝支払No.（支払明細情報・追加口・拡売費）、分割・振替＝他部門から分割された経費明細。
   summaryTab?: '詳細' | '分割' | '振替';
+  // 分割（IN）・振替（IN）の右に出す件数（受けた明細の行数。Figma #58 梶田案・UX-168）
+  inCounts?: { 分割: number; 振替: number };
   onSummaryTabChange?: (tab: '詳細' | '分割' | '振替') => void;
   // 分割・振替 選択時にカード本体へ表示する「他部門から分割された経費明細」一覧。
   // 計画詳細(マージン率固定・NET入力)の「年間集計」ボタンと同様に、カード内で表示を切り替える。
   // リサイズハンドルで調整した本体の縦幅（gridHeight）を受け取り、一覧の高さに反映する。
   // 分割・振替で別々のグリッドを表示するため、選択中のタブも渡す。
   splitContent?: (gridHeight: number, tab: '分割' | '振替') => ReactNode;
+  // 分割（IN）・振替（IN）の中の明細（拡売費・追加口）の切替。見出しの行に出す（UX-173）
+  inTabs?: {
+    options: SegmentToggleOption<SplitInTab>[];
+    value: SplitInTab;
+    onChange: (tab: SplitInTab) => void;
+  };
   // 支払情報サマリの支払の行（支払函数・追加口金額・拡売費（NET未承認以外））の、明細から集計した値。
   // 全支払回数の追加口明細・拡売費明細の合計。明細の編集に合わせて親が求め直す。
   detailTotals: SummaryDetailTotals;
@@ -419,6 +436,8 @@ interface AggregationPaneProps {
 export function AggregationPane({
   summaryTab = '詳細',
   onSummaryTabChange,
+  inCounts,
+  inTabs,
   splitContent,
   detailTotals,
 }: AggregationPaneProps) {
@@ -446,6 +465,11 @@ export function AggregationPane({
   // 補助項目（Excelの「折り畳み」指定＝納品金額・支払NET売上高・社外売上高）の表示。
   // 計画詳細(マージン率固定・NET入力)の販売計画(集計)詳細タブと同じトグルにそろえる。
   const [isFoldedShown, setIsFoldedShown] = useState(false);
+  // 表の左上（表示項目の見出し）の「全展開」「折り畳み」へ渡す補助項目の表示（10/27 第4回 決定事項12・13。UI/UX UX-148）
+  const expandHeaderStore = useExpandCollapseHeaderStore({
+    isExpanded: isFoldedShown,
+    onToggle: () => setIsFoldedShown((prev) => !prev),
+  });
 
   // カード本体（サマリ表）の縦幅。追加口一覧と同様にリサイズハンドルのドラッグで
   // 手動調整可能。JS動的値のため inline style を許容する。
@@ -461,8 +485,9 @@ export function AggregationPane({
   // 列幅・並び順・ソートの永続化。
   // v2→v3：表示項目を行・情報の種類を列に置く構成へ組み替えた（→ ★支払画面集計修正）。
   // v3→v4：項目名「拡売費（NET未承認以外）」が収まるよう表示項目の列幅を広げた。
+  // v4→v5：表示項目の見出しに「全展開」「折り畳み」を置くため、表示項目の列幅を広げた（UX-148）。
   const gridColumnStateProps = useGridColumnState(
-    '支払詳細B.支払情報サマリ.columnState.v4'
+    '支払詳細B.支払情報サマリ.columnState.v5'
   );
 
   // 表示単位を反映した全項目の値（補助項目を隠していても計算式の実値行に使うため全行分持つ）。
@@ -535,23 +560,26 @@ export function AggregationPane({
 
   const columnDefs: (ColDef | ColGroupDef)[] = useMemo(() => {
     const defs: (ColDef | ColGroupDef)[] = [
-      {
-        headerName: '表示項目',
-        field: 'label',
-        width: 152,
-        sortable: true,
-        filter: true,
-        // 実績算出元・計算式・補足はツールチップで示す（Excelの右側の注記に対応）。
-        tooltipValueGetter: (params) => params.data?._tooltip ?? '',
-        // 中身は左寄せ（grid.css の ag-cell-left-pinned）。
-        // 先頭列に強制される中央寄せ・padding:0 を解除し、他セルと同じ左右余白に戻す。
-        cellClass: 'ag-cell-left-pinned',
-      },
+      withExpandCollapseHeader<ColDef>(
+        {
+          headerName: '表示項目',
+          field: 'label',
+          width: 208,
+          sortable: true,
+          filter: true,
+          // 実績算出元・計算式・補足はツールチップで示す（Excelの右側の注記に対応）。
+          tooltipValueGetter: (params) => params.data?._tooltip ?? '',
+          // 中身は左寄せ（grid.css の ag-cell-left-pinned）。
+          // 先頭列に強制される中央寄せ・padding:0 を解除し、他セルと同じ左右余白に戻す。
+          cellClass: 'ag-cell-left-pinned',
+        },
+        expandHeaderStore
+      ),
       ...COLS.map((c) => buildValueCol(c)),
     ];
     return defs;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 値の列の定義（buildValueCol）は部品の値を読まない（列の一覧 COLS と比較・寄せの関数だけ）。列定義は最初の描画で1回だけ作る
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 値の列の定義（buildValueCol）は部品の値を読まない（列の一覧 COLS と比較・寄せの関数だけ）。列定義は最初の描画で1回だけ作る（expandHeaderStore は参照が変わらない）
+  }, [expandHeaderStore]);
 
   const defaultColDef: ColDef = useMemo(
     () => ({
@@ -580,31 +608,59 @@ export function AggregationPane({
             className="shrink-0"
             options={[
               { value: '詳細', label: '詳細' },
-              { value: '分割', label: '分割（IN）' },
-              { value: '振替', label: '振替（IN）' },
+              { value: '分割', label: '分割（IN）', count: inCounts?.分割 },
+              { value: '振替', label: '振替（IN）', count: inCounts?.振替 },
             ]}
             value={summaryTab}
             onChange={(tab) => onSummaryTabChange?.(tab)}
           />
-          {summaryTab === '詳細' && (
+          {/* 分割（IN）・振替（IN）のときは、中の明細（拡売費・追加口）の切替を見出しの行に並べる
+              （Figma 支払詳細(追加口請求書有) #60＝梶田案・UI/UX UX-173） */}
+          {summaryTab !== '詳細' && inTabs && (
             <>
               <HeaderDivider />
-              {/* 補助項目（納品金額・支払NET売上高・社外売上高）の表示切替。
-                  計画詳細(マージン率固定・NET入力)の販売計画(集計)詳細タブと同テーマ・同挙動。 */}
-              <button
-                type="button"
-                onClick={() => setIsFoldedShown((prev) => !prev)}
-                aria-pressed={isFoldedShown}
-                aria-label={isFoldedShown ? '補助項目を隠す' : '補助項目を表示'}
-                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm whitespace-nowrap text-gray-700 hover:bg-gray-50"
-              >
-                {isFoldedShown ? (
-                  <Minus className="h-4 w-4" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                {isFoldedShown ? '補助項目を隠す' : '補助項目を表示'}
-              </button>
+              <SegmentToggle
+                ariaLabel={`${summaryTab}（IN）の明細`}
+                options={inTabs.options}
+                value={inTabs.value}
+                onChange={inTabs.onChange}
+              />
+            </>
+          )}
+          {summaryTab === '詳細' && (
+            <>
+              {/* 函数の切り出し表示（実販・支払とその差）。全員が最初に見る値のため、表とは別に
+                  見出しの行に出す（#60＝梶田案・UX-173。以前は表の上） */}
+              <HeaderDivider />
+              <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-0.5">
+                <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
+                  函数
+                </span>
+                <div className="flex items-stretch divide-x divide-gray-200">
+                  {fnHighlight.map((f) => (
+                    <div
+                      key={f.label}
+                      className="flex flex-col items-end px-3 min-w-0"
+                    >
+                      <span className="text-xs text-gray-500 whitespace-nowrap">
+                        {f.label}
+                      </span>
+                      <span
+                        className={`text-sm font-bold whitespace-nowrap ${
+                          // マイナスは赤（→ 02 §7「マイナスの表記」・UX-160）
+                          isNegativeDisplay(f.value)
+                            ? 'text-red-700'
+                            : f.emphasis
+                              ? 'text-blue-700'
+                              : 'text-gray-900'
+                        }`}
+                      >
+                        {f.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
               {/* 表示単位（円／千円）。金額行のみ千円換算する。 */}
               <HeaderDivider />
               <span className="text-sm text-blue-900 whitespace-nowrap font-bold">
@@ -635,35 +691,6 @@ export function AggregationPane({
           </div>
         ) : (
           <div className="p-4">
-            <div className="mb-2 flex items-center">
-              {/* 函数の切り出し表示。支払・実販とその差は全員が最初に見る値のため、
-                  表とは別に常に見える位置へ抜き出す（支払詳細(追加口請求書有)と同じ）。
-                  カードの体裁は分割（IN）・振替（IN）の「合計金額」サマリーバーと統一する。 */}
-              <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-                <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
-                  函数
-                </span>
-                <div className="flex items-stretch divide-x divide-gray-200">
-                  {fnHighlight.map((f) => (
-                    <div
-                      key={f.label}
-                      className="flex flex-col items-end px-3 min-w-0"
-                    >
-                      <span className="text-xs text-gray-500 whitespace-nowrap">
-                        {f.label}
-                      </span>
-                      <span
-                        className={`text-sm font-bold whitespace-nowrap ${
-                          f.emphasis ? 'text-blue-700' : 'text-gray-900'
-                        }`}
-                      >
-                        {f.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
             <div
               className="jbr-actual-bill-grid"
               style={{ height: gridHeight, width: '100%' }}

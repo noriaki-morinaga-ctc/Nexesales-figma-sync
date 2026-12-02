@@ -41,6 +41,7 @@ import {
   useGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
   gridHeaderStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
@@ -666,8 +667,9 @@ export function AggregationPane() {
             cellClass: 'cell-right',
             suppressMenu: true,
             // 金額行の単位表記は表示単位に追従させる（(円) ⇔ (千円)）
-            valueFormatter: (params: any) =>
-              params.value === '(円)' ? `(${unitLabel})` : (params.value ?? ''),
+            valueFormatter: withNegativeMark((params: any) =>
+              params.value === '(円)' ? `(${unitLabel})` : (params.value ?? '')
+            ),
           },
         ],
       },
@@ -681,15 +683,18 @@ export function AggregationPane() {
             width: 120,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'feb_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -703,15 +708,18 @@ export function AggregationPane() {
             width: 120,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'mar_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -725,15 +733,18 @@ export function AggregationPane() {
             width: 120,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'apr_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -747,15 +758,18 @@ export function AggregationPane() {
             width: 120,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'may_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -768,15 +782,18 @@ export function AggregationPane() {
             width: 120,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'period_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -789,15 +806,18 @@ export function AggregationPane() {
             width: 128,
             cellClass: 'cell-right',
             // 金額行（単位が (円) の行）のみ表示単位へ換算する
-            valueFormatter: (params: any) =>
-              formatAmountByUnit(params.value, params.data?.item4 === '(円)'),
+            valueFormatter: withNegativeMark((params: any) =>
+              formatAmountByUnit(params.value, params.data?.item4 === '(円)')
+            ),
           },
           {
             headerName: '前年比',
             field: 'annual_ratio',
             width: 80,
             cellClass: 'cell-right',
-            valueFormatter: (params) => formatRatioDecimal1(params.value),
+            valueFormatter: withNegativeMark((params) =>
+              formatRatioDecimal1(params.value)
+            ),
           },
         ],
       },
@@ -1169,7 +1189,7 @@ export function AggregationPane() {
             field: 'monthly_plan',
             width: 88,
             cellClass: 'cell-right',
-            valueFormatter: unifiedAmountFormatter,
+            valueFormatter: withNegativeMark(unifiedAmountFormatter),
           },
           {
             headerName: '予算比較',
@@ -1180,7 +1200,7 @@ export function AggregationPane() {
                 field: 'monthly_budget',
                 width: 88,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '予算比',
@@ -1200,7 +1220,7 @@ export function AggregationPane() {
                   'monthly_plan',
                   'monthly_budget'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },
@@ -1213,7 +1233,7 @@ export function AggregationPane() {
                 field: 'monthly_previousYear',
                 width: 88,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '前年比',
@@ -1233,7 +1253,7 @@ export function AggregationPane() {
                   'monthly_plan',
                   'monthly_previousYear'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },
@@ -1247,7 +1267,7 @@ export function AggregationPane() {
             field: 'cumulative_plan',
             width: 96,
             cellClass: 'cell-right',
-            valueFormatter: unifiedAmountFormatter,
+            valueFormatter: withNegativeMark(unifiedAmountFormatter),
           },
           {
             headerName: '予算比較',
@@ -1258,7 +1278,7 @@ export function AggregationPane() {
                 field: 'cumulative_budget',
                 width: 96,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '予算比',
@@ -1278,7 +1298,7 @@ export function AggregationPane() {
                   'cumulative_plan',
                   'cumulative_budget'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },
@@ -1291,7 +1311,7 @@ export function AggregationPane() {
                 field: 'cumulative_previousYear',
                 width: 96,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '前年比',
@@ -1311,7 +1331,7 @@ export function AggregationPane() {
                   'cumulative_plan',
                   'cumulative_previousYear'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },
@@ -1325,7 +1345,7 @@ export function AggregationPane() {
             field: 'yearly_plan',
             width: 96,
             cellClass: 'cell-right',
-            valueFormatter: unifiedAmountFormatter,
+            valueFormatter: withNegativeMark(unifiedAmountFormatter),
           },
           {
             headerName: '予算比較',
@@ -1336,7 +1356,7 @@ export function AggregationPane() {
                 field: 'yearly_budget',
                 width: 96,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '予算比',
@@ -1356,7 +1376,7 @@ export function AggregationPane() {
                   'yearly_plan',
                   'yearly_budget'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },
@@ -1369,7 +1389,7 @@ export function AggregationPane() {
                 field: 'yearly_previousYear',
                 width: 96,
                 cellClass: 'cell-right',
-                valueFormatter: unifiedAmountFormatter,
+                valueFormatter: withNegativeMark(unifiedAmountFormatter),
               },
               {
                 headerName: '前年比',
@@ -1389,7 +1409,7 @@ export function AggregationPane() {
                   'yearly_plan',
                   'yearly_previousYear'
                 ),
-                valueFormatter: unifiedDiffFormatter,
+                valueFormatter: withNegativeMark(unifiedDiffFormatter),
               },
             ],
           },

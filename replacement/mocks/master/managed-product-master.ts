@@ -5,6 +5,7 @@ import {
   OFFICE_CODE_NAME,
   PRODUCT_HANDLING_KBN,
   SUMMARY_PRODUCT_CODE_NAME,
+  TARGET_AREA_NATIONWIDE_CODE,
 } from '@/constants/masterCodeNameOptions';
 import type { MasterRow } from '@/features/master/shared';
 
@@ -15,7 +16,11 @@ const buildRows = (): MasterRow[] => {
   const products = SUMMARY_PRODUCT_CODE_NAME.slice(0, 15);
   products.forEach((product, i) => {
     const kbn = PRODUCT_HANDLING_KBN[i % 3].code;
-    const area = OFFICE_CODE_NAME[i % OFFICE_CODE_NAME.length].code;
+    // 4 商品に 1 つは全国（全国を表す 1 件）。ほかはエリア指定（支社レベルの採算組織）
+    const area =
+      i % 4 === 1
+        ? TARGET_AREA_NATIONWIDE_CODE
+        : OFFICE_CODE_NAME[i % OFFICE_CODE_NAME.length].code;
     rows.push({
       id: `mp-${i}-current`,
       summaryProduct: product.code,

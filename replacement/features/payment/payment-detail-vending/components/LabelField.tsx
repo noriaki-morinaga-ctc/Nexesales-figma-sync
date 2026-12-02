@@ -13,6 +13,8 @@ interface LabelFieldProps {
   labelClassName?: string;
   // 値の箱の高さ。基本情報エリアは DISPLAY_VALUE_HEIGHT_CLASS（min-h-7）を渡す（UX-131）。
   valueHeightClassName?: string;
+  // 項目の箱に足すクラス。長い値を空いている列まで広げるときは col-span-2 を渡す（→ 05）
+  className?: string;
 }
 
 export function LabelField({
@@ -20,9 +22,10 @@ export function LabelField({
   value,
   labelClassName = `${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`,
   valueHeightClassName = 'h-8',
+  className = '',
 }: LabelFieldProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className={`flex items-center gap-2 ${className}`}>
       <label className={labelClassName}>{label}</label>
       <span
         className={`${valueHeightClassName} flex items-center text-sm text-gray-900`}

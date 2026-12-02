@@ -10,6 +10,8 @@ export interface SegmentToggleOption<T extends string> {
   title?: string;
   // 件数（明細の件数など）。渡すと名前の右に小さい文字（text-xs）で添える（→ 02 §6「切替に件数を出す」・UI/UX UX-118）
   count?: number;
+  // 押せない選択肢（灰色の文字で押せない。理由は title に書く）。渡さない画面の見た目・動きは変わらない
+  disabled?: boolean;
 }
 
 interface SegmentToggleProps<T extends string> {
@@ -22,7 +24,7 @@ interface SegmentToggleProps<T extends string> {
   // 追加クラス（余白の調整など。色・枠・高さは指定しない）
   className?: string;
   // 大きさ。md＝既定（高さ h-8）、sm＝条件の帯など詰めて並べる所の小さい版（高さ h-7・左右の余白 px-2.5）、
-  // lg＝画面でいちばん大事な切替の大きい版（高さ h-12・文字 text-lg・件数 text-sm。計画詳細の「販売計画(詳細)｜拡売費計画」。UI/UX UX-144）
+  // lg＝画面でいちばん大事な切替の大きい版（高さ h-10・文字 text-base・件数 text-sm。計画詳細の「販売計画(詳細)｜拡売費計画」。UI/UX UX-144）
   size?: 'md' | 'sm' | 'lg';
 }
 
@@ -30,7 +32,7 @@ interface SegmentToggleProps<T extends string> {
 const SIZE_CLASSES = {
   md: { group: 'h-8', button: 'px-3 text-sm', count: 'text-xs' },
   sm: { group: 'h-7', button: 'px-2.5 text-sm', count: 'text-xs' },
-  lg: { group: 'h-12', button: 'px-5 text-lg', count: 'text-sm' },
+  lg: { group: 'h-10', button: 'px-4 text-base', count: 'text-sm' },
 } as const;
 
 export function SegmentToggle<T extends string>({
@@ -49,20 +51,23 @@ export function SegmentToggle<T extends string>({
     >
       {options.map((option, i) => {
         const selected = option.value === value;
+        // 押せない選択肢は白地＋灰色の文字（マウスを重ねても色を変えない）
+        const stateClass = option.disabled
+          ? 'cursor-not-allowed bg-white text-gray-400'
+          : selected
+            ? 'bg-blue-600 text-white'
+            : 'bg-white text-blue-600 hover:bg-blue-50';
         return (
           <button
             key={option.value}
             type="button"
             title={option.title}
             aria-pressed={selected}
+            disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={`${SIZE_CLASSES[size].button} font-medium whitespace-nowrap transition-colors ${
               i > 0 ? 'border-l-2 border-blue-600' : ''
-            } ${
-              selected
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-blue-600 hover:bg-blue-50'
-            }`}
+            } ${stateClass}`}
           >
             {option.label}
             {/* 件数は名前より小さい文字で右に添える（見出しの行の幅を取りすぎないよう括弧は付けない） */}

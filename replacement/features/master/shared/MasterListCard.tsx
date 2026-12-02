@@ -13,6 +13,9 @@
 // 2026-10-30（2回目）Q&A の回答への対応：
 // ・変更できる項目が無いマスタ（主キーと無効化フラグだけ）は編集アイコンと行ダブルクリックの更新を設けない（QM-033。masterUtils.hasUpdate）
 // ・長い文字の列（複数行・40 文字以上）は列幅を抑えて省略表示し、ツールチップで全文を出す（QM-034。共通の tooltipValueGetter＋whenTruncated）
+// 2026-11-25 Q&A QC-024・QC-026 の回答（朝比奈 11/25）：
+// ・無効化済みの行は、操作列の無効化アイコンの代わりに「無効化の解除」アイコン（RotateCcw）を出す（参照のみの権限では非活性。型1 ルール R-21）
+// ・既定の並び順は一覧に渡す行の並びで付け（masterUtils.sortRowsByDefault）、AG Grid の初期ソート（列定義の sort）は使わない（朝比奈 11/24）
 
 import { useEffect, useMemo, useRef } from 'react';
 import { AgGridReact } from 'ag-grid-react';
@@ -25,7 +28,15 @@ import type {
   ValueFormatterParams,
   ValueGetterParams,
 } from 'ag-grid-community';
-import { Ban, Copy, Download, Plus, SquarePen, Trash2 } from 'lucide-react';
+import {
+  Ban,
+  Copy,
+  Download,
+  Plus,
+  RotateCcw,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
   GRID_BASE_PROPS,
@@ -39,6 +50,7 @@ import {
   RowActions,
   rowActionsColumnWidths,
   type RowAction,
+  withNegativeMark,
 } from '@/components/grid';
 import type {
   MasterFieldDef,
@@ -48,6 +60,7 @@ import type {
 import {
   formatNumber,
   hasUpdate,
+  isExpiredRow,
   isWideField,
   optionName,
 } from './masterUtils';
@@ -62,6 +75,7 @@ interface MasterGridContext {
   onCopy: (row: MasterGridRow) => void;
   onDelete: (row: MasterGridRow) => void;
   onInactivate: (row: MasterGridRow) => void;
+  onReactivate: (row: MasterGridRow) => void;
 }
 
 // 行ID（画面設計標準 4.7）。モジュール直下で参照を安定させる（→ 02 §8 行ID）
@@ -74,12 +88,14 @@ const longTextColumn = (field: MasterFieldDef) => ({
   suppressAutoSize: true,
 });
 
-// 操作列の操作の数（削除は常に、編集は更新ペインのある画面、コピー・無効化はマスタごと）。マスタごとに固定
+// 操作列の操作の数（削除は常に、編集は更新ペインのある画面、コピー・無効化はマスタごと）。マスタごとに固定。
+// 無効化の解除は無効化と同じ位置に出すので数に入れない
 const actionCountOf = (def: MasterScreenDef): number =>
   [true, hasUpdate(def), def.copyAction, def.inactivation].filter(Boolean)
     .length;
 
-/** 操作列：編集（標準）／コピー／無効化／削除（標準）。共通部品 RowActions（3個までは並べ、4個は︙ → UX-126・02 §7「行の操作」）。
+/** 操作列：編集（標準）／コピー／無効化（無効化済みの行は無効化の解除）／削除（標準）。
+ *  共通部品 RowActions（3個までは並べ、4個は︙ → UX-126・02 §7「行の操作」）。
  *  押せない操作は非表示にせず灰色にする（10/2 決定6） */
 const ActionsCellRenderer = (
   props: ICellRendererParams<MasterGridRow, unknown, MasterGridContext>
@@ -87,6 +103,8 @@ const ActionsCellRenderer = (
   const { data, context } = props;
   if (!data) return null;
   const disabled = !context.canEdit;
+  // 適用期間を過ぎた行は編集できない（lockExpired の画面だけ。修正依頼 SR-018 ③）
+  const expired = isExpiredRow(context.def, data);
   const actions: RowAction[] = [];
   if (context.hasUpdate) {
     actions.push({
@@ -95,6 +113,7 @@ const ActionsCellRenderer = (
       tone: 'blue',
       onClick: () => context.onEdit(data),
       disabled,
+      disabledReason: expired ? '適用期間を過ぎたため編集できません' : null,
     });
   }
   if (context.def.copyAction) {
@@ -107,14 +126,24 @@ const ActionsCellRenderer = (
     });
   }
   if (context.def.inactivation) {
-    actions.push({
-      label: '無効化',
-      icon: Ban,
-      tone: 'blue',
-      onClick: () => context.onInactivate(data),
-      disabled,
-      disabledReason: data.inactive ? '無効化済み' : null,
-    });
+    // 無効化済みの行は、同じ位置に「無効化の解除」を出す（有効に戻す。Q&A QC-024）
+    actions.push(
+      data.inactive === true
+        ? {
+            label: '無効化の解除',
+            icon: RotateCcw,
+            tone: 'blue',
+            onClick: () => context.onReactivate(data),
+            disabled,
+          }
+        : {
+            label: '無効化',
+            icon: Ban,
+            tone: 'blue',
+            onClick: () => context.onInactivate(data),
+            disabled,
+          }
+    );
   }
   actions.push({
     label: '削除',
@@ -167,8 +196,10 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
           field: field.key,
           cellClass: 'cell-right',
           // 値は数値型（数値フィルタ）。表示の整形だけ行い、空は共通の「-」
-          valueFormatter: (p: ValueFormatterParams<MasterGridRow>) =>
-            formatNumber(field, p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p: ValueFormatterParams<MasterGridRow>) =>
+              formatNumber(field, p.value) || GRID_EMPTY_TEXT
+          ),
           ...width,
         },
       ];
@@ -224,6 +255,7 @@ interface MasterListCardProps {
   onCopy: (row: MasterGridRow) => void;
   onDelete: (row: MasterGridRow) => void;
   onInactivate: (row: MasterGridRow) => void;
+  onReactivate: (row: MasterGridRow) => void;
   onDownloadUploadSheet: () => void;
 }
 
@@ -236,6 +268,7 @@ export function MasterListCard({
   onCopy,
   onDelete,
   onInactivate,
+  onReactivate,
   onDownloadUploadSheet,
 }: MasterListCardProps) {
   // 列状態（列幅・並び順・ソート）は利用者ごとに保存する（画面設計標準 4.2 ⑤）。
@@ -249,14 +282,10 @@ export function MasterListCard({
   const columnDefs = useMemo<ColDef<MasterGridRow>[]>(() => {
     const cols: ColDef<MasterGridRow>[] = [];
     // 項目は定義順に並べ、combo はコード列・名称列の順に出す（展開列は別の専用列）
+    // 既定の並び順は一覧に渡す行の並びで付ける（AG Grid の初期ソートは使わない。masterUtils.sortRowsByDefault）
     def.fields
       .filter((f) => !f.hideInGrid)
-      .forEach((f) => {
-        const fieldCols = columnsForField(f);
-        // 既定の並び順（昇順）。未指定は列定義の順＝業務キーの昇順
-        if (def.defaultSortKey === f.key) fieldCols[0].sort = 'asc';
-        cols.push(...fieldCols);
-      });
+      .forEach((f) => cols.push(...columnsForField(f)));
     // 先頭列は grid.css の「1列目は中央寄せ」規則の対象になるため、寄せを明示する（→ 02 §7。数値は右寄せ＝Q&A QM-027）
     if (!generation && cols[0]) {
       if (cols[0].cellClass === 'cell-left')
@@ -300,7 +329,7 @@ export function MasterListCard({
       sortable: false,
       filter: false,
       resizable: false,
-      // 幅は操作の数で決める（→ UX-126）
+      // 幅は操作の数で決める（→ UX-126。無効化の解除は無効化と同じ位置）
       ...rowActionsColumnWidths(actionCountOf(def)),
       // 右端に固定（固定するのは操作列だけ → 02 §7「列の固定」）
       pinned: 'right',
@@ -344,8 +373,9 @@ export function MasterListCard({
       onCopy,
       onDelete,
       onInactivate,
+      onReactivate,
     }),
-    [canEdit, def, onEdit, onCopy, onDelete, onInactivate]
+    [canEdit, def, onEdit, onCopy, onDelete, onInactivate, onReactivate]
   );
 
   // 過去の世代と無効化済みの行はグレーの文字で表示する（grid.css の .master-row-muted）
@@ -364,8 +394,10 @@ export function MasterListCard({
   }, [canEdit]);
 
   const handleRowDoubleClicked = (e: RowDoubleClickedEvent<MasterGridRow>) => {
-    // 行のダブルクリックでも編集ペインを開く（画面設計標準 3.2「一覧の操作」）。更新ペインの無い画面は開かない
-    if (e.data && canEdit && hasUpdate(def)) onEdit(e.data);
+    // 行のダブルクリックでも編集ペインを開く（画面設計標準 3.2「一覧の操作」）。更新ペインの無い画面は開かない。
+    // 適用期間を過ぎた行（lockExpired の画面）も開かない
+    if (e.data && canEdit && hasUpdate(def) && !isExpiredRow(def, e.data))
+      onEdit(e.data);
   };
 
   // 一覧カード：残りの高さいっぱいに広げ、グリッドの中だけをスクロールさせる（→ 05 一覧画面の型）。

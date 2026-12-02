@@ -15,6 +15,7 @@ import {
   useLinkedCellUndo,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -64,12 +65,13 @@ import {
 import {
   buildEdiMarkerColumn,
   ediPriceCellStyle,
-  isEdiPriceMismatch,
+  isEdiPriceRedFill,
   planPriceEdiTooltip,
   withAddedRowRequired,
   withEdiPriceDiffFill,
 } from './utilsEdiColumns';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
+import { EdiBreakdownSummaryCell } from './utilsEdiBreakdown';
 
 // 明細表から受け取る状態・処理
 interface DetailColumnDeps {
@@ -237,6 +239,8 @@ export const buildDetailColumnDefs = ({
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
       headerTooltip: 'サマリ商品[自動表示]前年同月実績のサマリ商品を取得表示',
+      // 閾値内で反映した実販EDIの内訳行の字下げ（補足8-6 図4-3。開閉は行頭の EDI の列）
+      cellRenderer: EdiBreakdownSummaryCell,
       // サマリ商品名選択時、共通マスタから
       // メタブランド／容器容量G／入数／当月実績／前年実績を自動補完する
       // （明細追加と同一挙動。実績系はサマリ商品に紐づく前年同月実績値）。
@@ -284,8 +288,9 @@ export const buildDetailColumnDefs = ({
         params.node?.rowPinned ? '' : endSaleDummy(params),
       // 合計行はスクロール列（終売区分～販売期間）を結合（表示は空欄）
       colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
-      valueFormatter: (params: any) =>
-        params.node?.rowPinned ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.node?.rowPinned ? '' : formatEmptyAsDash(params)
+      ),
       // 終売区分はカレンダー（年月）入力。グリッドは MonthYearCellEditor を popup 表示する
       cellEditor: MonthYearCellEditor,
       cellEditorPopup: true,
@@ -357,10 +362,11 @@ export const buildDetailColumnDefs = ({
         };
       },
       // 特殊商品は選択肢データが無いため「特殊商品」を表示（それ以外は入力値）
-      valueFormatter: (params: any) =>
+      valueFormatter: withNegativeMark((params: any) =>
         params.data?.productCategory === '特殊商品'
           ? '特殊商品'
-          : (params.value ?? ''),
+          : (params.value ?? '')
+      ),
       ...COMBO_CELL_EDITOR_POPUP,
       headerTooltip: '販促区分[自動表示]サマリ商品に紐づく販促区分を取得表示',
       onCellValueChanged: (params) => {
@@ -394,7 +400,7 @@ export const buildDetailColumnDefs = ({
       cellClass: 'cell-right',
       cellStyle: whiteCellStyle,
       // 入数＝整数（3桁区切り）。合計行は空欄。
-      valueFormatter: countFormatterExceptTotal,
+      valueFormatter: withNegativeMark(countFormatterExceptTotal),
     },
     {
       headerName: '函数',
@@ -412,7 +418,7 @@ export const buildDetailColumnDefs = ({
           editable: isPlanRowEditable,
           // 函数-計画＝整数（3桁区切り）。函数反映・計画コピーは素の数値を書き込むため
           // 表示側で桁区切りを付ける。
-          valueFormatter: planCountFormatter,
+          valueFormatter: withNegativeMark(planCountFormatter),
           // 整数のみ入力可（小数は入力させない）。
           // cellDataType の自動推論は valueParser を数値型のものへ上書きし、
           // 保持値が number になって集計の文字列処理が壊れるため false で無効化する。
@@ -458,7 +464,7 @@ export const buildDetailColumnDefs = ({
             return v ? String(v) : '';
           },
           // 算出値のため素の数値が入る。表示側で3桁区切りを付ける。
-          valueFormatter: planCountFormatter,
+          valueFormatter: withNegativeMark(planCountFormatter),
         },
         {
           headerName: '当月実績',
@@ -469,7 +475,7 @@ export const buildDetailColumnDefs = ({
           cellClass: 'cell-right',
           cellStyle: whiteCellStyle,
           // 函数-当月実績＝整数（3桁区切り）
-          valueFormatter: planCountFormatter,
+          valueFormatter: withNegativeMark(planCountFormatter),
         },
         {
           // 新商品=グレー（非活性）、その他=白（自動表示）
@@ -481,7 +487,7 @@ export const buildDetailColumnDefs = ({
           cellClass: 'cell-right',
           cellStyle: makeCellStyle({ 新商品: 'gray' }, 'white'),
           // 函数-前年実績＝整数（3桁区切り）
-          valueFormatter: planCountFormatter,
+          valueFormatter: withNegativeMark(planCountFormatter),
         },
         {
           // 新商品/ギフト=グレー（非活性）、その他=白（計算項目）
@@ -492,7 +498,9 @@ export const buildDetailColumnDefs = ({
           width: 140,
           cellClass: 'cell-right',
           // 計画/前年実績比＝小数第1位（％）
-          valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.ratio),
+          valueFormatter: withNegativeMark(
+            planRateFormatter(PLAN_DETAIL_DIGITS.ratio)
+          ),
           cellStyle: makeCellStyle({ 新商品: 'gray', ギフト: 'gray' }, 'white'),
         },
       ],
@@ -509,7 +517,7 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       // NET＝小数第2位。合計行は空欄。
-      valueFormatter: priceFormatterExceptTotal,
+      valueFormatter: withNegativeMark(priceFormatterExceptTotal),
     },
     {
       headerName: '納価',
@@ -533,7 +541,7 @@ export const buildDetailColumnDefs = ({
           editable: isPlanRowEditable,
           cellEditor: 'agTextCellEditor',
           // 納価-計画＝小数第2位（入力値も同じ桁へ丸めて保持する）。合計行は空欄。
-          valueFormatter: priceFormatterExceptTotal,
+          valueFormatter: withNegativeMark(priceFormatterExceptTotal),
           valueParser: planNumberParser(PLAN_DETAIL_DIGITS.price),
           // 納価(計画) は NET・値入率等の算出元（連動セルは共通フック → 02 §7.3）。
           onCellValueChanged: makeHandler('planPrice', {
@@ -563,12 +571,12 @@ export const buildDetailColumnDefs = ({
           // 行ホバー中は共通の薄いブルーになり白の文字が読めないため、文字を赤にする（DetailTable の <style>）
           cellClassRules: {
             'cell-edi-mismatch': (params: any) =>
-              !params.node?.rowPinned && isEdiPriceMismatch(params.data),
+              !params.node?.rowPinned && isEdiPriceRedFill(params.data),
           },
           // 合計行は単価のため集計せず空欄（ediPriceValue 側で '' を返す）。
           valueGetter: (params: any) => ediPriceValue(params),
           // 納価-EDI反映＝小数第2位。合計行は空欄。
-          valueFormatter: priceFormatterExceptTotal,
+          valueFormatter: withNegativeMark(priceFormatterExceptTotal),
         },
         {
           // 新商品/特殊商品/定番商品=グレー（非活性）、その他=白（自動表示）
@@ -579,7 +587,7 @@ export const buildDetailColumnDefs = ({
           width: 88,
           cellClass: 'cell-right',
           // 納価-前年実績＝小数第2位。合計行は空欄。
-          valueFormatter: priceFormatterExceptTotal,
+          valueFormatter: withNegativeMark(priceFormatterExceptTotal),
           cellStyle: makeCellStyle(
             {
               新商品: 'gray',
@@ -607,7 +615,7 @@ export const buildDetailColumnDefs = ({
       cellEditor: 'agNumberCellEditor',
       cellEditorParams: { precision: 0 },
       cellDataType: false,
-      valueFormatter: amountFormatterExceptTotal,
+      valueFormatter: withNegativeMark(amountFormatterExceptTotal),
       valueParser: planNumberParser(PLAN_DETAIL_DIGITS.amount),
       // 売価は値入率・値入額等の算出元（連動セルは共通フック → 02 §7.3）。
       onCellValueChanged: makeHandler('price', {
@@ -639,7 +647,9 @@ export const buildDetailColumnDefs = ({
       editable: isPlanRowEditable,
       cellEditor: 'agTextCellEditor',
       // マージン率＝小数第2位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.marginRate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.marginRate)
+      ),
       valueParser: planNumberParser(PLAN_DETAIL_DIGITS.marginRate),
       // 手入力で上書きしたセル（変更済み＝黄＋橙枠）は自動表示値ではないため、
       // その旨をツールチップで示す（計画詳細(NET固定)のマージン率と同じ扱い）。
@@ -678,7 +688,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       // 値入額＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       // マージン率固定：値入率=(売価-納価)/売価*100%（算出・全区分）
@@ -690,7 +702,9 @@ export const buildDetailColumnDefs = ({
       cellClass: 'cell-right',
       cellStyle: whiteCellStyle,
       // 値入率＝小数第1位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+      ),
     },
     {
       headerName: '量経追加口率',
@@ -702,7 +716,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       // 量経追加口率＝小数第1位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+      ),
     },
     {
       headerName: '社外売上高',
@@ -714,7 +730,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       // 社外売上高＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       headerName: '売上原価',
@@ -732,7 +750,9 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       editable: false,
       // 売上原価＝整数
-      valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+      valueFormatter: withNegativeMark(
+        planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+      ),
     },
     {
       headerName: '売買差益率',
@@ -743,7 +763,9 @@ export const buildDetailColumnDefs = ({
       cellClass: 'cell-right',
       cellStyle: whiteCellStyle,
       // 売買差益率＝小数第1位（％）
-      valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+      valueFormatter: withNegativeMark(
+        planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+      ),
     },
     // 一次店/三次店 列（常時表示。右端＝Actions列の直前）。
     // コード列は名称列の直前に置く（支払先コード＋支払先などの既存列と同じ並び）。
@@ -808,7 +830,8 @@ export const buildDetailColumnDefs = ({
           p.data?.section === 'ギフト' && !!p.data?._giftLast,
       },
       cellRenderer: (params: ICellRendererParams) => {
-        if (params.data._isHeader) return null;
+        // 区分の見出し行・合計行・内訳行（表示だけの行。補足8-6）は操作を出さない
+        if (params.data._isHeader || params.data._ediBreakdownOf) return null;
         if (params.node.rowPinned) return null;
 
         // ギフトは3行1セット。編集・コピー・削除はセット単位で行う。

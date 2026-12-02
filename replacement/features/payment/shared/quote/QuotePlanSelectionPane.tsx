@@ -10,6 +10,7 @@ import {
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   useGridColumnState,
+  withNegativeMark,
 } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 // 引用基本情報の既定値（対象年月は 'YYYY/MM' 形式）。親から値が渡らない場合のフォールバック。
@@ -279,7 +280,7 @@ export function QuotePlanSelectionPane({
         field: 'planAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 88,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellClass: 'cell-right',
       },
       {
@@ -287,7 +288,7 @@ export function QuotePlanSelectionPane({
         field: 'payAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 88,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellClass: 'cell-right',
       },
       {

@@ -34,6 +34,7 @@ import {
   GRID_MONTH_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   formatEmptyAsDash,
+  withNegativeMark,
 } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import {
@@ -366,10 +367,11 @@ export default function QuoteList() {
         field: 'paymentStatementNo',
         cellClass: 'cell-left',
         // ステータスが未登録の場合は支払明細書Noを空欄表示する
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           params.data?.status === '未登録'
             ? GRID_EMPTY_TEXT
-            : formatEmptyAsDash(params),
+            : formatEmptyAsDash(params)
+        ),
       },
       {
         headerName: '月次販売店計画書No',
@@ -380,8 +382,9 @@ export default function QuoteList() {
         headerName: '支払金額',
         field: 'paymentAmount',
         cellClass: 'cell-right',
-        valueFormatter: (params) =>
-          params.value?.toLocaleString() || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value?.toLocaleString() || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '支払先コード',
@@ -470,7 +473,9 @@ export default function QuoteList() {
         field: 'yearOverYearPlanDiff',
         cellClass: 'cell-center',
         // 差異がある場合は「×」、差異がない場合は「-」を表示
-        valueFormatter: (params) => (params.value ? '×' : GRID_EMPTY_TEXT),
+        valueFormatter: withNegativeMark((params) =>
+          params.value ? '×' : GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '申請日',

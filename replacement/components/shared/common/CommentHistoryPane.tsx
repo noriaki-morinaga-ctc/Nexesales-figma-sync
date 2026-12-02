@@ -1,21 +1,24 @@
 // コメント履歴（右ペイン）。支払詳細の各画面と計画詳細（手売り）で共用する。
-// 計画詳細は items に計画の履歴（申請・引戻し・承認・差戻し）を渡す。
+// 計画詳細は items に計画の履歴（申請・取戻し・承認・差戻し）を渡す。
 // 既定のモックデータは支払のステータス遷移
 //   未申請 → 承認待ち → 承認差戻し → 承認待ち → 承認 → 検印待ち → 検印差戻し → 検印待ち → 検印済
 // を、操作（保存・申請・差戻し・承認・検印）と、その操作の後のステータスで表す。
 // 差戻しは承認・検印のどちらから戻しても操作名は「差戻し」とし、戻された段階は
 // ステータス（承認差戻し／検印差戻し）で区別する。
 // 日付は支払情報の申請日（2025/10/15）を起点とする。
+import { useState } from 'react';
 import { RightPane } from '@/components/ui/right-pane';
+import {
+  CommentDraftField,
+  type CommentDraftFieldProps,
+} from '@/components/shared/common/CommentDraftField';
+import {
+  CommentHistoryCard,
+  type CommentHistoryItem,
+} from '@/components/shared/common/CommentHistoryCard';
 
-// コメント履歴の1件。
-export interface CommentHistoryItem {
-  actionType: string; // 操作種別（保存・申請・承認 等）
-  status: string; // 操作の後のステータス
-  datetime: string; // 操作日時（YYYY/MM/DD HH:mm:ss）
-  userName: string; // 操作者
-  comment: string; // コメント（空文字は本文を表示しない）
-}
+// 履歴の1件の型は CommentHistoryCard に置き、ここからも読み込めるようにする
+export type { CommentHistoryItem };
 
 // コメント履歴のモックデータ（古い順に並べる）。
 export const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
@@ -100,43 +103,34 @@ interface CommentHistoryPaneProps {
   onClose: () => void;
   // 表示する履歴（古い順）。未指定時は共通のモックデータを使う。
   items?: CommentHistoryItem[];
+  // ペインの先頭に置くコメントの入力欄（フッターの「コメント」ボタンで開く画面。UI/UX UX-167）
+  draft?: CommentDraftFieldProps;
+  // 見出し（既定は「コメント履歴」。履歴の無い画面は「コメント」）
+  title?: string;
 }
 
 export function CommentHistoryPane({
   open,
   onClose,
   items = COMMENT_HISTORY_DATA,
+  draft,
+  title = 'コメント履歴',
 }: CommentHistoryPaneProps) {
+  // 「コメントを追加」で足したコメント（新しい順。UI/UX UX-167・Figma #16）
+  const [addedItems, setAddedItems] = useState<CommentHistoryItem[]>([]);
   // 直近の操作がペインの先頭に来るよう、新しい順で表示する。
-  const view = [...items].reverse();
+  const view = [...addedItems, ...[...items].reverse()];
   return (
-    <RightPane
-      open={open}
-      onClose={onClose}
-      title="コメント履歴"
-      description=""
-    >
+    <RightPane open={open} onClose={onClose} title={title} description="">
       <div className="space-y-3">
+        {draft && (
+          <CommentDraftField
+            {...draft}
+            onAdd={(item) => setAddedItems((prev) => [item, ...prev])}
+          />
+        )}
         {view.map((item, index) => (
-          <div
-            key={index}
-            className="bg-gray-50 p-4 rounded-lg space-y-2 border border-gray-200"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-gray-900">{item.actionType}</span>
-              <span className="text-sm text-gray-600">{item.datetime}</span>
-              <span className="text-sm text-gray-900">{item.userName}</span>
-              {/* 操作の後のステータス。承認・検印の流れが履歴で追えるようにする。 */}
-              <span className="ml-auto rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs whitespace-nowrap text-gray-700">
-                ステータス：{item.status}
-              </span>
-            </div>
-            {item.comment && (
-              <div className="text-sm text-gray-700 bg-white p-2 rounded border border-gray-200">
-                {item.comment}
-              </div>
-            )}
-          </div>
+          <CommentHistoryCard key={index} item={item} />
         ))}
       </div>
     </RightPane>

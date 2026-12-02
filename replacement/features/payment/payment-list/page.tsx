@@ -1,12 +1,4 @@
-import {
-  FileText,
-  AlertCircle,
-  Clock,
-  Undo2,
-  CheckCircle,
-  Ban,
-  Search,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState, useMemo, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type { CustomCellRendererProps } from 'ag-grid-react';
@@ -39,6 +31,7 @@ import {
   GRID_MONTH_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   StatusIconCellRenderer,
+  withNegativeMark,
 } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
@@ -71,6 +64,7 @@ import {
 } from '@/utils/payment/payment-list/paymentApplicationList';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { PAYMENT_STATUS_ICONS } from '@/components/shared/common/StatusLabel';
 
 // 検索条件の初期値（クリアボタンで戻す値）
 const INITIAL_DATE_BASIS = 'accounting'; // 計上年月
@@ -119,20 +113,7 @@ const ORG_CASCADE_CONFIG: OrgCascadeConfig = {
 // 未申請／支払無し／承認待ち／承認差戻し／検印待ち／検印差戻し／検印済 の7種。支払・振替で共通。
 // 登録元（EDI／AIC 等）はステータスから外し別属性とする。支払データは割振・引取後に伝票化されて
 // 一覧に載るため、登場時点の登録元差（EDI由来／AIC由来）は「未申請」に畳まれる。
-const STATUS_CONFIG: Record<
-  string,
-  { icon: typeof FileText; className: string }
-> = {
-  // 未申請は全画面でオレンジの「！」に統一する（UI/UX UX-012）
-  未申請: { icon: AlertCircle, className: 'text-orange-500' },
-  支払無し: { icon: Ban, className: 'text-gray-500' },
-  承認待ち: { icon: Clock, className: 'text-blue-500' },
-  // 差戻しは全画面で赤（未申請と見分ける。UI/UX UX-011）
-  承認差戻し: { icon: Undo2, className: 'text-red-600' },
-  検印待ち: { icon: Clock, className: 'text-blue-500' },
-  検印差戻し: { icon: Undo2, className: 'text-red-600' },
-  検印済: { icon: CheckCircle, className: 'text-green-600' },
-};
+// アイコン・色は支払詳細と共通（PAYMENT_STATUS_ICONS → StatusLabel・UI/UX UX-180）
 
 // 支払で取りうるステータス（サンプルデータ生成用）。
 const PAYMENT_STATUSES = [
@@ -260,7 +241,7 @@ interface PaymentListGridContext {
 
 // 詳細ボタンレンダラー（クリック時の処理は context 経由で呼ぶ）。
 // ※引用は支払一覧では行わない（8/14 手売りセッション決定事項1〜4により、
-//   支払詳細画面の支払回数追加の隣の引用ボタン→引用明細選択の下ペインへ一本化）。
+//   支払詳細画面の支払回数追加の隣の引用ボタン→支払引用追加の下ペインへ一本化）。
 // ※「支払無し」「未申請」の切替ボタンは置かない（9/4 ASD結論。切替は支払詳細画面のフッターで行う）。
 // 再生成によるグリッド再描画を避けるためモジュールスコープに定義する。
 const DetailButtonRenderer = (
@@ -933,12 +914,11 @@ export default function PaymentList() {
     setTertiaryStore(INITIAL_TERTIARY_STORE);
   };
 
-  // 詳細ボタン押下処理（行ごとの遷移先へ移動する）。
-  // TODO: 選択行（data）の内容を遷移先へ引き継ぐ。支払の画面出し分けは
-  //       本来は商流販売店で決まるが、未実装のため行単位の巡回で代替している。
-  const handleDetail = (data: PaymentApplicationData) => {
-    navigate(detailMenuIdByRowId.get(data.id) ?? PAYMENT_DETAIL_MENU_IDS[0]);
-  };
+  // 詳細ボタン押下処理（行ごとの遷移先へ移動し、選択行のステータスを引き継ぐ。支払詳細(自販機)は根拠資料の登録可否にも使う）。TODO: ステータス以外の内容も引き継ぐ。支払の画面出し分けは本来は商流販売店で決まるが、未実装のため行単位の巡回で代替している。
+  const handleDetail = (data: PaymentApplicationData) =>
+    navigate(detailMenuIdByRowId.get(data.id) ?? PAYMENT_DETAIL_MENU_IDS[0], {
+      paymentStatus: data.status,
+    });
 
   // セルのダブルクリック処理（行内のどこでも詳細ボタンと同じ画面へ遷移する）。
   // 一覧は参照専用（編集可能セルなし）のため、全セルを遷移の対象とする。
@@ -980,16 +960,18 @@ export default function PaymentList() {
             field: 'voucherNo',
             width: 120,
             cellClass: 'cell-left',
-            valueFormatter: (params: { value: unknown }) =>
-              dashIfEmpty(params.value),
+            valueFormatter: withNegativeMark((params: { value: unknown }) =>
+              dashIfEmpty(params.value)
+            ),
           },
           {
             headerName: '支払回数',
             field: 'paymentCount',
             width: 88,
             cellClass: 'cell-left',
-            valueFormatter: (params: { value: unknown }) =>
-              dashIfEmpty(params.value),
+            valueFormatter: withNegativeMark((params: { value: unknown }) =>
+              dashIfEmpty(params.value)
+            ),
           },
           {
             headerName: '事業場',
@@ -1075,14 +1057,15 @@ export default function PaymentList() {
         field: 'paymentCount',
         cellClass: 'cell-right',
         // 振替は支払回数を持たないため「-」
-        valueFormatter: (params) =>
-          params.value === null ? GRID_EMPTY_TEXT : String(params.value),
+        valueFormatter: withNegativeMark((params) =>
+          params.value === null ? GRID_EMPTY_TEXT : String(params.value)
+        ),
       },
       {
         headerName: 'ステータス',
         field: 'status',
         cellRenderer: StatusIconCellRenderer,
-        cellRendererParams: { statusConfig: STATUS_CONFIG },
+        cellRendererParams: { statusConfig: PAYMENT_STATUS_ICONS },
         cellClass: 'cell-left',
       },
       // ── 未着請求書（ステータスの右隣。振替は「-」） ──
@@ -1113,69 +1096,70 @@ export default function PaymentList() {
         headerName: '支払先コード',
         field: 'payeeCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '支払先名称',
         field: 'payeeName',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '販売店コード',
         field: 'retailerCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '販売店名称',
         field: 'retailer',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '三次店コード',
         field: 'tertiaryStoreCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '三次店名称',
         field: 'tertiaryStore',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '一次店コード',
         field: 'primaryStoreCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '一次店名称',
         field: 'primaryStore',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '営業担当者コード',
         field: 'salesRepCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '営業担当者名称',
         field: 'salesRep',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       // ── ③金額 ──
       {
         headerName: '支払金額',
         field: 'paymentAmount',
         cellClass: 'cell-right',
-        valueFormatter: (params) =>
-          params.value?.toLocaleString() || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value?.toLocaleString() || GRID_EMPTY_TEXT
+        ),
       },
       // ── ④販売計画 ──
       // ※販売計画選択（計画紐づけ）の列は置かない（8/18 第30回 決定事項1：支払時の計画紐づけは廃止）
@@ -1184,7 +1168,9 @@ export default function PaymentList() {
         headerName: '販売計画書No',
         field: 'monthlyRetailerPlanNo',
         cellClass: 'cell-left',
-        valueFormatter: (params) => formatRepresentative(params.value ?? []),
+        valueFormatter: withNegativeMark((params) =>
+          formatRepresentative(params.value ?? [])
+        ),
       },
       // ── ⑤分割・振替 ──
       {
@@ -1205,38 +1191,38 @@ export default function PaymentList() {
         headerName: '事業場コード',
         field: 'officeCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '事業場名称',
         field: 'office',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '部署コード',
         field: 'departmentCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '部署名称',
         field: 'department',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       // 末端組織は商流販売店紐づけなしの支払のみ値あり。他（振替を含む）は「-」
       {
         headerName: '末端組織コード',
         field: 'terminalOrgCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '末端組織名称',
         field: 'terminalOrgName',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '申請者コード',
@@ -1278,13 +1264,13 @@ export default function PaymentList() {
         headerName: '申請末端組織コード',
         field: 'applicantTerminalOrgCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
         headerName: '申請末端組織名称',
         field: 'applicantTerminalOrgName',
         cellClass: 'cell-left',
-        valueFormatter: (params) => dashIfEmpty(params.value),
+        valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       // ── ⑦振替 ──
       {
@@ -1292,7 +1278,9 @@ export default function PaymentList() {
         field: 'sourceVoucherNos',
         cellClass: 'cell-left',
         // 振替は複数の振替元（支払No）を束ねるため代表1件＋「他N件」。支払は「-」
-        valueFormatter: (params) => formatRepresentative(params.value ?? []),
+        valueFormatter: withNegativeMark((params) =>
+          formatRepresentative(params.value ?? [])
+        ),
       },
       {
         headerName: '振替元部署コード',
@@ -1300,20 +1288,22 @@ export default function PaymentList() {
         colId: 'transferFromDeptCode',
         cellClass: 'cell-left',
         // 振替元が複数部署にまたがる場合は代表1件＋「他N件」。支払は「-」
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatRepresentative(
             ((params.value ?? []) as { code: string }[]).map((d) => d.code)
-          ),
+          )
+        ),
       },
       {
         headerName: '振替元部署名称',
         field: 'transferFromDepts',
         colId: 'transferFromDeptName',
         cellClass: 'cell-left',
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatRepresentative(
             ((params.value ?? []) as { name: string }[]).map((d) => d.name)
-          ),
+          )
+        ),
       },
       {
         headerName: '振替先部署コード',
@@ -1321,20 +1311,22 @@ export default function PaymentList() {
         colId: 'transferToDeptCode',
         cellClass: 'cell-left',
         // 振替先が複数の場合は代表1件＋「他N件」
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatRepresentative(
             ((params.value ?? []) as { code: string }[]).map((d) => d.code)
-          ),
+          )
+        ),
       },
       {
         headerName: '振替先部署名称',
         field: 'transferToDepts',
         colId: 'transferToDeptName',
         cellClass: 'cell-left',
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatRepresentative(
             ((params.value ?? []) as { name: string }[]).map((d) => d.name)
-          ),
+          )
+        ),
       },
     ],
     []

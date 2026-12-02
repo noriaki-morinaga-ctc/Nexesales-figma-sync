@@ -21,6 +21,7 @@ import {
   useGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import { campaignClassCode } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
 import { campaignClassFromCode } from '@/utils/common/expenseRelations';
@@ -1045,7 +1046,7 @@ export function ReferenceTable({
           headerName: '支払金額',
           field: 'payAmount',
           width: 96,
-          valueFormatter: numFmt,
+          valueFormatter: withNegativeMark(numFmt),
           cellClass: RIGHT_CELL_CLASS,
           cellStyle: RO_STYLE,
         },
@@ -1080,8 +1081,9 @@ export function ReferenceTable({
           colId: 'measureClassCode',
           field: 'measureClass',
           width: 88,
-          valueFormatter: (p) =>
-            campaignClassCode(String(p.value ?? '')) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => campaignClassCode(String(p.value ?? '')) || GRID_EMPTY_TEXT
+          ),
           cellStyle: RO_STYLE,
         },
         {
@@ -1105,8 +1107,10 @@ export function ReferenceTable({
           colId: 'measureCodeName',
           field: 'measureCode',
           width: 120,
-          valueFormatter: (p) =>
-            campaignClassFromCode(String(p.value ?? '')) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) =>
+              campaignClassFromCode(String(p.value ?? '')) || GRID_EMPTY_TEXT
+          ),
           cellStyle: RO_STYLE,
         },
         {

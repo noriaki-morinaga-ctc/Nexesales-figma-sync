@@ -80,6 +80,7 @@ import {
   withComparableCellValues,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   CARD_TITLE_CLASS,
@@ -686,8 +687,9 @@ export const AllocationPane = forwardRef<
             const n = Number(p.newValue);
             return Number.isFinite(n) ? n : null;
           },
-          valueFormatter: (p: ValueFormatterParams) =>
-            formatInt(p.value as number | null),
+          valueFormatter: withNegativeMark((p: ValueFormatterParams) =>
+            formatInt(p.value as number | null)
+          ),
           cellClass: 'cell-right',
           cellStyle: editableAmountStyle,
         },
@@ -787,7 +789,9 @@ export const AllocationPane = forwardRef<
           width: 104,
           editable: true,
           cellStyle: editableTextStyle,
-          valueFormatter: (p: any) => managementClassCode(p.value),
+          valueFormatter: withNegativeMark((p: any) =>
+            managementClassCode(p.value)
+          ),
           cellEditor: SingleComboboxCellEditor,
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
@@ -871,7 +875,9 @@ export const AllocationPane = forwardRef<
           width: 88,
           editable: true,
           cellStyle: editableTextStyle,
-          valueFormatter: (p: any) => campaignClassCode(p.value),
+          valueFormatter: withNegativeMark((p: any) =>
+            campaignClassCode(p.value)
+          ),
           cellEditor: SingleComboboxCellEditor,
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {

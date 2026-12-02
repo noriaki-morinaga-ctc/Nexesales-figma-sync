@@ -10,6 +10,7 @@ import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { valueOrEmpty } from '@/components/ui/empty-value';
 import {
   BASIC_INFO_BODY_CLASS,
+  BASIC_INFO_WIDE_CELL_CLASS,
   DISPLAY_VALUE_CLASS,
   FORM_ROW_DIVIDER_CLASS,
   SEARCH_GRID_CLASS,
@@ -70,8 +71,13 @@ export function AdditionalPaymentBasicInfoPane() {
 
   // ヘッダー項目（テキストラベル）の共通描画。
   // 値はアイコン等も置けるよう ReactNode で受ける。
-  const renderLabelField = (label: string, value: ReactNode) => (
-    <div className="flex items-center gap-2">
+  // className は項目の箱に足すクラス（長い値を空いている列まで広げる BASIC_INFO_WIDE_CELL_CLASS など → 05）。
+  const renderLabelField = (
+    label: string,
+    value: ReactNode,
+    className = ''
+  ) => (
+    <div className={`flex items-center gap-2 ${className}`}>
       <label className={SEARCH_LABEL_CLASS}>{label}</label>
       <span className={DISPLAY_VALUE_CLASS}>
         {/* 値が無いときはグレーの「-」（→ 05 値が空の項目・UX-068） */}
@@ -120,22 +126,35 @@ export function AdditionalPaymentBasicInfoPane() {
             )}
           </div>
 
-          {/* 2行目: 販売店 / 三次店 / 一次店 */}
+          {/* 2行目: 販売店 / 三次店 / 一次店。
+              店名は長いため、空いている4・5列目を使って三次店・一次店を2列分にし、折り返しを減らす（→ 05） */}
           <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
             {renderLabelField('販売店', BASIC_INFO.store)}
-            {renderLabelField('三次店', BASIC_INFO.tertiaryStore)}
-            {renderLabelField('一次店', BASIC_INFO.primaryStore)}
-            <div />
+            {renderLabelField(
+              '三次店',
+              BASIC_INFO.tertiaryStore,
+              BASIC_INFO_WIDE_CELL_CLASS
+            )}
+            {renderLabelField(
+              '一次店',
+              BASIC_INFO.primaryStore,
+              BASIC_INFO_WIDE_CELL_CLASS
+            )}
           </div>
 
           {/* 3行目: 事業場 / 部署 / 末端組織 / 営業担当者
               （基本情報の最終行・下ボーダーなし）。申請側の組織は支払情報エリアに持ち、
-              「申請」を冠して区別する（→ 20260804_第26回 決定事項18／課題 No.0956）。 */}
+              「申請」を冠して区別する（→ 20260804_第26回 決定事項18／課題 No.0956）。
+              営業担当者は複数人を並べることがあるため、空いている5列目まで広げる（→ 05） */}
           <div className={`${SEARCH_GRID_CLASS} mb-2`}>
             {renderLabelField('事業場', BASIC_INFO.office)}
             {renderLabelField('部署', BASIC_INFO.dept)}
             {renderLabelField('末端組織', BASIC_INFO.terminalOrg)}
-            {renderLabelField('営業担当者', BASIC_INFO.staff)}
+            {renderLabelField(
+              '営業担当者',
+              BASIC_INFO.staff,
+              BASIC_INFO_WIDE_CELL_CLASS
+            )}
           </div>
         </div>
       </CollapsibleCard>

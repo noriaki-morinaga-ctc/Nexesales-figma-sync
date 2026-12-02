@@ -145,6 +145,9 @@ export function withMissingColumnsInDefOrder(
 interface UseGridColumnStateOptions {
   // 保存済み状態が無い初回のみ内容フィット（autoSize）する。不要な画面は false。
   autoSize?: boolean;
+  // 自動調整で見出しの文字を見ない（値に合わせ、見出しは GRID_WRAP_HEADER_COL_DEF で折り返す。
+  // 公式 autoSizeStrategy の skipHeader。UI/UX UX-163 → 02 §7「見出しの高さ」）
+  autoSizeSkipHeader?: boolean;
   // 画面独自の onGridReady があれば渡す（復元処理の後に連結実行される）。
   onGridReady?: (event: any) => void;
 }
@@ -153,7 +156,7 @@ export function useGridColumnState(
   storageKey: string,
   options: UseGridColumnStateOptions = {}
 ) {
-  const { autoSize = true, onGridReady } = options;
+  const { autoSize = true, autoSizeSkipHeader = false, onGridReady } = options;
 
   // 初回マウント時点で保存済み状態があるか。autoSizeStrategy の要否判定にのみ使う。
   const hasSavedStateOnMount = useMemo(
@@ -208,10 +211,20 @@ export function useGridColumnState(
       // 保存済みがある場合はその列幅を優先するため自動調整を無効化する。
       autoSizeStrategy:
         autoSize && !hasSavedStateOnMount
-          ? ({ type: 'fitCellContents' } as const)
+          ? ({
+              type: 'fitCellContents',
+              skipHeader: autoSizeSkipHeader,
+            } as const)
           : undefined,
     }),
-    [storageKey, hasSavedStateOnMount, saveColumnState, autoSize, onGridReady]
+    [
+      storageKey,
+      hasSavedStateOnMount,
+      saveColumnState,
+      autoSize,
+      autoSizeSkipHeader,
+      onGridReady,
+    ]
   );
 }
 

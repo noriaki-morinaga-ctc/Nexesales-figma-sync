@@ -66,9 +66,37 @@ interface SplitTransferMarksProps {
   isTransfer: boolean;
 }
 
-// 分割・振替有無のアイコン。
+interface LabeledStatusMarkProps {
+  /** 表示するアイコン（lucide-react） */
+  icon: LucideIcon;
+  /** 表示する文言 */
+  label: string;
+  /** アイコンと文字の色（Tailwind 標準クラス） */
+  colorClass: string;
+}
+
+// アイコン＋文字1つ分（基本情報などフォーム項目の値として出す）。
+// 文字を出すため、アイコンは装飾扱いにする（06 §1.4.1）。
+// 文字は白背景で 4.5:1 以上になる色（青 blue-700・橙 amber-700）をアイコンにも使い、色をそろえる（06 コントラスト）。
+const LabeledStatusMark = ({
+  icon,
+  label,
+  colorClass,
+}: LabeledStatusMarkProps) => {
+  // JSX でコンポーネントとして扱うため大文字始まりの変数に入れ替える
+  const Icon = icon;
+  return (
+    <span className={`inline-flex items-center gap-1 ${colorClass}`}>
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {label}
+    </span>
+  );
+};
+
+// 分割・振替有無（基本情報の項目の値）。
+// アイコンだけでは何を示すか分かりにくいため、アイコン＋文字で出す（UI/UX UX-176。Figma 支払有 #1）。
 // 分割（Split・青）と振替（ArrowLeftRight・橙）を独立して示し、両方該当なら並べる。
-// どちらでもない場合は値なしのグレーの「-」（EmptyValue）。形と色の両方で区別できるため色を判別できなくても意味が伝わる。
+// どちらでもない場合は値なしのグレーの「-」（EmptyValue）。
 export function SplitTransferMarks({
   isSplit,
   isTransfer,
@@ -77,15 +105,19 @@ export function SplitTransferMarks({
     return <EmptyValue />;
   }
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {isSplit && (
-        <StatusMark icon={Split} label="分割有" colorClass="text-blue-600" />
+        <LabeledStatusMark
+          icon={Split}
+          label="分割有"
+          colorClass="text-blue-700"
+        />
       )}
       {isTransfer && (
-        <StatusMark
+        <LabeledStatusMark
           icon={ArrowLeftRight}
           label="振替有"
-          colorClass="text-amber-600"
+          colorClass="text-amber-700"
         />
       )}
     </span>
@@ -93,11 +125,11 @@ export function SplitTransferMarks({
 }
 
 interface SplitPresenceBadgeProps {
-  /** 追加口に分割があるか */
+  /** 追加口（拡売費）に分割があるか */
   hasSplit: boolean;
 }
 
-// 追加口の分割有無のバッジ（支払詳細(追加口請求書有)の追加口カードのタイトル横）。
+// 分割有無のバッジ（支払詳細の追加口カード・拡売費カードのタイトル横。拡売費は Figma #13・UI/UX UX-156）。
 // 明細行ごとには出さず、カード単位で「分割あり／分割なし」の2段階で示す（→ 20260901_第33回 決定事項14）。
 // 分割ありは SplitTransferMarks の「分割有」と同じアイコン・配色（Split・青）にそろえる。
 // 文言を常に出すため、色を判別できなくても意味が伝わる。

@@ -21,8 +21,10 @@ import {
   GRID_BASE_PROPS,
   GRID_STATUS_BAR,
   gridFilterContextMenuItems,
+  GRID_WRAP_HEADER_COL_DEF,
   useGridColumnState,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import type { SplitDestination } from '@/types/paymentDetail';
 
@@ -38,6 +40,13 @@ interface SplitDestinationSelectPaneProps {
   // チェックの変更通知（グリッド上の操作のみ。親からの変更では呼ばない）
   onSelectionChange: (ids: string[]) => void;
 }
+
+// ステップ1の操作の説明（ペインの見出しの行の「説明」ツールチップに出す。UX-164）。
+// チェックを付けた商流販売店が分割先であることを主に書く（→ 要件書 BI612 へのコメント C91）。
+export const splitDestinationGuide = (readOnly: boolean): string =>
+  readOnly
+    ? '申請後のため、分割先は変更できません。［次へ］で分割の内容を確認できます。'
+    : 'チェックを付けた商流販売店が分割先になります（初期表示は前月の分割先）。チェックを外した商流販売店は分割先から外れ、入力済みのケース・バラは自部署負担分に含めて計算し直します。分割先を選んだら［次へ］を押してください。';
 
 export function SplitDestinationSelectPane({
   candidates,
@@ -79,8 +88,9 @@ export function SplitDestinationSelectPane({
 
   // 列幅・並び順・ソートの永続化。
   const gridColumnStateProps = useGridColumnState(
-    '支払詳細C.追加口分割.分割先選択.columnState.v1',
-    { onGridReady: handleGridReady }
+    // v2：見出しを折り返して列幅を値に合わせた（UX-163）。旧版の列幅は破棄する
+    '支払詳細C.追加口分割.分割先選択.columnState.v2',
+    { onGridReady: handleGridReady, autoSizeSkipHeader: true }
   );
 
   const handleSelectionChanged = (
@@ -101,6 +111,7 @@ export function SplitDestinationSelectPane({
 
   // 列の呼び方と並び順は親画面（支払詳細の基本情報）にそろえ、コードと名称の2列ずつで並べる。
   // 同じ販売店・一次店でも三次店まで見ないと商流販売店を判別できないため、三次店名称は広めに取る。
+  // 見出しは折り返す（GRID_WRAP_HEADER_COL_DEF）ため、幅は値に合わせる（初回は値で自動調整。UX-163）。
   const columnDefs = useMemo<ColDef<SplitDestination>[]>(
     () => [
       // 参照のみのときは行選択を使わず、選択済みの分割先を非活性のチェックで示す
@@ -111,6 +122,8 @@ export function SplitDestinationSelectPane({
               headerName: '選択',
               colId: 'selectedReadOnly',
               width: 56,
+              // 見出し「選択」が1文字ずつ折り返さない幅（値は小さいチェックだけのため自動調整では狭くなる）
+              minWidth: 48,
               cellClass: 'cell-center',
               sortable: false,
               valueGetter: (p: { data?: SplitDestination }) =>
@@ -130,11 +143,22 @@ export function SplitDestinationSelectPane({
       { headerName: '販売店コード', field: 'storeCode', width: 88 },
       { headerName: '販売店名称', field: 'storeName', width: 112 },
       { headerName: '三次店コード', field: 'tertiaryCode', width: 88 },
-      { headerName: '三次店名称', field: 'tertiaryName', width: 224 },
+      // 名称は上限の幅を付け、はみ出た文字は省略してマウスを乗せると全文を出す（基準の幅 1280px で横スクロール無し。UX-163）
+      {
+        headerName: '三次店名称',
+        field: 'tertiaryName',
+        width: 192,
+        maxWidth: 192,
+      },
       { headerName: '一次店コード', field: 'primaryCode', width: 88 },
-      { headerName: '一次店名称', field: 'primaryName', width: 160 },
+      {
+        headerName: '一次店名称',
+        field: 'primaryName',
+        width: 144,
+        maxWidth: 144,
+      },
       { headerName: '部署コード', field: 'deptCode', width: 80 },
-      { headerName: '部署名称', field: 'deptName', width: 136 },
+      { headerName: '部署名称', field: 'deptName', width: 120, maxWidth: 120 },
       { headerName: '担当者コード', field: 'staffCode', width: 88 },
       { headerName: '担当者名', field: 'staffName', width: 88 },
       {
@@ -142,10 +166,11 @@ export function SplitDestinationSelectPane({
         field: 'planCases',
         width: 88,
         type: 'rightAligned',
-        valueFormatter: (p) =>
+        valueFormatter: withNegativeMark((p) =>
           typeof p.value === 'number'
             ? p.value.toLocaleString()
-            : GRID_EMPTY_TEXT,
+            : GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '前月分割',
@@ -163,6 +188,9 @@ export function SplitDestinationSelectPane({
     () => ({
       // 共通の既定（行の型を持たない ColDef）を、この表の行の型の列設定として混ぜる
       ...(GRID_DEFAULT_COL_DEF as ColDef<SplitDestination>),
+      // 見出しは折り返し、列幅は値に合わせて詰める（商流販売店を横スクロール無しで並べる。
+      // Figma 支払詳細(追加口請求書有) #88・UI/UX UX-163）
+      ...(GRID_WRAP_HEADER_COL_DEF as ColDef<SplitDestination>),
       editable: false,
     }),
     []
@@ -187,12 +215,7 @@ export function SplitDestinationSelectPane({
 
   return (
     <div className="flex h-full flex-col">
-      <p className="px-4 pb-2 text-sm text-gray-700">
-        {readOnly
-          ? '申請後のため、分割先は変更できません。［次へ］で分割の内容を確認できます。'
-          : // チェックを付けた商流販売店が分割先であることを主に書く（→ 要件書 BI612 へのコメント C91）
-            'チェックを付けた商流販売店が分割先になります（初期表示は前月の分割先）。チェックを外した商流販売店は分割先から外れ、入力済みのケース・バラは自部署負担分に含めて計算し直します。分割先を選んだら［次へ］を押してください。'}
-      </p>
+      {/* 操作の説明は本文の行にせず、ペインの見出しの行の「説明」に出す（splitDestinationGuide。UX-164） */}
       <div className="min-h-0 flex-1 px-4 pb-2">
         <div className="h-full w-full">
           <AgGridReact<SplitDestination>

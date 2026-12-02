@@ -16,7 +16,7 @@ export const BUTTON_STYLES = {
   // 承認ワークフローの差戻し（承認者が申請を申請者へ戻す）＝塗り赤。
   // 削除とは別の操作分類（画面設計標準 3.8 No.3）。アイコンはゴミ箱ではなく CornerUpLeft
   sendBack: 'bg-red-600 hover:bg-red-700 text-white',
-  // 承認ワークフローの引戻し（申請者が自分の申請を取り下げる）＝白地・青枠（3.8 No.4）。アイコンは CornerUpLeft
+  // 承認ワークフローの取戻し（申請者が自分の申請を取り下げる）＝白地・青枠（3.8 No.4）。アイコンは CornerUpLeft
   withdraw: 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   // 標準アウトライン（子画面表示・コピー・行追加等のサブ操作）＝白地・青枠
   outline: 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
@@ -92,6 +92,9 @@ export const BASIC_INFO_BODY_CLASS = 'px-4 py-2';
 export const DISPLAY_VALUE_HEIGHT_CLASS = 'min-h-7';
 // 表示だけの値の箱（高さ・縦中央・値の文字）。幅・余白などは後ろに足す
 export const DISPLAY_VALUE_CLASS = `${DISPLAY_VALUE_HEIGHT_CLASS} flex items-center ${FORM_VALUE_CLASS}`;
+// 基本情報で長い値（店名・組織名・担当者名など）の項目を、行の空いている列まで広げる（2列分）。
+// 5列（SEARCH_GRID_CLASS）の1列分では幅 1280px で折り返すため（→ 05）
+export const BASIC_INFO_WIDE_CELL_CLASS = 'col-span-2';
 
 // 文字サイズ・色の共通タイポグラフィ（支払申請一覧参照画面に準拠）。
 // ペインの見出し（右ペイン等）：1.125rem(18px) 太字 黒。
@@ -99,6 +102,11 @@ export const DISPLAY_VALUE_CLASS = `${DISPLAY_VALUE_HEIGHT_CLASS} flex items-cen
 export const SCREEN_TITLE_CLASS = 'text-lg font-bold text-gray-900';
 // カード（白地の箱）：白・角丸・枠 card-border・影 shadow-card（UI/UX分科会 決定事項21＝宮澤案。UX-031）。
 // 開閉するカードは CollapsibleCard（この定数を使う）。開閉しないカードを画面で組むときもこれを使う。
+// 支払詳細の選んでいる支払回の内容（支払情報から明細の終わりまで）を囲む枠。上の支払回数のタブ
+// （PaymentRoundBar）の選んでいる回とつながり、その回の内容が1つのまとまりだと分かるようにする
+// （UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案。左上はタブが付くため角を丸めない）。
+export const PAYMENT_ROUND_FRAME_CLASS =
+  'rounded-lg rounded-tl-none border-2 border-blue-600 bg-blue-50 p-3';
 export const CARD_CLASS =
   'bg-white rounded-lg border border-card-border shadow-card';
 // カード／セクションタイトル：1rem(16px) 太字 紺（brand-navy-900。UX-031）
@@ -107,3 +115,10 @@ export const CARD_TITLE_CLASS = 'text-base font-bold text-brand-navy-900';
 // 下ペイン（BottomPane）が開いている間、ペインの高さ（rem）を入れる CSS 変数の名前（<html> に付ける）。
 // 画面の縦幅に合わせる親画面のグリッドは、この分だけ低くして、下ペインの上に収める（→ 02 BottomPane・viewportGridHeight）。
 export const BOTTOM_PANE_HEIGHT_VAR = '--bottom-pane-height';
+// 下ペインの見出しの帯（濃い紺 slate-700）の中に置く条件の項目名・値・補足の文字（UI/UX UX-178）。
+// 帯の上でも読めるよう白・薄いグレー（slate-200）にする。入力欄・コンボの中の文字は部品の色のまま
+export const PANE_HEADER_LABEL_CLASS =
+  'text-sm font-bold whitespace-nowrap text-white';
+export const PANE_HEADER_VALUE_CLASS = 'text-sm whitespace-nowrap text-white';
+export const PANE_HEADER_NOTE_CLASS =
+  'text-sm whitespace-nowrap text-slate-200';

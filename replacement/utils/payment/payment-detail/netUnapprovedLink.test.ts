@@ -5,6 +5,7 @@ import {
   missingNetProducts,
   netRowDataSourceOf,
   netUnapprovedLinkOf,
+  vanishedNetProducts,
   type NetLinkExpenseRow,
 } from './netUnapprovedLink';
 
@@ -103,5 +104,42 @@ describe('netRowDataSourceOf（モックの未承認NETの明細のデータ元�
     expect(netRowDataSourceOf([entry('A', 1, 'AIC入力')])).toEqual({
       dataSource: 'AIC入力',
     });
+  });
+});
+
+describe('vanishedNetProducts（未承認NETが無くなったサマリ商品）', () => {
+  const net = (product: string, extra: Partial<NetLinkExpenseRow> = {}) =>
+    ({
+      isNetUnapproved: true,
+      product,
+      payAmount: 0,
+      ...extra,
+    }) as NetLinkExpenseRow;
+
+  it('合計が0になった・追加口明細から無くなったサマリ商品を返す（手入力の明細も対象）', () => {
+    const link = netUnapprovedLinkOf(
+      [entry('A', 300, '請求EDI'), entry('B', 0, '手入力')],
+      '1'
+    );
+    const rows = [
+      net('A'),
+      net('B', { payAmountManual: true }),
+      net('C'),
+      {
+        isNetUnapproved: false,
+        product: 'D',
+        payAmount: 0,
+      } as NetLinkExpenseRow,
+      net('A', { isGroup: true }),
+    ];
+    expect([...vanishedNetProducts(link, '1', rows)].sort()).toEqual([
+      'B',
+      'C',
+    ]);
+  });
+
+  it('別の支払回数の連動データでは消さない', () => {
+    const link = netUnapprovedLinkOf([entry('B', 0, '手入力')], '1');
+    expect(vanishedNetProducts(link, '2', [net('B')]).size).toBe(0);
   });
 });

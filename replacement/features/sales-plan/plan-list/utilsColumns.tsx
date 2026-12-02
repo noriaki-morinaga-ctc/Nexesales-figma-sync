@@ -6,14 +6,7 @@ import type {
   ColGroupDef,
   ICellRendererParams,
 } from 'ag-grid-community';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle,
-  CheckCircle2,
-  Clock,
-  Undo2,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { valueOrEmpty } from '@/components/ui/empty-value';
@@ -22,20 +15,10 @@ import { OVERDUE_BADGE_CLASS } from '@/styles/commonStyles';
 
 import { VENDING_PATTERN } from './constants';
 import type { SalesPlanData } from './planList.types';
+import { PLAN_STATUS_ICONS } from '@/components/shared/common/StatusLabel';
 
-// ステータスごとのアイコン・色設定（支払申請一覧参照と同じ方式）
-const STATUS_CONFIG: Record<
-  string,
-  { icon: typeof AlertCircle; className: string }
-> = {
-  未申請: { icon: AlertCircle, className: 'text-orange-500' },
-  承認待ち: { icon: Clock, className: 'text-blue-500' },
-  // 差戻しは未申請（オレンジ）と見分けるため赤にする（UI/UX UX-011）
-  差戻し: { icon: Undo2, className: 'text-red-600' },
-  承認済み: { icon: CheckCircle, className: 'text-green-600' },
-  確定: { icon: CheckCircle2, className: 'text-green-600' },
-  未承認確定: { icon: AlertTriangle, className: 'text-yellow-600' },
-};
+// ステータスごとのアイコン・色は計画詳細と共通（PLAN_STATUS_ICONS → StatusLabel・UI/UX UX-180）
+const STATUS_CONFIG = PLAN_STATUS_ICONS;
 
 // 作成パターン=自販機行の実績登録(アライアンス品)の状況を対象年月から決定する。
 // 202601～202604は「登録済」、それ以外（202605以降など）は「未登録」。

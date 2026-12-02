@@ -51,10 +51,11 @@ export const isWordFileName = (fileName: string) => /\.docx?$/i.test(fileName);
 
 export const isPdfFileName = (fileName: string) => /\.pdf$/i.test(fileName);
 
+// プレビューできる画像は JPEG・PNG だけ（基本設計 補足_ファイル形式。.heic・.tif・.gif・.bmp などは対象外の画像）
 export const isImageFileName = (fileName: string) =>
-  /\.(jpe?g|png|svg|gif|webp)$/i.test(fileName);
+  /\.(jpe?g|png)$/i.test(fileName);
 
-// PDF変換の対象（Excel / Word）
+// PDF変換の対象（Excel / Word）。PowerPoint はその他の形式として扱い、変換しない
 export const isConvertibleFileName = (fileName: string) =>
   isExcelFileName(fileName) || isWordFileName(fileName);
 

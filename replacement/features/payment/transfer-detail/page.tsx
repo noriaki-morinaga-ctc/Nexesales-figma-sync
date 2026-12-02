@@ -28,7 +28,9 @@ import {
   type ReferenceRow,
 } from './components/ReferenceTable';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // ── モックデータ ────────────────────────────────────────────
 
@@ -279,7 +281,7 @@ export default function TransferDetail() {
           className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
         >
           <div className="flex flex-wrap gap-3 justify-between">
-            <div>
+            <div className="flex flex-wrap gap-3">
               <button
                 className="btn-action-base btn-action-outline"
                 aria-label="一覧へ戻る"
@@ -287,19 +289,18 @@ export default function TransferDetail() {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* コメント欄（支払詳細(その他)と同一の複数行テキストエリア） */}
-              <FooterCommentField
-                id="payment-c-comment"
-                value={commentInput}
-                onChange={setCommentInput}
-                onOpenHistory={() =>
+              {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+              <FooterCommentButton
+                hasDraft={commentInput.trim() !== ''}
+                isOpen={isCommentHistoryPaneShown}
+                onClick={() =>
                   // 開くボタン再押下で閉じる（トグル）
                   setIsCommentHistoryPaneShown((prev) => !prev)
                 }
               />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="取消し"
@@ -331,10 +332,10 @@ export default function TransferDetail() {
               </button>
               <button
                 className="btn-action-base btn-action-outline-blue"
-                aria-label="引戻し"
+                aria-label="取戻し"
               >
                 <CornerUpLeft className="h-4 w-4" />
-                引戻し
+                取戻し
               </button>
               <button
                 className="btn-action-base btn-action-green"
@@ -363,6 +364,13 @@ export default function TransferDetail() {
         description=""
       >
         <div className="space-y-3">
+          {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
+          <CommentDraftField
+            userName={CURRENT_USER_NAME}
+            id="payment-c-comment"
+            value={commentInput}
+            onChange={setCommentInput}
+          />
           {COMMENT_HISTORY_DATA.map((item, index) => (
             <div
               key={index}

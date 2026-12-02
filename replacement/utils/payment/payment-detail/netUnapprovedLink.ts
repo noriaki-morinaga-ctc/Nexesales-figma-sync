@@ -127,3 +127,22 @@ export const missingNetProducts = (
         ([product, amount]) => amount !== 0 && !knownProducts.has(product)
       )
     : [];
+
+// 未承認NETの明細を持つサマリ商品のうち、追加口明細を直して拡売費金額（NET未承認）の合計が
+// 0 になった（または追加口明細から無くなった）もの（拡売費一覧から明細を消す対象。
+// 分割した子の行・支払金額を手で入れた明細も含めて消す → Figma 支払詳細(追加口請求書有) #62・UI/UX UX-152）。
+// 別の支払回数の連動データ（切替の直後に届く前の回の値）では消さない。
+export const vanishedNetProducts = (
+  link: NetUnapprovedLink | undefined,
+  round: string | undefined,
+  rows: readonly NetLinkExpenseRow[]
+): Set<string> => {
+  const vanished = new Set<string>();
+  if (!isNetLinkForRound(link, round)) return vanished;
+  for (const row of rows) {
+    if (!row.isNetUnapproved || row.isGroup || row.isTotal) continue;
+    const product = String(row.product);
+    if ((link.byProduct[product] ?? 0) === 0) vanished.add(product);
+  }
+  return vanished;
+};

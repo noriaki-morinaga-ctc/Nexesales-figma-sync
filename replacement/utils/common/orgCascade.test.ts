@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+// 全件の数は共通の組織マスタの件数から求める（商流販売店マスタのモック用に実データの組織を後ろに足したため）
+import { ORG_ITEMS } from '@/constants/orgHierarchy';
 import {
   applyOrgSelection,
   orgCandidates,
@@ -24,8 +26,12 @@ const state = (
 
 describe('orgCandidates（ルール①⑤）', () => {
   it('上位が指定なしなら全件', () => {
-    expect(orgCandidates(CONFIG, EMPTY, 'department')).toHaveLength(7);
-    expect(orgCandidates(CONFIG, EMPTY, 'terminalOrg')).toHaveLength(8);
+    expect(orgCandidates(CONFIG, EMPTY, 'department')).toHaveLength(
+      ORG_ITEMS.department.length
+    );
+    expect(orgCandidates(CONFIG, EMPTY, 'terminalOrg')).toHaveLength(
+      ORG_ITEMS.terminalOrg.length
+    );
   });
 
   it('事業場で絞り込む（例：北海道支社）', () => {
@@ -76,7 +82,9 @@ describe('applyOrgSelection', () => {
     const r = applyOrgSelection(CONFIG, prev, 'office', []);
     expect(r.state.values.department).toEqual(['tohoku-sales-1']);
     expect(r.state.values.terminalOrg).toEqual(['sendai-1']);
-    expect(orgCandidates(CONFIG, r.state, 'department')).toHaveLength(7);
+    expect(orgCandidates(CONFIG, r.state, 'department')).toHaveLength(
+      ORG_ITEMS.department.length
+    );
   });
 
   it('ルール④⑤：下位を選ぶと所属先を上位へ連鎖して追加し、自動追加の値だけの状態にする', () => {
@@ -85,7 +93,9 @@ describe('applyOrgSelection', () => {
     expect(r.state.values.department).toEqual(['tohoku-sales-1']);
     expect(r.state.autoOnly.sort()).toEqual(['department', 'office']);
     // 自動追加の値だけのため、選択肢は狭まらない（続けて別の事業場の末端組織も選べる）
-    expect(orgCandidates(CONFIG, r.state, 'terminalOrg')).toHaveLength(8);
+    expect(orgCandidates(CONFIG, r.state, 'terminalOrg')).toHaveLength(
+      ORG_ITEMS.terminalOrg.length
+    );
   });
 
   it('ルール⑤ 例1：自動追加の値だけのときは、別の事業場の値も続けて選べる', () => {

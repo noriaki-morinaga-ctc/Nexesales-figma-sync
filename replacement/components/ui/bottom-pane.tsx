@@ -23,8 +23,10 @@ interface BottomPaneProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   description?: string;
-  // タイトル直下（固定ヘッダー内）に表示する任意の要素。指定時は説明文の代わりに表示する。
-  // ヘッダーはスクロールしないため、ここに置いた項目は常に見える。
+  // 見出しの帯の中（見出し・titleExtra の右）に並べる条件など（条件が複数のとき）。指定時は説明文の代わりに表示する。
+  // 見出しの行に入りきらないときは帯の中で折り返す。ヘッダーはスクロールしないため、ここに置いた項目は常に見える
+  //（以前は帯の下に別の行で置いていた。見出しは1行にする → 02 §13.3・UI/UX UX-178）。
+  // 濃い帯の上に置くため、項目名・値・補足は PANE_HEADER_LABEL_CLASS・PANE_HEADER_VALUE_CLASS・PANE_HEADER_NOTE_CLASS の色にする。
   headerContent?: React.ReactNode;
   // 見出しのすぐ右に置く要素（対象年月の選択など）。説明文はさらにその右に並ぶ。
   titleExtra?: React.ReactNode;
@@ -410,7 +412,8 @@ export function BottomPane({
         <SheetPrimitive.Content
           data-slot="sheet-content"
           className={cn(
-            'fixed inset-x-0 bottom-0 z-50 flex w-full flex-col gap-0 overflow-visible bg-slate-50 p-0 ease-in-out',
+            // 親画面の上に浮いて見えるよう、上向きの強い影を付ける（境目の帯はやめた。Figma 支払詳細(追加口請求書有) #56・UI/UX UX-172）
+            'fixed inset-x-0 bottom-0 z-50 flex w-full flex-col gap-0 overflow-visible bg-slate-50 p-0 shadow-[0_-0.75rem_2rem_rgb(15_23_42/0.18)] ease-in-out',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom data-[state=closed]:duration-300 data-[state=open]:duration-500',
             isCollapsed && 'pointer-events-none bg-transparent shadow-none',
           )}
@@ -476,13 +479,13 @@ export function BottomPane({
             </>
           ) : (
             <>
-              {/* 親画面との境目のバー（UI/UX UX-049）。グレーの帯＋上下の線＋上向きの影で親画面と
-                  はっきり分け、中央のつまみでつかめることを示す。ドラッグで高さ変更／クリックで折り畳み、
-                  キーボードは ↑↓ で高さ・Enter で折り畳み。つかんでいる間とホバーは青 */}
+              {/* 親画面との境目のつかむ所（UI/UX UX-049 → UX-172）。グレーの帯はやめ、ペイン全体の上向きの影で
+                  親画面から浮いて見せる。上端に薄い線、中央のつまみでつかめることを示す。ドラッグで高さ変更／
+                  クリックで折り畳み、キーボードは ↑↓ で高さ・Enter で折り畳み。つかんでいる間とホバーはごく薄い青 */}
               <div
                 className={cn(
-                  'flex h-2.5 w-full shrink-0 cursor-row-resize items-center justify-center border-y border-slate-400 bg-slate-300 shadow-[0_-0.25rem_0.625rem_rgb(15_23_42/0.12)] transition-colors hover:bg-blue-300 focus-visible:bg-blue-300 focus-visible:outline-none',
-                  isResizing && 'bg-blue-300'
+                  'flex h-2.5 w-full shrink-0 cursor-row-resize items-center justify-center border-t border-gray-200 bg-white transition-colors hover:bg-blue-50 focus-visible:bg-blue-100 focus-visible:outline-none',
+                  isResizing && 'bg-blue-50'
                 )}
                 onMouseDown={handleResizeStart}
                 onKeyDown={handleSeparatorKeyDown}
@@ -492,7 +495,7 @@ export function BottomPane({
                 aria-label="ドラッグで高さ変更／クリックで折り畳み・展開"
                 title="ドラッグで高さ変更 / クリックで折り畳み・展開"
               >
-                <span className="h-1 w-11 rounded-full bg-slate-500" />
+                <span className="h-1 w-11 rounded-full bg-slate-400" />
               </div>
 
               {/* ヘッダー（画面の縦幅を稼ぐため、タイトルはカード見出しサイズ・
@@ -510,6 +513,12 @@ export function BottomPane({
                   {titleExtra && (
                     <div className="flex shrink-0 items-center gap-2 [&_label]:text-white">
                       {titleExtra}
+                    </div>
+                  )}
+                  {/* 条件など（headerContent）も帯の中に並べる。入りきらないときは帯の中で折り返す（UI/UX UX-178） */}
+                  {headerContent && (
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                      {headerContent}
                     </div>
                   )}
                   <SheetDescription
@@ -541,14 +550,6 @@ export function BottomPane({
                   <XIcon className="size-5" />
                 </button>
               </SheetHeader>
-
-              {/* タイトル直下のヘッダー要素（指定時のみ）。濃い見出しの帯の下に、本体と同じ薄いグレーで置く。
-                  スクロールしないため常に見える。 */}
-              {headerContent && (
-                <div className="border-b border-slate-200 px-6 pt-2 pb-1.5">
-                  {headerContent}
-                </div>
-              )}
 
               {/* コンテンツエリア（スクロール可能・コンテナクエリ対応）。背景は薄いグレー（slate-50） */}
               <div

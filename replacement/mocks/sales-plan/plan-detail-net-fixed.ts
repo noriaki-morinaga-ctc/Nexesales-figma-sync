@@ -6,8 +6,8 @@ import type { MarginRate } from '@/types/planDetail';
 import type { ProductData } from '@/types/salesPlanWholesale';
 
 // コメント履歴ペイン（shared/common/CommentHistoryPane）のモックデータ。
-// 操作（申請・引戻し・承認・差戻し）と、その操作の後の計画ステータスで表す。
-// 流れ：申請 → 引戻し → 申請 → 差戻し → 申請 → 承認
+// 操作（申請・取戻し・承認・差戻し）と、その操作の後の計画ステータスで表す。
+// 流れ：申請 → 取戻し → 申請 → 差戻し → 申請 → 承認
 // 共通ペインの持ち方に合わせて古い順（日時の昇順）で並べる（表示は新しい順）。
 export const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
   {
@@ -18,11 +18,11 @@ export const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
     comment: '販促NETは競合対策提示条件。',
   },
   {
-    actionType: '引戻し',
+    actionType: '取戻し',
     status: '未申請',
     datetime: '2025/02/20 16:02:10',
     userName: '河〇　雅◇',
-    comment: '販促の条件を見直すため引き戻します。',
+    comment: '販促の条件を見直すため取り戻します。',
   },
   {
     actionType: '申請',

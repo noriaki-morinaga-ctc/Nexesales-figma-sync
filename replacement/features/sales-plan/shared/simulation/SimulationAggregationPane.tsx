@@ -1834,7 +1834,7 @@ export function SimulationAggregationPane({
           ? `${Math.round(v).toLocaleString()} 函`
           : `${prefix}${Math.round(v).toLocaleString()} ${unitLabel}`;
 
-    // 差（計画−予算／計画−前年）の表記。プラスは「+」、マイナスは「△」を付け、色以外の手がかり（符号）を必ず併用する。
+    // 差（計画−予算／計画−前年）の表記。プラスは「+」、マイナスは「▲」を付け、色以外の手がかり（符号）を必ず併用する。
     // 丸めた結果が 0 になる場合は符号を付けない。率項目はポイント差を小数第1位まで表示する。
     const buildDiff = (v: number) => {
       const abs = Math.abs(v);
@@ -1848,7 +1848,7 @@ export function SimulationAggregationPane({
           ? `${rounded.toLocaleString()} 函`
           : `${rounded.toLocaleString()} ${unitLabel}`;
       if (rounded === 0) return body;
-      return v > 0 ? `+${body}` : `△${body}`;
+      return v > 0 ? `+${body}` : `▲${body}`;
     };
 
     const budgetDiff = buildDiff(data.計画 - data.予算);

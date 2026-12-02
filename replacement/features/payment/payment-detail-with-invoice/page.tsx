@@ -13,8 +13,6 @@ import {
   Check,
   Undo2,
   Ban,
-  PlusCircle,
-  Megaphone,
   CornerUpLeft,
   Stamp,
   ArrowLeft,
@@ -32,6 +30,7 @@ import {
   useGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   AdditionalPaymentBasicInfoPane,
@@ -42,11 +41,19 @@ import {
   SPLIT_DESTINATION_CANDIDATES,
 } from '@/mocks/payment/payment-detail-with-invoice/additionalEntrySplit';
 import { SPLIT_IN_ENTRY_ROWS } from '@/mocks/common/additionalEntrySplit';
-import type { AdditionalEntrySplitState } from '@/types/paymentDetail';
+import type {
+  AdditionalEntrySplitState,
+  SplitInTab,
+} from '@/types/paymentDetail';
 import { SPLIT_IN_ENTRY_COL_DEFS } from '@/features/payment/shared/payment-detail/splitInEntryColDefs';
-import { SplitDestinationSelectPane } from './components/SplitDestinationSelectPane';
+import {
+  SplitDestinationSelectPane,
+  splitDestinationGuide,
+} from './components/SplitDestinationSelectPane';
+import { GuideTooltip } from '@/components/shared/common/GuideTooltip';
 import {
   AdditionalEntrySplitPane,
+  additionalEntrySplitGuide,
   type AdditionalEntrySplitPaneHandle,
 } from './components/AdditionalEntrySplitPane';
 import {
@@ -76,8 +83,11 @@ import {
 import {
   buildWithInvoicePaymentItems,
   computeBilledCenterFeeBreakdown,
+  computeEntryBreakdown,
+  computeExpenseBreakdown,
   type BilledCenterFeeRow,
 } from '@/utils/payment/payment-detail/paymentBreakdownItems';
+import { paymentRoundSummaryOf } from '@/utils/payment/payment-detail/paymentRoundSummary';
 import { computeEntryCenterFeeTotal } from '@/utils/payment/payment-detail/additionalEntryRules';
 import {
   paymentFooterActionStateOf,
@@ -111,9 +121,8 @@ import type {
   EntryBreakdowns,
 } from './components/DetailTable';
 import {
-  ALL_PLAN_AREA_CODES,
   PaymentPlanSelectionPane,
-  PlanAreaField,
+  PlanQuoteConditions,
 } from '@/features/payment/shared/payment-detail/PaymentPlanSelectionPane';
 import {
   QuoteSelectionPane,
@@ -121,16 +130,16 @@ import {
   QUOTE_TARGET_MONTH_TO,
   QUOTE_PAYEE_ALL,
   QUOTE_PAYEE_OPTIONS,
-  type QuoteSelectionPaneHandle,
   QUOTE_SELECTION_CONFIG,
 } from './constants';
 // 下ペイン共通フッタのボタンで使用する共通スタイル。
 import {
-  BUTTON_STYLES,
   BUTTON_BASE,
-  FORM_LABEL_CLASS,
-  FORM_VALUE_CLASS,
+  BUTTON_STYLES,
   CARD_CLASS,
+  PANE_HEADER_LABEL_CLASS,
+  PANE_HEADER_NOTE_CLASS,
+  PAYMENT_ROUND_FRAME_CLASS,
 } from '@/styles/commonStyles';
 
 import {
@@ -151,7 +160,6 @@ import {
 import { BottomPane } from '@/components/ui/bottom-pane';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { SingleCombobox } from '@/components/ui/single-combobox';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import {
   campaignClassCode,
@@ -162,7 +170,9 @@ import { campaignClassFromCode } from '@/utils/common/expenseRelations';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // ── モックデータ ────────────────────────────────────────────
 
@@ -398,7 +408,9 @@ const buildSplitFromOtherExpenseColDefs = (
       headerName: `${label}金額`,
       field: 'payAmount',
       width: 96,
-      valueFormatter: (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT
+      ),
       cellStyle: SPLIT_RO_RIGHT_STYLE,
     },
     {
@@ -577,7 +589,7 @@ const createInitialSplitByRound = (): Record<
 
 // 引用で追加する支払回のデータセット。
 // 支払情報は支払回数「1」とは別の内容を初期表示し、追加口は明細0件とする。
-// 拡売費（その他拡売費）には引用明細選択で引用した明細を初期表示する。
+// 拡売費（その他拡売費）には支払引用追加で引用した明細を初期表示する。
 const createQuoteRoundDataSet = (
   expenseRows: ExpenseRow[]
 ): PaymentRoundDataSet => ({
@@ -651,8 +663,6 @@ export default function PaymentDetailWithInvoice() {
   // 拡売費計画引用（下ペイン）
   const [isPlanSelectionPaneShown, setIsPlanSelectionPaneShown] =
     useState(false);
-  // 拡売費計画引用の担当エリア（複数選択）。初期は全担当エリアを選択した状態。
-  const [planAreas, setPlanAreas] = useState<string[]>(ALL_PLAN_AREA_CODES);
   // 費用振替 画面（下ペイン）。拡売費一覧の操作メニュー「振替」から開く。
   const [isAllocatePaneShown, setIsAllocatePaneShown] = useState(false);
   // 振替対象行から反映する振替元情報。
@@ -664,6 +674,13 @@ export default function PaymentDetailWithInvoice() {
   const [summaryTab, setSummaryTab] = useState<'詳細' | '分割' | '振替'>(
     '詳細'
   );
+  // 分割（IN）・振替（IN）の中の明細（拡売費・追加口）。見出しの行の切替で選び、
+  // 詳細／分割（IN）／振替（IN）を切り替えたら拡売費に戻す（UI/UX UX-173）
+  const [splitInTab, setSplitInTab] = useState<SplitInTab>('expense');
+  const handleSummaryTabChange = (tab: '詳細' | '分割' | '振替') => {
+    setSummaryTab(tab);
+    setSplitInTab('expense');
+  };
   // 支払回数ごとのデータセット（支払情報・追加口・拡売費）。
   // 保持するのは回ごとの初期表示内容のみで、入力中の編集は退避しない
   //（切替時に破棄されるため。→ 20260804_第26回 決定事項23・24）。
@@ -812,14 +829,14 @@ export default function PaymentDetailWithInvoice() {
     setIsSplitPaneShown(false);
   }, [invoiceCount]);
 
-  // 引用明細選択 画面（下ペイン）。引用ボタンから開く。
+  // 支払引用追加 画面（下ペイン）。引用ボタンから開く。
   const [isQuoteSelectionPaneShown, setIsQuoteSelectionPaneShown] =
     useState(false);
   // 親画面に未保存の入力があるか（rounds.hasUnsavedChanges）は usePaymentDetailGuard が持つ。
   // 引用ボタン押下時に保存を促すために使う（→ 20260814_第28回 決定事項6）。
   // 未保存のまま引用ボタンを押した場合に出す、保存を促すポップアップ。
   const [isQuoteUnsavedOpen, setIsQuoteUnsavedOpen] = useState(false);
-  // 引用明細選択の検索条件（対象年月 From-To・支払先）。
+  // 支払引用追加の検索条件（対象年月 From-To・支払先）。
   // ペインタイトル直下の固定ヘッダーに配置するため、親で保持する。
   // 引用元の伝票は一覧の伝票行のラジオで選ぶため、親では state を持たない。
   // 対象年月は From-To で指定する。「前月分」に限定せず任意の月から引用できる
@@ -829,18 +846,17 @@ export default function PaymentDetailWithInvoice() {
   // 支払先の絞り込み（→ 20260728_第24回_共通 決定事項20）。
   const [quotePayee, setQuotePayee] = useState(QUOTE_PAYEE_ALL);
 
-  // 下ペイン（販売計画選択・引用明細選択・費用振替）を開いているか。
+  // 拡売費一覧を相手にする下ペイン（販売計画選択・費用振替）を開いているか。
   // いずれも画面の縦半分を使うプッシュ式のため、開いたら親画面側は拡売費一覧を先頭に見せる。
-  const isBottomPaneOpen =
-    isPlanSelectionPaneShown ||
-    isQuoteSelectionPaneShown ||
-    isAllocatePaneShown;
+  // 支払引用追加は新しい支払回を作る操作のため、拡売費一覧ではなく支払情報の先頭を見せる
+  //（handleQuote の scrollToPaymentInfo。Figma 支払詳細(追加口請求書有) #71・UI/UX UX-177。決定事項1 の例外）。
+  const isBottomPaneOpen = isPlanSelectionPaneShown || isAllocatePaneShown;
 
   // 下ペインを開いたら、関係する一覧が画面内スクロール領域の先頭
   //（ヘッダーメニュー直下）へ来るようスクロールする。下ペインが画面の下半分を使うため、
   // 親画面（一覧）が上半分・下ペインが下半分の並びになる
   //（→ 20260821_第31回 決定事項1。計画詳細の「拡売費計画(コピー元)」ペインと同じ挙動）。
-  //   ・販売計画選択・引用明細選択・費用振替 … 拡売費一覧
+  //   ・販売計画選択・費用振替 … 拡売費一覧（支払引用追加は支払情報の先頭 → handleQuote）
   //   ・追加口分割                          … 追加口カード
   useEffect(() => {
     if (!isBottomPaneOpen) return;
@@ -895,6 +911,23 @@ export default function PaymentDetailWithInvoice() {
     })),
     'with-invoice'
   );
+  // 支払回数のタブに出す回ごとの要約（ステータス・請求方法・支払金額。UI/UX UX-168）。
+  // 表示中の回は各カードが通知した合計表、他の回は回ごとのデータセットから求める。
+  const roundSummaries = Object.fromEntries(
+    Object.entries(roundDataSets).map(([round, dataSet]) => [
+      round,
+      round === invoiceCount
+        ? paymentRoundSummaryOf(
+            isNoPayment ? '支払無し' : dataSet.paymentInfo.status,
+            [entryBreakdowns.entry, centerFeeBreakdown, expenseBreakdown]
+          )
+        : paymentRoundSummaryOf(dataSet.paymentInfo.status, [
+            computeEntryBreakdown(dataSet.entryRows),
+            computeBilledCenterFeeBreakdown(dataSet.billedCenterFeeRows ?? []),
+            computeExpenseBreakdown(dataSet.expenseRows),
+          ]),
+    ])
+  );
   // フッタの「保存」「申請」押下：拡売費一覧の明細を管理区分に応じた一覧へ移動する。
   // 未承認NET拡売費は管理区分「1B3／値引き（売上連動）」の明細だけを表示する一覧のため、
   //   未承認NET → その他 ：管理区分を 1B3 から変更した明細
@@ -908,7 +941,7 @@ export default function PaymentDetailWithInvoice() {
     rounds.resetInput();
   };
 
-  // 引用ボタン押下：引用明細選択ペイン（下ペイン）を開くだけとする。
+  // 引用ボタン押下：支払引用追加ペイン（下ペイン）を開くだけとする。
   // 支払回数の追加は、引用する明細を確定する「引用」で行う（handleQuoteApply）。
   const handleQuote = () => {
     const isOpen = isQuoteSelectionPaneShown;
@@ -922,13 +955,15 @@ export default function PaymentDetailWithInvoice() {
       return;
     }
     setIsQuoteSelectionPaneShown(true);
+    // 開いた下ペインで隠れないよう、支払情報エリアの先頭を画面の上へ送る（Figma 支払詳細(追加口請求書有) #71・UI/UX UX-177）
+    scrollToPaymentInfo();
   };
 
-  // 引用明細選択の「引用」押下：
+  // 支払引用追加の「引用」押下：
   //   1. 現在の最大回数＋1 の支払回数を選択肢に追加して表示する（確認は挟まない）。
   //   2. 追加した回のデータセットを引用した明細で上書きする
   //      （支払情報は引用用の初期値、追加口は明細0件、拡売費は引用した明細）。
-  //   3. 引用明細選択ペインを閉じる。
+  //   3. 支払引用追加ペインを閉じる。
   const handleQuoteApply = (quotedRows: ExpenseRow[]) => {
     const nextRound = rounds.addRoundNow();
     setRoundDataSets((prev) => ({
@@ -937,14 +972,18 @@ export default function PaymentDetailWithInvoice() {
     }));
     setIsQuoteSelectionPaneShown(false);
     toast.success(`支払回数「${nextRound}」へ支払明細を引用しました。`);
+    // 増えた回と支払情報が見えるよう、支払情報エリアの先頭を画面の上へ送る（Figma #70・UI/UX UX-155）
+    scrollToPaymentInfo();
   };
-  // 引用明細選択ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
-  const quotePaneRef = useRef<QuoteSelectionPaneHandle>(null);
+  // 支払引用追加ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
   // 費用振替ペイン操作用（ペインタイトル右の「振替内容を反映」から呼ぶ）。
   const allocatePaneRef = useRef<AllocationPaneHandle>(null);
   // 追加口の「拡売費処理／に移動」で移した明細の行データ（キー＝移動時の追加口No.）。
   // 拡売費一覧の「追加口処理」で元の明細をそのまま戻すために保持する。
   const movedEntryRowsRef = useRef(new Map<string, AdditionalEntryData>());
+  // 拡売費一覧の「追加口処理」で追加口へ移した、元の拡売費の行（分割の子の行を含む。キー＝追加口No.）。
+  // 追加口の「拡売費処理」で、新しい行を作らず元の行をそのまま戻すために保持する（Figma #66・UI/UX UX-153）。
+  const movedExpenseRowsRef = useRef(new Map<string, ExpenseRow[]>());
 
   // 追加口の「拡売費処理／に移動」ボタン押下に応じて、拡売費一覧（その他）の行を増減する。
   //   '拡売費処理' → その他一覧の最下部に当該行（同名項目を引き継ぐ）を追加。
@@ -965,6 +1004,13 @@ export default function PaymentDetailWithInvoice() {
           },
         };
       });
+      // 拡売費一覧から移してきた明細は、元の拡売費の行をそのまま戻す（新しい行を作らない）。
+      const movedExpense = movedExpenseRowsRef.current.get(String(row.lineNo));
+      if (movedExpense) {
+        movedExpenseRowsRef.current.delete(String(row.lineNo));
+        expenseTableRef.current?.restoreRows(movedExpense);
+        return;
+      }
       // 「追加口処理」で元に戻せるよう、移動した明細の行データを退避する。
       movedEntryRowsRef.current.set(String(row.lineNo), row);
       expenseTableRef.current?.addFromAddition({
@@ -997,17 +1043,10 @@ export default function PaymentDetailWithInvoice() {
   //   ・追加口から「拡売費処理／に移動」で移してきた明細（sourceLineNo あり）は、
   //     移動時に退避した行データをそのまま追加口一覧の最終行へ戻し、拡売費一覧から取り除く。
   //   ・拡売費一覧で作られた明細は追加口一覧に元の行が無いため、入力値から1行作って追加する。
-  const handleRevertToAddition = (expRow: {
-    sourceLineNo?: number | string;
-    product?: string;
-    billAmount?: number | string;
-    payAmount?: number | string;
-    matchType?: string;
-    summary1?: string;
-    summary2?: string;
-    billNo?: string;
-    billPage?: string;
-  }) => {
+  const handleRevertToAddition = (
+    expRow: ExpenseRow,
+    branches: ExpenseRow[] = []
+  ) => {
     if (expRow.sourceLineNo != null && expRow.sourceLineNo !== '') {
       const key = String(expRow.sourceLineNo);
       const movedRow = movedEntryRowsRef.current.get(key);
@@ -1018,7 +1057,7 @@ export default function PaymentDetailWithInvoice() {
       expenseTableRef.current?.removeBySource(expRow.sourceLineNo);
       return;
     }
-    detailTableRef.current?.addFromExpense({
+    const entryLineNo = detailTableRef.current?.addFromExpense({
       productName: String(expRow.product ?? ''),
       billAmount: expRow.billAmount ?? '',
       payAmount: expRow.payAmount ?? '',
@@ -1030,6 +1069,13 @@ export default function PaymentDetailWithInvoice() {
       billNo: expRow.billNo,
       billPage: expRow.billPage,
     });
+    // 追加口の「拡売費処理」で元の行（分割の子の行を含む）をそのまま戻せるよう控える（Figma #66・UI/UX UX-153）
+    if (entryLineNo != null) {
+      movedExpenseRowsRef.current.set(String(entryLineNo), [
+        expRow,
+        ...branches,
+      ]);
+    }
   };
 
   // すべての右ペインを閉じるヘルパー関数
@@ -1260,10 +1306,10 @@ export default function PaymentDetailWithInvoice() {
 
   // 分割・振替 選択時に支払情報サマリカード内へ表示する「他部門から分割された経費明細」一覧
   // （参照専用グリッド・支払詳細(自販機)と同形式）。
-  // 分割（IN）は拡売費・追加口タブで表示する一覧を切り替える（販売計画(集計)のグラフタブと同形式）。
-  // 振替（IN）は追加口を持たないため、拡売費タブだけを出し、タブを横幅いっぱいに伸ばす。
+  // 分割（IN）は拡売費・追加口を支払情報サマリの見出しの行の切替（splitInTab）で選ぶ（UI/UX UX-173）。
+  // 振替（IN）は追加口を持たないため、拡売費だけ。
   // 分割（IN）／振替（IN）で別々のグリッドを表示する（行データ・列状態・行IDを分けて管理する）。
-  // タブの選択状態を分割（IN）と振替（IN）で持ち越さないよう、Tabs は key で作り直す。
+  // 選択は分割（IN）と振替（IN）で持ち越さない（切り替えたら拡売費に戻す → handleSummaryTabChange）。
   const splitFromOtherContent = (
     gridHeight: number,
     tab: '分割' | '振替' = '分割'
@@ -1281,58 +1327,36 @@ export default function PaymentDetailWithInvoice() {
       ? TRANSFER_FROM_OTHER_EXPENSE_COL_DEFS
       : SPLIT_FROM_OTHER_EXPENSE_COL_DEFS;
     const rowIdPrefix = isTransfer ? 'trn' : 'spl';
-    return (
-      <Tabs key={tab} defaultValue="expense" className="w-full">
-        <TabsList
-          className={`grid w-full ${
-            hasAdditionalTab ? 'grid-cols-2' : 'grid-cols-1'
-          } mb-4 bg-transparent p-0 h-auto gap-1`}
-        >
-          <TabsTrigger
-            value="expense"
-            className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-          >
-            <Megaphone className="w-4 h-4" />
-            <span className="font-medium">拡売費</span>
-          </TabsTrigger>
-          {hasAdditionalTab && (
-            <TabsTrigger
-              value="additional"
-              className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span className="font-medium">追加口</span>
-            </TabsTrigger>
-          )}
-        </TabsList>
-
-        <TabsContent value="expense">
+    // 中の明細（拡売費・追加口）は、支払情報サマリの見出しの行の切替（splitInTab）で選ぶ（#60＝梶田案・UI/UX UX-173。以前は本体の上のタブ）。
+    // 振替（IN）は追加口を持たないため、常に拡売費。
+    if (hasAdditionalTab && splitInTab === 'additional') {
+      return (
+        <>
+          {/* 追加口：他部署から分割された追加口明細（固定のモック行 → 実装計画 決定事項2） */}
           {renderSplitFromOtherList(
-            expenseRows,
-            expenseColDefs,
-            `${rowIdPrefix}-exp`,
+            SPLIT_IN_ENTRY_ROWS,
+            SPLIT_IN_ENTRY_COL_DEFS,
+            `${rowIdPrefix}-add`,
             gridHeight,
-            expenseColumnState,
-            (r) => r.payAmount,
-            (r) => r.no
+            splitAddColumnStateProps,
+            (r) => r.addAmount,
+            (r) => r.lineNo
           )}
-        </TabsContent>
-
-        {hasAdditionalTab && (
-          <TabsContent value="additional">
-            {/* 追加口：他部署から分割された追加口明細（固定のモック行 → 実装計画 決定事項2） */}
-            {renderSplitFromOtherList(
-              SPLIT_IN_ENTRY_ROWS,
-              SPLIT_IN_ENTRY_COL_DEFS,
-              `${rowIdPrefix}-add`,
-              gridHeight,
-              splitAddColumnStateProps,
-              (r) => r.addAmount,
-              (r) => r.lineNo
-            )}
-          </TabsContent>
+        </>
+      );
+    }
+    return (
+      <>
+        {renderSplitFromOtherList(
+          expenseRows,
+          expenseColDefs,
+          `${rowIdPrefix}-exp`,
+          gridHeight,
+          expenseColumnState,
+          (r) => r.payAmount,
+          (r) => r.no
         )}
-      </Tabs>
+      </>
     );
   };
 
@@ -1366,7 +1390,37 @@ export default function PaymentDetailWithInvoice() {
                 </h2>
                 <AggregationPane
                   summaryTab={summaryTab}
-                  onSummaryTabChange={setSummaryTab}
+                  onSummaryTabChange={handleSummaryTabChange}
+                  inTabs={{
+                    options: [
+                      {
+                        value: 'expense',
+                        label: '拡売費',
+                        count:
+                          summaryTab === '振替'
+                            ? TRANSFER_FROM_OTHER_EXPENSE_ROWS.length
+                            : SPLIT_FROM_OTHER_EXPENSE_ROWS.length,
+                      },
+                      // 振替（IN）は追加口を持たない
+                      ...(summaryTab === '振替'
+                        ? []
+                        : [
+                            {
+                              value: 'additional' as const,
+                              label: '追加口',
+                              count: SPLIT_IN_ENTRY_ROWS.length,
+                            },
+                          ]),
+                    ],
+                    value: splitInTab,
+                    onChange: setSplitInTab,
+                  }}
+                  inCounts={{
+                    分割:
+                      SPLIT_FROM_OTHER_EXPENSE_ROWS.length +
+                      SPLIT_IN_ENTRY_ROWS.length,
+                    振替: TRANSFER_FROM_OTHER_EXPENSE_ROWS.length,
+                  }}
                   splitContent={splitFromOtherContent}
                   detailTotals={summaryDetailTotals}
                   splitOut={summarySplitOut}
@@ -1377,75 +1431,78 @@ export default function PaymentDetailWithInvoice() {
               {/* 支払明細情報・追加口・拡売費（本体・常時表示）。
                   分割・振替 選択時の「他部門から分割された経費明細」一覧は
                   支払情報サマリカード内（splitContent）へ移設した。 */}
-              <div className="w-full mt-2 space-y-0">
+              <div className="w-full mt-2">
                 {/* 支払回数（共通部品。項目名は下のカードの支払先に縦にそろえる → UX-113） */}
-                <div className="mb-2">
-                  <PaymentRoundBar
-                    {...rounds.roundBarProps}
-                    onQuotePaymentInfo={handleQuote}
-                  />
+
+                <PaymentRoundBar
+                  {...rounds.roundBarProps}
+                  onQuotePaymentInfo={handleQuote}
+                  roundSummaries={roundSummaries}
+                />
+                {/* 選んでいる回の内容（支払情報・明細）を青い枠で囲み、タブとつなげる（UI/UX UX-168） */}
+                <div className={`${PAYMENT_ROUND_FRAME_CLASS} space-y-0`}>
+                  {/* 支払明細情報エリア（PaymentDetailWithInvoiceから直接表示） */}
+                  <section aria-labelledby="payment-detail-heading">
+                    <h2 id="payment-detail-heading" className="sr-only">
+                      支払情報
+                    </h2>
+                    {/* key に支払回数を含め、回の切替でその回のデータセットを初期値として再構築する */}
+                    <PaymentDetailPane
+                      key={`payment-detail-${invoiceCount}`}
+                      initialValues={activeRound?.paymentInfo}
+                      breakdownItems={paymentBreakdownItems}
+                    />
+                  </section>
+
+                  {/* 追加口一覧（独立カード） */}
+                  <section
+                    className="mb-4"
+                    aria-labelledby="additional-entry-heading"
+                  >
+                    <h2 id="additional-entry-heading" className="sr-only">
+                      追加口
+                    </h2>
+                    <DetailTable
+                      key={`detail-table-${invoiceCount}`}
+                      ref={detailTableRef}
+                      initialRows={activeRound?.entryRows}
+                      onOpenAddDetail={() => handleOpenAddDetail('entry')}
+                      onOpenSplit={handleOpenSplit}
+                      hasSplit={activeHasSplit}
+                      onNetUnapprovedChange={handleNetUnapprovedChange}
+                      onExpProcessChange={handleExpProcessChange}
+                      onBreakdownChange={handleEntryBreakdownChange}
+                    />
+                  </section>
+
+                  {/* 拡売費一覧（独立カード） */}
+                  <section className="mb-4" aria-labelledby="expense-heading">
+                    <h2 id="expense-heading" className="sr-only">
+                      拡売費
+                    </h2>
+                    <PaymentNonProductExpensePane
+                      key={`non-product-expense-${invoiceCount}`}
+                      ref={expenseTableRef}
+                      initialRows={activeRound?.expenseRows}
+                      onOpenPlanSelection={handleOpenPlanSelection}
+                      isPlanSelectionActive={isPlanSelectionPaneShown}
+                      onOpenTransfer={handleOpenTransfer}
+                      onRevertToAddition={handleRevertToAddition}
+                      netUnapproved={netUnapproved}
+                      round={invoiceCount}
+                      // 明細行（親行）の商流・組織列に表示する基本情報の値。
+                      // 分割の枝番行で選択できる候補（商流／組織マスタ）と同じ「コード:名称」。
+                      basicInfo={EXPENSE_BASIC_INFO}
+                      onOpenAddExpense={() => handleOpenAddDetail('expense')}
+                      // 明細を編集したら未保存とし、引用ボタン押下時に保存を促す。
+                      onEdited={() => rounds.markUnsaved()}
+                      onBreakdownChange={handleExpenseBreakdownChange}
+                      // コピー・明細追加した行を左端の帯で示し、凡例を出す
+                      //（一番下に追加されても分かるようにする。販売計画側の表現を踏襲）。
+                      showCopySourceBand
+                    />
+                  </section>
                 </div>
-
-                {/* 支払明細情報エリア（PaymentDetailWithInvoiceから直接表示） */}
-                <section aria-labelledby="payment-detail-heading">
-                  <h2 id="payment-detail-heading" className="sr-only">
-                    支払情報
-                  </h2>
-                  {/* key に支払回数を含め、回の切替でその回のデータセットを初期値として再構築する */}
-                  <PaymentDetailPane
-                    key={`payment-detail-${invoiceCount}`}
-                    initialValues={activeRound?.paymentInfo}
-                    breakdownItems={paymentBreakdownItems}
-                  />
-                </section>
-
-                {/* 追加口一覧（独立カード） */}
-                <section
-                  className="mb-4"
-                  aria-labelledby="additional-entry-heading"
-                >
-                  <h2 id="additional-entry-heading" className="sr-only">
-                    追加口
-                  </h2>
-                  <DetailTable
-                    key={`detail-table-${invoiceCount}`}
-                    ref={detailTableRef}
-                    initialRows={activeRound?.entryRows}
-                    onOpenAddDetail={() => handleOpenAddDetail('entry')}
-                    onOpenSplit={handleOpenSplit}
-                    hasSplit={activeHasSplit}
-                    onNetUnapprovedChange={handleNetUnapprovedChange}
-                    onExpProcessChange={handleExpProcessChange}
-                    onBreakdownChange={handleEntryBreakdownChange}
-                  />
-                </section>
-
-                {/* 拡売費一覧（独立カード） */}
-                <section className="mb-4" aria-labelledby="expense-heading">
-                  <h2 id="expense-heading" className="sr-only">
-                    拡売費
-                  </h2>
-                  <PaymentNonProductExpensePane
-                    key={`non-product-expense-${invoiceCount}`}
-                    ref={expenseTableRef}
-                    initialRows={activeRound?.expenseRows}
-                    onOpenPlanSelection={handleOpenPlanSelection}
-                    onOpenTransfer={handleOpenTransfer}
-                    onRevertToAddition={handleRevertToAddition}
-                    netUnapproved={netUnapproved}
-                    round={invoiceCount}
-                    // 明細行（親行）の商流・組織列に表示する基本情報の値。
-                    // 分割の枝番行で選択できる候補（商流／組織マスタ）と同じ「コード:名称」。
-                    basicInfo={EXPENSE_BASIC_INFO}
-                    onOpenAddExpense={() => handleOpenAddDetail('expense')}
-                    // 明細を編集したら未保存とし、引用ボタン押下時に保存を促す。
-                    onEdited={() => rounds.markUnsaved()}
-                    onBreakdownChange={handleExpenseBreakdownChange}
-                    // コピー・明細追加した行を左端の帯で示し、凡例を出す
-                    //（一番下に追加されても分かるようにする。販売計画側の表現を踏襲）。
-                    showCopySourceBand
-                  />
-                </section>
               </div>
             </div>
           </div>
@@ -1474,6 +1531,15 @@ export default function PaymentDetailWithInvoice() {
                   参照のみ（申請後のため変更できません）
                 </span>
               )}
+              {/* 操作の説明は行を増やさずツールチップで（Figma 支払詳細(追加口請求書有) #89・UI/UX UX-164） */}
+              <GuideTooltip
+                onDark
+                text={
+                  splitStep === 1
+                    ? splitDestinationGuide(!isActiveSplitEditable)
+                    : additionalEntrySplitGuide(!isActiveSplitEditable)
+                }
+              />
             </div>
           }
           footer={
@@ -1578,30 +1644,20 @@ export default function PaymentDetailWithInvoice() {
           //（→ 20260821_第31回 決定事項1）。
           initialHeightRatio={0.5}
           minHeight={18}
-          // 先頭の担当エリア選択へ自動フォーカスすると候補が開いてしまうため、ペイン自体へ。
+          // 開いたときはペイン自体へフォーカスする（見出しの帯に入力欄は無い）。
           focusPaneOnOpen
-          // 説明文の代わりに、タイトル直下（固定ヘッダー内）へ対象年月・担当エリアを配置。
-          // ヘッダーはスクロールしないため常に見える。
-          // 一覧には、当ペインで選択した担当エリアと基本情報の対象年月・販売店・
-          // 部署(第5階層)をキーに取得した拡売費計画を表示する（モックは担当エリアのみで絞り込む）。
+          // 説明文の代わりに、見出しの帯へ引用の条件（初期表示の条件）を出す。
+          // 引用する計画は基本情報の対象年月と商流販売店（販売店・三次店・一次店）で特定し、
+          // 担当エリアでは絞り込まない（→ 決定事項588。Figma 支払詳細(追加口請求書有) #81・UI/UX UX-182）。
           headerContent={
-            <div className="flex flex-wrap items-center gap-4">
-              {/* 対象年月（テキストラベル・変更不可）。
-                  基本情報（SearchPane）と同じ年月を表示する。 */}
-              <div className="flex items-center gap-2">
-                <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                  対象年月
-                </span>
-                <span
-                  className={`${FORM_VALUE_CLASS} h-8 flex items-center whitespace-nowrap`}
-                >
-                  {BASIC_INFO.targetMonth}
-                </span>
-              </div>
-              {/* 担当エリア（複数選択）。支払は担当エリアを持たず、販売店×部署(第5階層)
-                  だけで取得すると別担当エリアの計画も含まれるため、取得対象を選べるようにする。 */}
-              <PlanAreaField value={planAreas} onChange={setPlanAreas} />
-            </div>
+            <PlanQuoteConditions
+              items={[
+                { label: '対象年月', value: BASIC_INFO.targetMonth },
+                { label: '販売店', value: BASIC_INFO.store },
+                { label: '三次店', value: BASIC_INFO.tertiaryStore },
+                { label: '一次店', value: BASIC_INFO.primaryStore },
+              ]}
+            />
           }
         >
           <PaymentPlanSelectionPane
@@ -1611,42 +1667,27 @@ export default function PaymentDetailWithInvoice() {
             onApplyPlanFields={(fields) =>
               expenseTableRef.current?.setPlanFields(fields)
             }
-            // ヘッダーで選択した担当エリアの計画明細だけを表示する。
-            areaCodes={planAreas}
           />
         </BottomPane>
 
-        {/* 下ペイン：引用明細選択 画面（支払回数右の「引用」ボタンから開く）。
+        {/* 下ペイン：支払引用追加 画面（支払回数右の「引用」ボタンから開く）。
             引用で追加した支払回へ引用する支払明細を選択する。 */}
         <BottomPane
           open={isQuoteSelectionPaneShown}
           onClose={() => setIsQuoteSelectionPaneShown(false)}
-          title="引用明細選択"
-          headerActions={
-            // 引用：ラジオで選んだ伝票の明細を当該支払回へ引用する
-            //（当ペインの確定操作）。分割先明細の「分割内容を反映」と同じ位置・
-            //  同じテーマ（タイトル行右端・塗り青）。
-            <button
-              type="button"
-              className={`${BUTTON_STYLES.primary} ${BUTTON_BASE} inline-flex h-7 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap`}
-              onClick={() => quotePaneRef.current?.apply()}
-              aria-label="引用"
-            >
-              引用
-            </button>
-          }
+          title="支払引用追加"
           // 説明文の代わりに、タイトル直下（固定ヘッダー内）へ検索条件
           //（対象年月 From-To・支払先）を配置する。
           // ヘッダーはスクロールしないため常に見える。
           headerContent={
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {/* 対象年月（From-To）。2か月に1度・四半期に1度の支払もあるため、
                   前月に限定せず任意の月から引用できるようにする
                   （→ 20260814_第28回 決定事項2）。 */}
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="quote-target-month-from"
-                  className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
+                  className={PANE_HEADER_LABEL_CLASS}
                 >
                   対象年月
                 </label>
@@ -1657,7 +1698,7 @@ export default function PaymentDetailWithInvoice() {
                   max={quoteMonthTo || undefined}
                   clearable
                 />
-                <span className="text-sm text-gray-700">〜</span>
+                <span className={PANE_HEADER_NOTE_CLASS}>〜</span>
                 <MonthYearPicker
                   id="quote-target-month-to"
                   value={quoteMonthTo}
@@ -1671,7 +1712,7 @@ export default function PaymentDetailWithInvoice() {
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="quote-payee"
-                  className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
+                  className={PANE_HEADER_LABEL_CLASS}
                 >
                   支払先
                 </label>
@@ -1700,7 +1741,6 @@ export default function PaymentDetailWithInvoice() {
         >
           <QuoteSelectionPane
             config={QUOTE_SELECTION_CONFIG}
-            ref={quotePaneRef}
             basicInfo={EXPENSE_BASIC_INFO}
             monthFrom={quoteMonthFrom}
             monthTo={quoteMonthTo}
@@ -1816,9 +1856,24 @@ export default function PaymentDetailWithInvoice() {
               {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
                   入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
               <NextSlipButton onClick={rounds.handleNextSlip} />
+              {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+              <FooterCommentButton
+                hasDraft={commentInput.trim() !== ''}
+                isOpen={isCommentHistoryPaneShown}
+                onClick={() => {
+                  const isOpen = isCommentHistoryPaneShown;
+                  closeAllRightPanes();
+                  if (isOpen) return; // 開くボタン再押下で閉じる（トグル）
+                  setIsCommentHistoryPaneShown(true);
+                }}
+              />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
               {/* 支払無し：当月は支払が発生しない伝票にする。理由はコメント欄へ書く
                   （→ 20260724_第23回_共通 決定事項8）。押下でステータスが
-                  未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。 */}
+                  未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。
+                  置き場所は操作ボタンの先頭（UI/UX UX-167） */}
               <button
                 type="button"
                 onClick={() => setIsNoPayment((prev) => !prev)}
@@ -1830,22 +1885,6 @@ export default function PaymentDetailWithInvoice() {
                 <Ban className="h-4 w-4" />
                 {isNoPayment ? '支払無しを解除' : '支払無し'}
               </button>
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* コメント欄（支払詳細(その他)と同一の複数行テキストエリア） */}
-              <FooterCommentField
-                id="payment-c-comment"
-                value={commentInput}
-                onChange={setCommentInput}
-                disabled={!footerActions.comment}
-                onOpenHistory={() => {
-                  const isOpen = isCommentHistoryPaneShown;
-                  closeAllRightPanes();
-                  if (isOpen) return; // 開くボタン再押下で閉じる（トグル）
-                  setIsCommentHistoryPaneShown(true);
-                }}
-              />
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
@@ -1872,11 +1911,11 @@ export default function PaymentDetailWithInvoice() {
               </button>
               <button
                 className="btn-action-base btn-action-outline-blue"
-                aria-label="引戻し"
+                aria-label="取戻し"
                 disabled={!footerActions.retrieve}
               >
                 <CornerUpLeft className="h-4 w-4" />
-                引戻し
+                取戻し
               </button>
               <button
                 className="btn-action-base btn-action-green"
@@ -1953,6 +1992,13 @@ export default function PaymentDetailWithInvoice() {
       <CommentHistoryPane
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
+        draft={{
+          userName: CURRENT_USER_NAME,
+          id: 'payment-c-comment',
+          value: commentInput,
+          onChange: setCommentInput,
+          disabled: !footerActions.comment,
+        }}
       />
     </div>
   );

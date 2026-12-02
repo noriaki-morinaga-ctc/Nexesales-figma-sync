@@ -63,6 +63,19 @@ export interface PendingPaymentRound {
   isNew: boolean;
 }
 
+// 支払回数のタブに出す、回ごとの要約（無い項目は出さない。UI/UX UX-168 → 02 §10.4 PaymentRoundBar）。
+// 支払情報サマリの分割（IN）・振替（IN）の中の明細（拡売費・追加口）。見出しの行の切替で選ぶ（UI/UX UX-173）
+export type SplitInTab = 'expense' | 'additional';
+
+export interface PaymentRoundSummary {
+  // ステータス（未申請・承認待ち・差戻し 等）
+  status?: string;
+  // 請求方法（請求EDI・AIC入力・手入力。明細のデータ元）
+  billingMethods?: string[];
+  // 支払金額の合計（円）
+  payTotal?: number;
+}
+
 // ───────────────────────────────────────────────
 // 支払詳細(追加口請求書有)の追加口明細
 // ───────────────────────────────────────────────
@@ -115,7 +128,7 @@ export interface AdditionalEntryData {
   billPage: string; // 請求書ページ
   retailerName: string; // 販売店名（請求書明細から引き継ぐ表示専用項目）
   // 拡売費明細から「追加口処理」で移してきた明細。一覧が切り替わったことが分かるよう、
-  // 入力セルの背景を薄い紫（GRID_COLORS.transferredBg）にする。
+  // No. 列にアイコンを出す（MovedRowNoCell。UI/UX UX-183）。
   fromExpense?: boolean;
   summary1?: string; // 摘要1（社内用）
   summary: string; // 摘要2（社外用）
@@ -287,7 +300,7 @@ export interface ExpenseRow {
   _copyOf?: string;
 }
 
-// 引用（引用明細選択の「引用」ボタン）で追加する明細1件。
+// 引用（支払引用追加の「引用」ボタン）で追加する明細1件。
 // 引用元の「明細No」は拡売費一覧の「No.」（lineNo）に対応する。
 export type QuotedExpenseItem = Pick<
   ExpenseRow,
@@ -369,6 +382,10 @@ export interface PaymentNonProductExpensePaneHandle {
     summary2?: string;
   }) => void;
   removeBySource: (sourceLineNo: number | string) => void;
+  // 拡売費一覧から「追加口処理」で追加口へ移した明細を、追加口の「拡売費処理」で戻すとき、
+  // 移す前の元の行（分割の子の行を含む）をそのまま一覧の最下行へ戻す（No. は振り直す。
+  // 移してきた印＝薄い紫は付かない → Figma 支払詳細(追加口請求書有) #66・UI/UX UX-153）。
+  restoreRows: (rows: ExpenseRow[]) => void;
   // 販売計画選択の「選択」：計画明細の「メタブランド」「サマリ商品名」と
   //「管理区分」〜「摘要2（社外用）」を、一覧でチェックした明細
   //（チェックボックス列）へ設定する。

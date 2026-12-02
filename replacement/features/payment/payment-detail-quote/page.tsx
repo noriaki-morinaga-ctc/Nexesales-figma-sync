@@ -31,6 +31,7 @@ import {
   GRID_EMPTY_TEXT,
   useGridColumnState,
   viewportGridHeight,
+  withNegativeMark,
 } from '@/components/grid';
 import { QuoteBasicInfoPane } from '@/features/payment/shared/quote/QuoteBasicInfoPane';
 import { QuotePaymentDetailPane } from '@/features/payment/shared/quote/QuotePaymentDetailPane';
@@ -51,7 +52,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS, CARD_CLASS } from '@/styles/commonStyles';
+import {
+  TEXT_INPUT_CLASS,
+  CARD_CLASS,
+  PAYMENT_ROUND_FRAME_CLASS,
+} from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -71,7 +76,9 @@ import {
   QUOTE_STORE_OPTIONS,
 } from '@/mocks/common/quoteBasicInfo';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // 照合支払区分の選択肢（右ペイン用）。
 const MATCH_TYPE_PANE_OPTIONS = MATCH_PAYMENT_TYPE_OPTIONS.map((v) => ({
@@ -192,14 +199,18 @@ const SPLIT_FROM_OTHER_COL_DEFS: ColDef<SplitFromOtherRow>[] =
       headerName: '支払金額',
       field: 'payAmount',
       width: 96,
-      valueFormatter: (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT
+      ),
       cellStyle: SPLIT_RO_RIGHT_STYLE,
     },
     {
       headerName: '計画金額',
       field: 'planAmount',
       width: 96,
-      valueFormatter: (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => formatInt(p.value as number) || GRID_EMPTY_TEXT
+      ),
       cellStyle: SPLIT_RO_RIGHT_STYLE,
     },
     {
@@ -271,10 +282,10 @@ const CONFIRM_MESSAGE_MAP: Record<
     buttonClass: 'bg-green-500 hover:bg-green-600',
   },
   withdraw: {
-    title: '引戻しの確認',
-    description: '拡売費支払データを引戻しします。よろしいですか？',
-    toast: '引戻しが完了しました。',
-    button: '引戻し',
+    title: '取戻しの確認',
+    description: '拡売費支払データを取戻しします。よろしいですか？',
+    toast: '取戻しが完了しました。',
+    button: '取戻し',
     buttonClass:
       'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   },
@@ -417,6 +428,10 @@ export default function PaymentDetailQuote() {
   // 支払回数（PaymentDetailWithInvoice と同様、支払明細情報カードの上に配置）
   const [invoiceCount, setInvoiceCount] = useState('1');
 
+  // 表示中の支払回のステータス（モック。支払情報と支払回数のタブで使う）。
+  // 回ごとの保存内容を持たないため、タブのステータスは表示中の回にだけ出す（UI/UX UX-168）
+  const roundStatus = '承認待ち';
+
   // 支払回数追加ボタン：支払回数を +1 する
   const handleAddInvoiceCount = () => {
     setInvoiceCount((prev) => String(Number(prev) + 1));
@@ -440,7 +455,7 @@ export default function PaymentDetailQuote() {
     navigate('payment-list');
   };
 
-  // 支払確認ダイアログの確定（申請／引戻し／承認／検印／差戻し共通）
+  // 支払確認ダイアログの確定（申請／取戻し／承認／検印／差戻し共通）
   const handleConfirmAction = () => {
     if (!confirmAction) return;
     const { toast: toastMessage } = CONFIRM_MESSAGE_MAP[confirmAction];
@@ -587,40 +602,42 @@ export default function PaymentDetailQuote() {
                   </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="payment-detail" className="space-y-0">
-                  {/* 支払回数（共通部品。項目名は下のカードの支払先に縦にそろえる。見積は支払情報引用なし → UX-113） */}
-                  <div className="mb-2">
-                    <PaymentRoundBar
-                      roundOptions={invoiceCountOptions}
-                      invoiceCount={invoiceCount}
-                      onSelectRound={setInvoiceCount}
-                      onAddRound={handleAddInvoiceCount}
-                    />
+                <TabsContent value="payment-detail">
+                  {/* 支払回数（共通部品。項目名は下のカードの支払先に縦にそろえる。見積は支払引用追加なし → UX-113） */}
+
+                  <PaymentRoundBar
+                    roundOptions={invoiceCountOptions}
+                    invoiceCount={invoiceCount}
+                    onSelectRound={setInvoiceCount}
+                    onAddRound={handleAddInvoiceCount}
+                    roundSummaries={{ [invoiceCount]: { status: roundStatus } }}
+                  />
+                  {/* 選んでいる回の内容（支払情報・明細）を青い枠で囲み、タブとつなげる（UI/UX UX-168） */}
+                  <div className={`${PAYMENT_ROUND_FRAME_CLASS} space-y-0`}>
+                    {/* 支払明細情報エリア（PaymentDetailQuoteから直接表示） */}
+                    <section aria-labelledby="payment-detail-heading">
+                      <h2 id="payment-detail-heading" className="sr-only">
+                        支払明細情報
+                      </h2>
+                      <QuotePaymentDetailPane status={roundStatus} />
+                    </section>
+
+                    {/* 拡売費一覧（独立カード） */}
+                    <section className="mb-4" aria-labelledby="expense-heading">
+                      <h2 id="expense-heading" className="sr-only">
+                        拡売費
+                      </h2>
+                      <QuoteNonProductExpensePane
+                        columnStateKey="支払詳細(見積).商品外経費.columnState"
+                        onOpenEditExpense={handleOpenEditExpense}
+                        onOpenCopyExpense={handleOpenCopyExpense}
+                        pendingCopyRow={pendingCopyExpenseRow}
+                        onCopyComplete={() => setPendingCopyExpenseRow(null)}
+                        onOpenPlanSelection={handleOpenPlanSelection}
+                        netUnapproved={netUnapproved}
+                      />
+                    </section>
                   </div>
-
-                  {/* 支払明細情報エリア（PaymentDetailQuoteから直接表示） */}
-                  <section aria-labelledby="payment-detail-heading">
-                    <h2 id="payment-detail-heading" className="sr-only">
-                      支払明細情報
-                    </h2>
-                    <QuotePaymentDetailPane status="承認待ち" />
-                  </section>
-
-                  {/* 拡売費一覧（独立カード） */}
-                  <section className="mb-4" aria-labelledby="expense-heading">
-                    <h2 id="expense-heading" className="sr-only">
-                      拡売費
-                    </h2>
-                    <QuoteNonProductExpensePane
-                      columnStateKey="支払詳細(見積).商品外経費.columnState"
-                      onOpenEditExpense={handleOpenEditExpense}
-                      onOpenCopyExpense={handleOpenCopyExpense}
-                      pendingCopyRow={pendingCopyExpenseRow}
-                      onCopyComplete={() => setPendingCopyExpenseRow(null)}
-                      onOpenPlanSelection={handleOpenPlanSelection}
-                      netUnapproved={netUnapproved}
-                    />
-                  </section>
                 </TabsContent>
 
                 {/* タブ2：他部門から分割された経費明細（参照専用グリッド・支払詳細(自販機)と同形式）。
@@ -716,7 +733,7 @@ export default function PaymentDetailQuote() {
           className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
         >
           <div className="flex flex-wrap gap-3 justify-between">
-            <div>
+            <div className="flex flex-wrap gap-3">
               <button
                 className="btn-action-base btn-action-outline"
                 aria-label="一覧へ戻る"
@@ -725,20 +742,20 @@ export default function PaymentDetailQuote() {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              <FooterCommentField
-                id="payment-quote-comment"
-                value={commentInput}
-                onChange={setCommentInput}
-                onOpenHistory={() => {
+              {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+              <FooterCommentButton
+                hasDraft={commentInput.trim() !== ''}
+                isOpen={isCommentHistoryPaneShown}
+                onClick={() => {
                   const isOpen = isCommentHistoryPaneShown;
                   closeAllRightPanes();
                   if (isOpen) return; // 開くボタン再押下で閉じる（トグル）
                   setIsCommentHistoryPaneShown(true);
                 }}
               />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
@@ -765,11 +782,11 @@ export default function PaymentDetailQuote() {
               </button>
               <button
                 className="btn-action-base btn-action-outline-blue"
-                aria-label="引戻し"
+                aria-label="取戻し"
                 onClick={() => setConfirmAction('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
-                引戻し
+                取戻し
               </button>
               <button
                 className="btn-action-base btn-action-green"
@@ -801,7 +818,7 @@ export default function PaymentDetailQuote() {
           onConfirm={handleBackConfirm}
         />
 
-        {/* 支払確認ダイアログ（申請／引戻し／承認／検印／差戻し共通・PaymentDetailOther と同一） */}
+        {/* 支払確認ダイアログ（申請／取戻し／承認／検印／差戻し共通・PaymentDetailOther と同一） */}
         <ConfirmDialog
           open={confirmAction !== null}
           onOpenChange={(open) => {
@@ -1243,6 +1260,13 @@ export default function PaymentDetailQuote() {
         description=""
       >
         <div className="space-y-3">
+          {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
+          <CommentDraftField
+            userName={CURRENT_USER_NAME}
+            id="payment-quote-comment"
+            value={commentInput}
+            onChange={setCommentInput}
+          />
           {COMMENT_HISTORY_DATA.map((item, index) => (
             <div
               key={index}

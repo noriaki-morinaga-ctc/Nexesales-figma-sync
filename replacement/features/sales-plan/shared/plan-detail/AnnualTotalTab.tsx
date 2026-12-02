@@ -12,7 +12,7 @@ import {
   GetRowIdParams,
   ICellRendererParams,
 } from 'ag-grid-community';
-import { ChevronRight, ChevronDown, Plus, Minus } from 'lucide-react';
+import { ChevronRight, ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MonthPicker } from '@/components/ui/month-picker';
 import {
@@ -26,6 +26,7 @@ import {
   readSavedColumnState,
   gridHeaderStyle,
   rateOverTextColor,
+  withNegativeMark,
 } from '@/components/grid';
 
 // 予算比・前年比の行の 100%超過の文字色（経費の項目は赤・それ以外は青。#20 の依頼で
@@ -71,6 +72,8 @@ import {
   formatPlanRate,
 } from '@/utils/sales-plan/common/planDetailNumberFormat';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
+import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
+import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
 
 // 拡売費の項目名。算出内訳（売上連動拡売費＋直接固定費）を併記し、項目セルで2行に改行表示する
 // （GroupCellRenderer が white-space: pre-line のため \n で改行される）。
@@ -104,7 +107,7 @@ interface AnnualTotalData {
   expandKey?: string; // 親行の識別キー（予算 / 前年実績）
   childOf?: string; // 子行（額 / 率）が属する親の expandKey
   displayLabel?: string; // サブ項目セルの表示名（額 / 率 など）。未指定時は subItem を表示
-  isDiffRow?: boolean; // 差（計画実績−予算/前年実績金額）の行。マイナスは△＋赤で表示する
+  isDiffRow?: boolean; // 差（計画実績−予算/前年実績金額）の行。マイナスは▲＋赤で表示する
   // 差（金額）行の生値。集計列（累計/年間/上期/下期/Q/年計）を「列の生値合計を表示規則で丸めてから引く」で
   // 算出するために保持する。diffPlanRaw=計画実績の生値、diffOtherRaw=予算 or 前年実績の生値（月フィールド）。
   diffPlanRaw?: Record<string, number>;
@@ -178,6 +181,11 @@ export function AnnualTotalTab({
   // 補助項目（△）の表示トグル（資料「各項目_折りたたみ表示」準拠・年間ビュー）。
   // 既定は非表示。＋ボタンで量経追加口/率・売上連動拡売費/率を表示する。
   const [isOptionalShown, setIsOptionalShown] = useState(false);
+  // 表の左上の「全展開」「折り畳み」へ渡す補助項目の表示（UI/UX UX-148）
+  const expandHeaderStore = useExpandCollapseHeaderStore({
+    isExpanded: isOptionalShown,
+    onToggle: () => setIsOptionalShown((v) => !v),
+  });
   const [columnVisibility, setColumnVisibility] = useState({
     cumulative: true,
     annual: true,
@@ -382,7 +390,7 @@ export function AnnualTotalTab({
           expandKey: '予算',
           ...rateAgg(RATE_SETTINGS.budgetFactor),
         } as AnnualTotalData);
-        // 差（子行）。マイナスは△＋赤（表記は formatCell / 配色は cellStyle 側）。
+        // 差（子行）。マイナスは▲＋赤（表記は formatCell / 配色は cellStyle 側）。
         result.push({
           group: '',
           subItem: '予算差',
@@ -718,9 +726,9 @@ export function AnnualTotalTab({
   const formatCell = (params: any) => {
     if (params.data?.isGroupHeaderRow) return '';
     const value = params.value;
-    // 差行のマイナスは「△1,000」表記（絶対値＋△）。色付けは cellStyle 側で行う。
+    // 差行のマイナスは「▲1,000」表記（絶対値＋▲。→ 02 §7「マイナスの表記」・UX-160）。色付けは cellStyle 側で行う。
     if (params.data?.isDiffRow && typeof value === 'number' && value < 0) {
-      return `△${formatNumber(
+      return `▲${formatNumber(
         Math.abs(value),
         params.data?.isPercentage,
         params.data?.isUnitExempt
@@ -1035,7 +1043,7 @@ export function AnnualTotalTab({
       '12': 'dec',
     };
 
-    return [
+    const defs: (ColDef | ColGroupDef)[] = [
       {
         headerName: '項目',
         children: [
@@ -1125,7 +1133,7 @@ export function AnnualTotalTab({
           if (!data) return 0;
           return data[monthMap[selectedMonth]] || 0;
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         cellStyle: (params) =>
           getDataCellStyle(params, false, 'month', monthMap[selectedMonth]),
       },
@@ -1143,7 +1151,7 @@ export function AnnualTotalTab({
             fields.push(monthMap[i.toString()]);
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('cumulative'),
         // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
         cellClass: 'cell-right',
@@ -1194,7 +1202,7 @@ export function AnnualTotalTab({
           ];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('annual'),
         cellStyle: (params) => getDataCellStyle(params, true, 'annual'),
       },
@@ -1209,7 +1217,7 @@ export function AnnualTotalTab({
           const fields = ['jan', 'feb', 'mar', 'apr', 'may', 'jun'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('firstHalf'),
         cellStyle: (params) => getDataCellStyle(params, false, 'firstHalf'),
       },
@@ -1224,7 +1232,7 @@ export function AnnualTotalTab({
           const fields = ['jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('secondHalf'),
         cellStyle: (params) => getDataCellStyle(params, false, 'secondHalf'),
       },
@@ -1239,7 +1247,7 @@ export function AnnualTotalTab({
           const fields = ['jan', 'feb', 'mar'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('q1'),
         cellStyle: (params) => ({
           ...getDataCellStyle(params, false, 'q1'),
@@ -1257,7 +1265,7 @@ export function AnnualTotalTab({
           const fields = ['apr', 'may', 'jun'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('q2'),
         cellStyle: (params) => ({
           ...getDataCellStyle(params, false, 'q2'),
@@ -1275,7 +1283,7 @@ export function AnnualTotalTab({
           const fields = ['jul', 'aug', 'sep'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('q3'),
         cellStyle: (params) => ({
           ...getDataCellStyle(params, false, 'q3'),
@@ -1293,7 +1301,7 @@ export function AnnualTotalTab({
           const fields = ['oct', 'nov', 'dec'];
           return aggColumnValue(data, fields);
         },
-        valueFormatter: formatCell,
+        valueFormatter: withNegativeMark(formatCell),
         onCellClicked: makeCellClickHandler('q4'),
         cellStyle: (params) => ({
           ...getDataCellStyle(params, false, 'q4'),
@@ -1319,7 +1327,7 @@ export function AnnualTotalTab({
             width: 88,
             columnGroupShow: 'closed',
             valueGetter: () => null,
-            valueFormatter: () => '',
+            valueFormatter: withNegativeMark(() => ''),
             cellStyle: (params) => getDataCellStyle(params, true, 'yearTotal'),
           } as ColDef,
           ...(
@@ -1345,7 +1353,7 @@ export function AnnualTotalTab({
               hide: !columnVisibility[f as keyof typeof columnVisibility],
               // グループ展開時のみ表示（折りたたみ時は隠す）
               columnGroupShow: 'open',
-              valueFormatter: formatCell,
+              valueFormatter: withNegativeMark(formatCell),
               cellStyle: asCellStyle((params) =>
                 getDataCellStyle(params, false, 'month', f)
               ),
@@ -1354,11 +1362,20 @@ export function AnnualTotalTab({
         ],
       },
     ];
+    // 表の左上（項目の見出し）に補助項目の「全展開」「折り畳み」を置く（UI/UX UX-148）
+    const [itemGroup, ...rest] = defs;
+    return [withExpandCollapseHeader(itemGroup, expandHeaderStore), ...rest];
     // 開閉状態（expandedItems / expandedRows）は依存に含めない。項目列・サブ項目列の
     // cellRenderer は params.context から読むため、列定義を作り直さなくても chevron と
     // aria-label が追従する（作り直すと列幅がリセットされ、開閉のたびに表が一瞬横に伸びる）。
     // eslint-disable-next-line react-hooks/exhaustive-deps -- セルの書式・値の関数が読む表示単位・対象月・列の表示・クリックしたセルは依存に入っている（関数を入れると描画のたびに列定義を作り直し列幅が戻る）
-  }, [selectedMonth, columnVisibility, displayUnit, clickedCell]);
+  }, [
+    selectedMonth,
+    columnVisibility,
+    displayUnit,
+    clickedCell,
+    expandHeaderStore,
+  ]);
 
   const defaultColDef = useMemo(
     () => ({
@@ -1429,22 +1446,6 @@ ${note}`
               />
             </div>
           )}
-
-          {/* 補助項目（△）の表示トグル（資料「各項目_折りたたみ表示」準拠）。
-              入力するものと凡例を離すため左側に配置する（第1回手売りセッション 決定事項32） */}
-          <button
-            type="button"
-            onClick={() => setIsOptionalShown((v) => !v)}
-            className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 hover:bg-gray-50"
-            aria-label={isOptionalShown ? '補助項目を隠す' : '補助項目を表示'}
-          >
-            {isOptionalShown ? (
-              <Minus className="h-4 w-4" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            {isOptionalShown ? '補助項目を隠す' : '補助項目を表示'}
-          </button>
         </div>
         {/* 凡例は「サンプル → 説明」の順で表示し、右端に配置する（決定事項32）。
             「反映」ではユーザーが選択した実績か自動反映かの区別が付かないため「選択実績セル」とする */}

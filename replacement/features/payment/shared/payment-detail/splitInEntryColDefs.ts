@@ -1,5 +1,9 @@
 import type { ColDef, ColGroupDef } from 'ag-grid-community';
-import { GRID_COLORS, withHeaderTooltips } from '@/components/grid';
+import {
+  GRID_COLORS,
+  withHeaderTooltips,
+  withNegativeMark,
+} from '@/components/grid';
 import type { SplitInEntryRow } from '@/types/paymentDetail';
 
 // 参照専用セルの共通スタイル（灰背景）と右寄せ版。
@@ -85,42 +89,42 @@ export const SPLIT_IN_ENTRY_COL_DEFS: (
     headerName: '入数',
     field: 'capacity',
     width: 64,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {
     headerName: 'ケース',
     field: 'cases',
     width: 72,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {
     headerName: 'バラ',
     field: 'loose',
     width: 64,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {
     headerName: '追加口バラ単価',
     field: 'addUnit',
     width: 104,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {
     headerName: '追加口金額',
     field: 'addAmount',
     width: 104,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {
     headerName: '支払NET（追加口分）',
     field: 'addNet',
     width: 128,
-    valueFormatter: formatNumberCell,
+    valueFormatter: withNegativeMark(formatNumberCell),
     cellStyle: SPLIT_RO_RIGHT_STYLE,
   },
   {

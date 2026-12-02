@@ -104,7 +104,7 @@ export interface PaymentRoundData {
   prepaymentData: ExpenseItemData[];
 }
 
-// 引用元（「支払情報引用」で取り込む、選択した支払回数の支払情報・明細）
+// 引用元（「支払引用追加」で取り込む、選択した支払回数の支払情報・明細）
 export interface QuoteSourceData {
   destination: string; // 支払先
   occurrenceDate: string; // 発生日

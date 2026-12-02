@@ -30,6 +30,7 @@ import {
   YearMonthFilterInput,
 } from './GridComponents';
 import { GRID_COLORS } from '@/styles/gridStyles';
+import { isNegativeDisplay, toNegativeMark } from '@/utils/common/numberFormat';
 import { AG_GRID_LOCALE_JA } from './gridLocale';
 import { exportGridAllRows } from './gridExportAll';
 import {
@@ -494,7 +495,36 @@ export function formatEmptyAsDash(params: ValueFormatterParams): string {
   if (params.data?._isHeader) return '';
   // 全角「－」で持つ値も半角「-」にそろえる
   if (isEmptyCellValue(params)) return GRID_EMPTY_TEXT;
-  return String(params.value);
+  // マイナスの数値は先頭の「-」を ▲ にする（表示だけ。→ 02 §7「マイナスの表記」・UX-160）
+  return toNegativeMark(String(params.value));
+}
+
+// 列の valueFormatter を包み、出した文字のマイナス（"-1,234"）を ▲ にする（表示だけ。行の値は変えない。
+// → 02 §7「マイナスの表記」・UX-160）。列で独自の valueFormatter を持つときは必ずこれで包む。
+export function withNegativeMark<T = unknown>(
+  formatter: (params: ValueFormatterParams<T>) => string
+): (params: ValueFormatterParams<T>) => string {
+  return (params) => {
+    const text = formatter(params);
+    return typeof text === 'string' ? toNegativeMark(text) : text;
+  };
+}
+
+// セルに出す文字がマイナスの数値か（列の既定の cellClassRules 'cell-negative' で赤字にする。UX-160）。
+// 判定は isEmptyCellDisplay と同じく、列の valueFormatter の結果（表示する文字）で行う。
+// ヘッダー行（_isHeader）・行データの無い行は対象外。
+export function isNegativeCellDisplay(params: CellClassParams): boolean {
+  if (!params.data || params.data._isHeader) return false;
+  if (!params.colDef?.field && !params.colDef?.valueGetter) return false;
+  const fmt = params.colDef?.valueFormatter;
+  if (typeof fmt === 'function') {
+    try {
+      return isNegativeDisplay(fmt(params as ValueFormatterParams));
+    } catch {
+      return isNegativeDisplay(params.value);
+    }
+  }
+  return isNegativeDisplay(params.value);
 }
 
 // 各グリッドで重複していた共通設定を集約するモジュール（全グリッド共通）。
@@ -551,6 +581,8 @@ export const GRID_DEFAULT_COL_DEF: ColDef = {
     'cell-empty': (p: any) => isEmptyCellDisplay(p),
     // 入力できるプルダウンのセルの右端に ▼ を出す（プルダウンだと分かるように。grid.css .ag-cell.cell-pulldown。UX-103）
     'cell-pulldown': (p: any) => isPulldownCell(p),
+    // マイナスの値を赤字にする（表示する文字が ▲ 等で始まる数値。色は grid.css .ag-cell.cell-negative。UX-160）
+    'cell-negative': isNegativeCellDisplay,
   },
   // 値が無いセルはグレーの半角「-」を表示する（列で独自の valueFormatter を持つ列はそちらが優先）
   valueFormatter: formatEmptyAsDash,

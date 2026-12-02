@@ -20,6 +20,7 @@ import {
   GetRowIdParams,
 } from 'ag-grid-community';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 import {
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
@@ -34,13 +35,13 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   CellColorLegend,
   viewportGridHeight,
+  redrawSplitRows,
 } from '@/components/grid';
 import {
   FORM_LABEL_CLASS,
-  FORM_ROW_DIVIDER_CLASS,
   TEXT_INPUT_CLASS,
+  PAYMENT_ROUND_FRAME_CLASS,
 } from '@/styles/commonStyles';
-import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 
 import { Input } from '@/components/ui/input';
@@ -60,14 +61,14 @@ import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/
 // 支払根拠資料ペイン（根拠資料表示・登録の統合ペイン）と、その表示用モック画像。
 import {
   EvidenceUploadPane,
-  type EvidenceTab,
-  type RegisteredEvidence,
+  type EvidenceCommit,
+  type EvidenceUploadPaneHandle,
 } from './components/EvidenceUploadPane';
 import {
   type EvidenceFile,
   type PaymentStatus,
-  type ReceiptFormat,
 } from './components/EvidenceViewerPane';
+import { isPaymentUnarrived } from './evidenceUnarrived';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type {
@@ -89,6 +90,7 @@ import {
   PAYMENT_ROUND_OPTIONS,
   NON_EDITABLE_CELL_BG,
   ID_COLUMN_DEF,
+  SPLIT_GROUP_ROW_CLASS_RULES,
   DETAIL_COLOR_LEGEND,
   SPLIT_COLLAPSE_COLUMN_DEF,
 } from './constants';
@@ -98,7 +100,6 @@ import {
   deriveManagementCodeDeps,
 } from './utilsMaster';
 import {
-  HAS_UNARRIVED_INVOICE,
   OWN_COST_BEARING_DEPT,
   BASIC_INFO_CREATOR,
   BASIC_INFO_SALES_STORE,
@@ -106,7 +107,9 @@ import {
   BASIC_INFO_PRIMARY_STORE,
   PAYMENT_NO,
   INITIAL_EVIDENCE_FILES_BY_ROUND,
+  INITIAL_UNARRIVED_RESOLVED_BY_ROUND,
   EVIDENCE_USER_ROLE,
+  SAMPLE_ROUND_SETTINGS,
   QUOTE_SOURCE_ROUND_OPTIONS,
   QUOTED_ACCOUNTING_MONTH,
   QUOTED_PAYMENT_SCHEDULE_DATE,
@@ -121,9 +124,11 @@ import {
   groupColumnsByIds,
   parseDateString,
   buildTotalSummaryItems,
+  sumExclTaxAmount,
   splitGroupInsertInfo,
   copyRows,
   createEmptyRound,
+  detailViewOptions,
 } from './utilsRows';
 import {
   buildDetailColumnDefs,
@@ -131,9 +136,10 @@ import {
   buildSplitFromOtherColumnDefs,
 } from './utilsDetailColumns';
 import { buildSummaryData, buildSummaryColumnDefs } from './utilsSummary';
-import { LabelField } from './components/LabelField';
+import { applyEvidenceCommit, buildSampleRounds } from './utilsEvidence';
 import { BasicInfoCard } from './components/BasicInfoCard';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
+import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
 import { QuoteSourcePane } from './components/QuoteSourcePane';
 import { DeleteDetailDialog } from './components/DeleteDetailDialog';
 import { PaymentDetailFooter } from './components/PaymentDetailFooter';
@@ -141,17 +147,36 @@ import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/payme
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
-import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import {
+  useAppNavigation,
+  useRouteParams,
+} from '@/components/ui/use-app-navigation';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
+import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 export default function PaymentDetailVending() {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
+  // 支払一覧で選んだ伝票のステータス（遷移のパラメータ paymentStatus）。1回目の支払回の初期ステータスにする
+  // （メニューから開いた場合は未指定で、モック既定値「承認待ち」）。
+  const initialStatus = useRouteParams().paymentStatus;
+  // 1回目の支払回。一覧から開いた場合は、選んだ伝票のステータスで表示する
+  // （画面はマウントのたびに作り直されるため、初回の値だけを使えばよい）。
+  const [initialRound] = useState<PaymentRoundData>(() =>
+    initialStatus ? { ...INITIAL_ROUND, status: initialStatus } : INITIAL_ROUND
+  );
   // ===== 支払回数（支払回）の状態 =====
   // 回ごとの保存内容（回番号→1回分データ）。表示中の回の値は個別 state 側が持ち、
   // 入力中の編集はここへ退避しない（回の切替で破棄されるため。
   // → 20260804_第26回 決定事項23・24）。
   const roundStore = useRef<Record<string, PaymentRoundData>>({
-    '1': INITIAL_ROUND,
+    '1': initialRound,
+    // 2〜9回目はサンプルの回（支払情報・明細は1回目と同じで、ステータスだけ変える → utilsEvidence）
+    ...buildSampleRounds(INITIAL_ROUND, SAMPLE_ROUND_SETTINGS),
   });
 
   // 切替・追加の挙動は支払詳細(商流販売店紐づけなし)と共通のフックで扱う。
@@ -176,7 +201,7 @@ export default function PaymentDetailVending() {
   );
   const [note, setNote] = useState(INITIAL_ROUND.note);
   // ステータス・申請組織・申請者・申請日は支払回ごとに異なるため、回単位で保持する。
-  const [status, setStatus] = useState(INITIAL_ROUND.status);
+  const [status, setStatus] = useState(initialRound.status);
   const [applicantOffice, setApplicantOffice] = useState(
     INITIAL_ROUND.applicantOffice
   );
@@ -194,18 +219,23 @@ export default function PaymentDetailVending() {
   const [commentInput, setCommentInput] = useState('');
 
   // ===== 支払根拠資料ペイン（根拠資料表示・登録の統合ペイン） =====
-  // 開閉と、開いたときに表示するタブ。折り畳み中（付箋）にボタンを押した場合も
+  // 開閉。折り畳み中（付箋）にボタンを押した場合も
   // 展開し直す必要があるため、open が true のままでも nonce を進めてペインへ伝える。
+  // 開いたときのタブは、ペインが支払のステータスとアップロードタブの活性で決める（お客さまと合意済み）。
   const [isEvidencePaneOpen, setIsEvidencePaneOpen] = useState(false);
   const [evidencePaneNonce, setEvidencePaneNonce] = useState(0);
-  const [evidencePaneDefaultTab, setEvidencePaneDefaultTab] =
-    useState<EvidenceTab>('表示');
   // 根拠資料の実体（支払回数ごと）。
   // 登録・編集・削除の結果を保つため、定数ではなく状態として持つ。
   // 請求書の未着・回収予定日は支払回単位ではなく資料（EvidenceFile）単位で持つ（2026-09-08 回答A-6）。
   const [evidenceFilesByRound, setEvidenceFilesByRound] = useState(
     INITIAL_EVIDENCE_FILES_BY_ROUND
   );
+  // 正式証憑格納済にした支払回数（支払回数単位。上司・承認者がペインの請求書タブのボタンで切り替え、ペイン内の［登録］で確定する）
+  const [unarrivedResolvedByRound, setUnarrivedResolvedByRound] = useState(
+    INITIAL_UNARRIVED_RESOLVED_BY_ROUND
+  );
+  // 支払根拠資料ペイン。通常時は、ペインの入力を親画面の［保存］で確定する（2026-11-20 共通セッション 決定 No.6）
+  const evidencePaneRef = useRef<EvidenceUploadPaneHandle>(null);
 
   // ===== 日付入力（YYYY/MM/DD の文字列で保持。入力欄は共通部品 DateMonthYearPicker → UX-067） =====
   // 支払予定日
@@ -238,7 +268,7 @@ export default function PaymentDetailVending() {
   // 戻る確認
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null); // 申請/承認等の確認
 
-  // 引用明細選択ペイン（下ペイン）の開閉と入力値。「支払情報引用」ボタンで開く。
+  // 支払引用追加ペイン（下ペイン）の開閉と入力値。「支払引用追加」ボタンで開く。
   const [isQuoteSourcePaneOpen, setIsQuoteSourcePaneOpen] = useState(false);
   const [quoteSourceRound, setQuoteSourceRound] = useState(
     QUOTE_SOURCE_ROUND_OPTIONS[0]
@@ -339,6 +369,14 @@ export default function PaymentDetailVending() {
 
   const handleSave = () => {
     if (hasMissingRequired()) return;
+    // 支払根拠資料ペインの入力（足す資料・消す資料）を、親画面の保存で確定する（決定 No.6）。
+    // 入力に誤りがあれば保存せず、ペインを開いてエラーを見せる
+    const evidenceChange = evidencePaneRef.current?.commitForSave();
+    if (evidenceChange === null) {
+      setIsEvidencePaneOpen(true);
+      return;
+    }
+    if (evidenceChange) handleCommitEvidence(evidenceChange, invoiceCount);
     // TODO: 支払データの保存処理（API連携・未実装）
     // 保存確定で編集セルの変更ハイライトをクリアする（両グリッド分／→ 02 §7.2）
     paymentChangedCells.resetChangedCells();
@@ -498,6 +536,8 @@ export default function PaymentDetailVending() {
     if (!api) return;
     api.onFilterChanged();
     api.refreshCells({ force: true });
+    // 分割のまとまりの上下の線（分割元の上・最後の分割先の下）を開閉に合わせて付け直す（UX-168）
+    api.redrawRows();
     // 見出しのまとめて開閉ボタンの向きも描き直す
     api.refreshHeader();
   }, [collapsedSplitGroups]);
@@ -607,13 +647,26 @@ export default function PaymentDetailVending() {
   // 根拠資料の編集可否・案内文の判定に使うステータス。支払情報カードの「ステータス」と
   // 同じ状態から取る（表示のズレ防止）。PaymentStatus に無い値の場合も、
   // ペイン側で「編集不可＋ステータス名入りの案内」として扱われる。
-  const evidenceStatus = status as PaymentStatus;
+  // 「支払無し」にした伝票は全員が登録・削除できない（表示・ダウンロードはできる。2026-11-05 共通セッション）。
+  // 支払一覧のステータス「承認差戻し」は、ペインの権限表では「差戻し」として扱う。
+  const evidenceStatus: PaymentStatus = isNoPayment
+    ? '支払無し'
+    : status === '承認差戻し'
+      ? '差戻し'
+      : (status as PaymentStatus);
+  // 現在表示中の支払回の根拠資料と正式証憑格納済
+  const evidenceFilesOfRound = evidenceFilesByRound[invoiceCount] ?? [];
+  const isUnarrivedResolvedOfRound = !!unarrivedResolvedByRound[invoiceCount];
+  // 支払情報カードの「未着請求書有」。支払にフラグは持たず、根拠資料と正式証憑格納済から導出する（支払回ごと）
+  const hasUnarrivedInvoice = isPaymentUnarrived(
+    evidenceFilesOfRound,
+    isUnarrivedResolvedOfRound
+  );
 
-  // 根拠資料格納ボタン：支払根拠資料ペインを「根拠資料表示」タブで開く（登録はペイン内のタブで切替）。
+  // 根拠資料格納ボタン：支払根拠資料ペインを開く。開いたときのタブは、ペインが支払のステータスで決める。
   // 根拠資料は支払回数ごとに持つため、表示・登録の対象は現在表示中の回（invoiceCount）。
   // 折り畳み中（付箋の状態）に押した場合も展開するよう、nonce を進めて「開き直し」を伝える。
   const handleStoreEvidence = useCallback(() => {
-    setEvidencePaneDefaultTab('表示');
     setIsEvidencePaneOpen(true);
     setEvidencePaneNonce((n) => n + 1);
   }, []);
@@ -629,71 +682,30 @@ export default function PaymentDetailVending() {
     [invoiceCount]
   );
 
-  // 根拠資料の登録。登録タブで登録した資料をこの回の一覧へ足す。
-  // NO. は登録した順に続けて振る。登録直後はタイムスタンプ「待ち」で入り、
-  // 表示タブを開くと30秒間隔（モックは5秒）で順に付与されていく。
-  const handleRegisterEvidence = useCallback(
-    (registered: RegisteredEvidence[]) => {
-      const today = new Date();
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const stamp = `${today.getFullYear()}/${pad(today.getMonth() + 1)}/${pad(today.getDate())}`;
-      updateEvidenceOfRound((prev) => [
+  // 根拠資料の確定（2026-11-20 共通セッション 決定 No.6・7。資料の一覧への当て方は utilsEvidence の applyEvidenceCommit）。
+  //  ・通常時（検印済でない支払）… 親画面の［保存］で確定する（handleSave から呼ぶ）
+  //  ・検印後（検印済の支払）   … ペイン内の［登録］で確定する（ペインの onCommit）。完了の通知はペインがトーストで出す
+  // 登録直後はタイムスタンプ「待ち」で入り、表示タブを開くと30秒間隔（モックは5秒）で順に付与されていく。
+  // 確定の途中で支払回数を切り替えても、確定を始めた回（round）へ入れる
+  const handleCommitEvidence = (
+    change: EvidenceCommit,
+    round: string | number
+  ) => {
+    const stamp = format(new Date(), 'yyyy/MM/dd');
+    const options = {
+      stamp,
+      idBase: Date.now(),
+      isAfterSeal: evidenceStatus === '検印済',
+    };
+    if (change.added.length > 0 || change.deletedIds.length > 0)
+      setEvidenceFilesByRound((prev) => ({
         ...prev,
-        ...registered.map((r, i) => ({
-          id: `e-new-${Date.now()}-${i}`,
-          no: prev.length + i + 1,
-          kind: r.kind,
-          fileName: r.fileName,
-          updatedAt: stamp,
-          memo: r.memo || undefined,
-          // D1: プレビュー（変換後PDF）とDL（原本）は登録タブから引き継ぐ
-          originalUrl: r.originalUrl,
-          pdfPreviewUrl: r.pdfPreviewUrl,
-          convertStatus: r.convertStatus,
-          receiptFormat: r.receiptFormat,
-          issueDate: r.issueDate,
-          // 未着（代替資料）と回収予定日は資料単位で持つ（修正指示1・2、回答A-6）
-          notReceived: r.notReceived,
-          collectionDate: r.collectionDate,
-          // 検印済のステータスで足した資料は「検印後」として記録する（要件）。
-          // APM が検印後に登録した請求書がこれに当たる。
-          afterSeal: evidenceStatus === '検印済',
-          timestampStatus: '待ち' as const,
-        })),
-      ]);
-      toast.success('根拠資料を登録しました。');
-    },
-    [updateEvidenceOfRound, evidenceStatus]
-  );
-
-  // 備考・受領形態・発行日・回収予定日の変更。タイムスタンプはファイルの中身（ハッシュ値）に付くため、
-  // これらメタ情報の変更は改ざんに当たらず、登録後もいつでもできる。
-  // 登録日（updatedAt）は登録した日のままにする（メタ情報を直しても登録日は動かさない）。
-  const handleUpdateEvidence = useCallback(
-    (
-      id: string,
-      patch: {
-        fileName?: string;
-        memo?: string;
-        receiptFormat?: ReceiptFormat;
-        issueDate?: string;
-        collectionDate?: string;
-      }
-    ) =>
-      updateEvidenceOfRound((prev) =>
-        prev.map((f) => (f.id === id ? { ...f, ...patch } : f))
-      ),
-    [updateEvidenceOfRound]
-  );
-
-  // 根拠資料の削除（未申請・差戻し時のみ）。消した後は NO. を振り直して欠番を作らない。
-  const handleDeleteEvidence = useCallback(
-    (id: string) =>
-      updateEvidenceOfRound((prev) =>
-        prev.filter((f) => f.id !== id).map((f, i) => ({ ...f, no: i + 1 }))
-      ),
-    [updateEvidenceOfRound]
-  );
+        [round]: applyEvidenceCommit(prev[round] ?? [], change, options),
+      }));
+    const { resolved } = change;
+    if (resolved !== undefined)
+      setUnarrivedResolvedByRound((prev) => ({ ...prev, [round]: resolved }));
+  };
 
   // タイムスタンプが1件付与されたときの記録。
   // 付与は30秒間隔（モックは5秒）で順に進むため、済んだものからここへ残していく。
@@ -709,12 +721,14 @@ export default function PaymentDetailVending() {
     [updateEvidenceOfRound]
   );
 
-  // 支払情報引用ボタン：引用元を選ぶ下ペインを開く。
+  // 支払引用追加ボタン：引用元を選ぶ下ペインを開く。
   const handleQuotePaymentInfo = useCallback(() => {
     setIsQuoteSourcePaneOpen(true);
+    // 開いた下ペインで隠れないよう、支払情報エリアの先頭を画面の上へ送る（Figma 支払詳細(追加口請求書有) #71・UI/UX UX-177）
+    scrollToPaymentInfo();
   }, []);
 
-  // 引用明細選択ペインの「引用」押下：引用元の支払情報・支払明細を、
+  // 支払引用追加ペインの「引用」押下：引用元の支払情報・支払明細を、
   // 支払回数の最大値＋1の回として追加し、その回を表示する。
   // 新しい回のため、ステータスは未申請・発生日と申請組織/申請者/申請日はブランクで開始する。
   const handleApplyQuoteSource = useCallback(() => {
@@ -744,6 +758,8 @@ export default function PaymentDetailVending() {
     applyRound(quotedRound);
     setIsQuoteSourcePaneOpen(false);
     toast.success('支払情報を引用しました。');
+    // 増えた回と支払情報が見えるよう、支払情報エリアの先頭を画面の上へ送る（Figma #70・UI/UX UX-155）
+    scrollToPaymentInfo();
   }, [rounds, applyRound, quoteSource]);
 
   // 明細コピー（行アクション）：対象行を複製して追加する。
@@ -974,7 +990,7 @@ export default function PaymentDetailVending() {
   //   dualFieldValue／dualFieldSetter で保持先のフィールドだけを行の役割で切り替える
   //   （分割先行は splitDest〜、それ以外は本体フィールド。どちらの行でも入力可）。
   // ・mirrorParentField／inheritOnDestCellStyle を使う列（請求書番号）は分割先行で
-  //   分割元（親）の値を参照表示し編集不可。
+  //   空欄（分割元と同じ値のため出さない → UX-168）・編集不可。
   // ・destFieldValue／destEditableCellStyle を使う列は分割先行のみ表示・入力可能とする
   //   （分割元・通常行は空・入力不可）。
   const columnDefs: ColDef[] = useMemo(
@@ -1043,6 +1059,37 @@ export default function PaymentDetailVending() {
     [expenseData, prepaymentData]
   );
 
+  // 支払回数のタブに出す回ごとの要約（ステータス・支払金額。UI/UX UX-168）。
+  // 表示中の回は入力中の明細、他の回は回ごとの保存内容（roundStore）から求める。
+  // 自販機の明細はデータ元（請求方法）を持たないため、請求方法は出さない。
+  // ※ roundStore は ref のため、他の回の値は描画のたびに読み直す（内容が変わるのは回の追加・引用時のみ）。
+  const roundSummaries = Object.fromEntries(
+    rounds.roundBarProps.roundOptions.map((round) => {
+      if (round === invoiceCount) {
+        return [
+          round,
+          {
+            status: isNoPayment ? '支払無し' : status,
+            payTotal: sumExclTaxAmount([...expenseData, ...prepaymentData]),
+          },
+        ];
+      }
+      const stored = roundStore.current[round];
+      return [
+        round,
+        stored
+          ? {
+              status: stored.status,
+              payTotal: sumExclTaxAmount([
+                ...stored.expenseData,
+                ...stored.prepaymentData,
+              ]),
+            }
+          : {},
+      ];
+    })
+  );
+
   // 他部門から分割/振替された経費の合計金額
   const splitFromOtherSummaryItems = useMemo(
     () => buildTotalSummaryItems(SPLIT_FROM_OTHER_INITIAL_DATA),
@@ -1080,7 +1127,7 @@ export default function PaymentDetailVending() {
     [columnDefs]
   );
 
-  // 引用明細選択ペインの支払明細情報グリッド。経費明細の列から右端アクション列を除いて
+  // 支払引用追加ペインの支払明細情報グリッド。経費明細の列から右端アクション列を除いて
   // 流用し、引用元の参照専用のため全列を入力不可（グレー背景）にする。
   const quoteSourceColumnDefsWithTooltip = useMemo(
     () =>
@@ -1266,6 +1313,8 @@ export default function PaymentDetailVending() {
                   {
                     value: 'split-from-other',
                     label: '他部門から分割/振替された経費明細',
+                    // 件数（Figma 支払詳細(追加口請求書有) #58 梶田案・UX-168）
+                    count: SPLIT_FROM_OTHER_INITIAL_DATA.length,
                   },
                 ]}
                 value={summaryView}
@@ -1392,291 +1441,283 @@ export default function PaymentDetailVending() {
         </CollapsibleCard>
 
         {/* 支払明細エリア（支払情報サマリカードの下） */}
-        <div className="w-full mt-2 space-y-2">
+        <div className="w-full mt-2">
           {/* 支払回数（横位置は支払先に揃える） */}
           <PaymentRoundBar
             {...rounds.roundBarProps}
             onQuotePaymentInfo={handleQuotePaymentInfo}
+            roundSummaries={roundSummaries}
           />
-          {/* 支払情報カード（支払先・日付・備考） */}
-          <CollapsibleCard
-            title="支払情報"
-            open={isPaymentSanctionOpen}
-            onOpenChange={setIsPaymentSanctionOpen}
-            headerActions={
-              <>
-                {/* 未着請求書有（参照専用・非活性） */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="unarrived-invoice"
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
-                  >
-                    未着請求書有
-                  </label>
-                  {/* 拡売費一覧の「計画なし・計画漏れ」列と同じデザイン（accent-blue-600） */}
-                  <input
-                    id="unarrived-invoice"
-                    type="checkbox"
-                    className="w-4 h-4 accent-blue-600"
-                    checked={HAS_UNARRIVED_INVOICE}
-                    disabled
-                  />
-                </div>
-                {/* 根拠資料格納（未着請求書有との間隔は全角2文字分＝2rem。
-                    ヘッダー操作の並びが gap-2＝0.5rem のため ml-6 を足す）。
-                    押下で支払根拠資料ペイン（根拠資料表示タブ）を開く */}
-                <button
-                  type="button"
-                  className="btn-toolbar-outline ml-6"
-                  onClick={handleStoreEvidence}
-                  aria-label="根拠資料格納"
-                >
-                  <ReceiptText className="h-4 w-4" />
-                  根拠資料格納
-                </button>
-              </>
-            }
-          >
-            <div className="p-4">
-              {/* 1行目: 支払先 / ステータス */}
-              <div
-                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
-              >
-                {/* 支払先（コード/名称で検索する単一選択・2列分結合） */}
-                <div className="flex items-center gap-2 col-span-2">
-                  <label
-                    htmlFor="payment-destination"
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
-                  >
-                    支払先
-                    <RequiredBadge />
-                  </label>
-                  <div className="w-64">
-                    <SingleCombobox
-                      id="payment-destination"
-                      ariaRequired
-                      options={PAYMENT_DESTINATION_PANE_OPTIONS}
-                      value={paymentDestination}
-                      onChange={setPaymentDestination}
-                      placeholder="コード または 名称で検索..."
+          {/* 選んでいる回の内容（支払情報・明細）を青い枠で囲み、タブとつなげる（UI/UX UX-168） */}
+          <div className={`${PAYMENT_ROUND_FRAME_CLASS} space-y-2`}>
+            {/* 支払情報カード（支払先・日付・備考） */}
+            <CollapsibleCard
+              title="支払情報"
+              open={isPaymentSanctionOpen}
+              onOpenChange={setIsPaymentSanctionOpen}
+              headerActions={
+                <>
+                  {/* 未着請求書有（参照専用・非活性）。支払回の根拠資料と紐付けから導出する（hasUnarrivedInvoice） */}
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="unarrived-invoice"
+                      className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
+                    >
+                      未着請求書有
+                    </label>
+                    {/* 拡売費一覧の「計画なし・計画漏れ」列と同じデザイン（accent-blue-600） */}
+                    <input
+                      id="unarrived-invoice"
+                      type="checkbox"
+                      className="w-4 h-4 accent-blue-600"
+                      checked={hasUnarrivedInvoice}
+                      disabled
                     />
                   </div>
-                </div>
-                {/* ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
-                <div className="flex items-center gap-2 col-span-2">
-                  <label
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
+                  {/* 根拠資料格納（未着請求書有との間隔は全角2文字分＝2rem。
+                    ヘッダー操作の並びが gap-2＝0.5rem のため ml-6 を足す）。
+                    押下で支払根拠資料ペインを開く。支払無しでも開ける（表示・ダウンロードだけ。アップロードタブは非活性） */}
+                  <button
+                    type="button"
+                    className="btn-toolbar-outline ml-6 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={handleStoreEvidence}
+                    aria-label="根拠資料格納"
                   >
-                    ステータス
-                  </label>
-                  <span className="h-8 flex items-center text-sm text-gray-900">
-                    {status}
-                  </span>
-                </div>
-              </div>
-
-              {/* 2行目: 発生日 / 計上月 / 支払予定日 */}
-              <div
-                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
-              >
-                {/* 発生日（カレンダー付） */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="occurrence-date"
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
-                  >
-                    発生日
-                  </label>
-                  {/* 日付は共通部品（選ぶ・打ち込むの両方ができる → 02 §14・UX-067） */}
-                  <DateMonthYearPicker
-                    id="occurrence-date"
-                    // 発生日は任意の項目のため×で空に戻せるようにする（→ 02 §14.1）
-                    clearable
-                    value={occurrenceDateInput}
-                    onChange={handleOccurrenceDateInputChange}
-                  />
-                </div>
-
-                {/* 計上月（年月ピッカー） */}
-                <div className="flex items-center gap-2">
-                  <label
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 flex items-center justify-end shrink-0`}
-                  >
-                    計上月
-                    <RequiredBadge />
-                  </label>
-                  <MonthYearPicker
-                    value={accountingDateInput}
-                    onChange={handleAccountingMonthChange}
-                    required
-                    className="w-[9.375rem]"
-                  />
-                </div>
-
-                {/* 支払予定日（カレンダー付） */}
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="payment-schedule-date"
-                    className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 flex items-center justify-end shrink-0`}
-                  >
-                    支払予定日
-                    <RequiredBadge />
-                  </label>
-                  <DateMonthYearPicker
-                    id="payment-schedule-date"
-                    required
-                    value={paymentScheduleDateInput}
-                    onChange={handlePaymentDateInputChange}
-                  />
-                </div>
-                <div />
-              </div>
-
-              {/* 3行目: 申請日 / 申請事業場 / 申請部署 / 申請者 */}
-              <div
-                className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}
-              >
-                <LabelField label="申請日" value={applicationDate} />
-                <LabelField label="申請事業場" value={applicantOffice} />
-                <LabelField label="申請部署" value={applicantDept} />
-                <LabelField label="申請者" value={applicant} />
-              </div>
-
-              {/* 4行目: 備考（最終行のため下区切り罫線なし） */}
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="payment-note"
-                  className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
-                >
-                  備考
-                </label>
-                <Input
-                  id="payment-note"
-                  className={`${TEXT_INPUT_CLASS} flex-1 text-gray-900`}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                    <ReceiptText className="h-4 w-4" />
+                    根拠資料格納
+                  </button>
+                </>
+              }
+            >
+              <div className="p-4">
+                {/* 支払情報の項目（計画詳細と同じ5列で2行。手売りと同じ並び。
+                    Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
+                    1行目: 支払先 / ステータス / 発生日 / 計上月 / 支払予定日
+                    2行目: 申請日 / 申請事業場 / 申請部署 / 申請者 / 備考 */}
+                <PaymentInfoFields
+                  rows={[
+                    [
+                      {
+                        // 支払先（コード/名称で検索する単一選択）
+                        label: '支払先',
+                        htmlFor: 'payment-destination',
+                        required: true,
+                        value: (
+                          <SingleCombobox
+                            id="payment-destination"
+                            className="w-full"
+                            ariaRequired
+                            options={PAYMENT_DESTINATION_PANE_OPTIONS}
+                            value={paymentDestination}
+                            onChange={setPaymentDestination}
+                            placeholder="コード または 名称で検索..."
+                          />
+                        ),
+                      },
+                      // ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107）
+                      {
+                        label: 'ステータス',
+                        // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
+                        value: (
+                          <StatusLabel
+                            status={status}
+                            config={PAYMENT_STATUS_ICONS}
+                          />
+                        ),
+                      },
+                      {
+                        // 発生日（カレンダー付）。日付は共通部品（選ぶ・打ち込むの両方ができる → 02 §14・UX-067）
+                        label: '発生日',
+                        htmlFor: 'occurrence-date',
+                        value: (
+                          <DateMonthYearPicker
+                            id="occurrence-date"
+                            // 発生日は任意の項目のため×で空に戻せるようにする（→ 02 §14.1）
+                            clearable
+                            value={occurrenceDateInput}
+                            onChange={handleOccurrenceDateInputChange}
+                            className="w-full"
+                          />
+                        ),
+                      },
+                      {
+                        // 計上月（年月ピッカー）
+                        label: '計上月',
+                        htmlFor: 'accounting-month',
+                        required: true,
+                        value: (
+                          <MonthYearPicker
+                            id="accounting-month"
+                            value={accountingDateInput}
+                            onChange={handleAccountingMonthChange}
+                            required
+                            className="w-full"
+                          />
+                        ),
+                      },
+                      {
+                        // 支払予定日（カレンダー付）
+                        label: '支払予定日',
+                        htmlFor: 'payment-schedule-date',
+                        required: true,
+                        value: (
+                          <DateMonthYearPicker
+                            id="payment-schedule-date"
+                            required
+                            value={paymentScheduleDateInput}
+                            onChange={handlePaymentDateInputChange}
+                            className="w-full"
+                          />
+                        ),
+                      },
+                    ],
+                    [
+                      { label: '申請日', value: applicationDate },
+                      { label: '申請事業場', value: applicantOffice },
+                      { label: '申請部署', value: applicantDept },
+                      { label: '申請者', value: applicant },
+                      {
+                        label: '備考',
+                        htmlFor: 'payment-note',
+                        value: (
+                          <Input
+                            id="payment-note"
+                            className={`${TEXT_INPUT_CLASS} w-full text-gray-900`}
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                          />
+                        ),
+                      },
+                    ],
+                  ]}
                 />
               </div>
-            </div>
-          </CollapsibleCard>
+            </CollapsibleCard>
 
-          {/* 支払明細情報カード（経費明細／ロケ契約料前払金グリッド） */}
-          <CollapsibleCard
-            title="支払明細情報"
-            open={isPaymentDetailOpen}
-            onOpenChange={setIsPaymentDetailOpen}
-            titleActions={
-              // 表示の切替（経費明細／ロケ契約料前払金）はタイトル行の左（→ 02 §6）
-              <SegmentToggle
-                ariaLabel="支払明細の表示"
-                className="w-fit shrink-0"
-                options={[
-                  { value: 'payment', label: '経費明細' },
-                  { value: 'prepayment', label: 'ロケ契約料前払金' },
-                ]}
-                value={detailGridView}
-                onChange={setDetailGridView}
-              />
-            }
-          >
-            {/* 本文の先頭＝合計金額サマリーバー */}
-            <div className="flex px-3 pt-3 pb-2">
-              <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-                <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
-                  合計金額
-                </span>
-                <div className="flex items-stretch divide-x divide-gray-200">
-                  {summaryItems.map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex w-40 flex-col items-end px-3"
-                    >
-                      <span className="text-xs text-gray-500 whitespace-nowrap">
-                        {item.label}
-                      </span>
-                      <span
-                        className={`text-sm font-bold whitespace-nowrap ${
-                          item.emphasize ? 'text-blue-700' : 'text-gray-900'
-                        }`}
+            {/* 支払明細情報カード（経費明細／ロケ契約料前払金グリッド） */}
+            <CollapsibleCard
+              title="支払明細情報"
+              open={isPaymentDetailOpen}
+              onOpenChange={setIsPaymentDetailOpen}
+              titleActions={
+                // 表示の切替（経費明細／ロケ契約料前払金）はタイトル行の左（→ 02 §6）
+                <SegmentToggle
+                  ariaLabel="支払明細の表示"
+                  className="w-fit shrink-0"
+                  // 切替に明細の件数を出す（分割先の行は数えない。UX-165）
+                  options={detailViewOptions(expenseData, prepaymentData)}
+                  value={detailGridView}
+                  onChange={setDetailGridView}
+                />
+              }
+            >
+              {/* 本文の先頭＝合計金額サマリーバー */}
+              <div className="flex px-3 pt-3 pb-2">
+                <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
+                  <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
+                    合計金額
+                  </span>
+                  <div className="flex items-stretch divide-x divide-gray-200">
+                    {summaryItems.map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex w-40 flex-col items-end px-3"
                       >
-                        {item.value}
-                      </span>
-                    </div>
-                  ))}
+                        <span className="text-xs text-gray-500 whitespace-nowrap">
+                          {item.label}
+                        </span>
+                        <span
+                          className={`text-sm font-bold whitespace-nowrap ${
+                            item.emphasize ? 'text-blue-700' : 'text-gray-900'
+                          }`}
+                        >
+                          {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
-            <div className="flex items-center justify-end gap-2 px-3 pb-2">
-              {/* 色の凡例（手売りの支払詳細と同じ部品 → 02 CellColorLegend・UX-084） */}
-              <CellColorLegend items={DETAIL_COLOR_LEGEND} />
-              <HeaderDivider />
-              {/* 明細追加（ラベルは表示中グリッドで切り替える） */}
-              <button
-                className="btn-toolbar-outline"
-                onClick={handleAddClick}
-                aria-label={
-                  detailGridView === 'prepayment'
+              {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
+              <div className="flex items-center justify-end gap-2 px-3 pb-2">
+                {/* 色の凡例（手売りの支払詳細と同じ部品 → 02 CellColorLegend・UX-084） */}
+                <CellColorLegend items={DETAIL_COLOR_LEGEND} />
+                <HeaderDivider />
+                {/* 明細追加（ラベルは表示中グリッドで切り替える） */}
+                <button
+                  className="btn-toolbar-outline"
+                  onClick={handleAddClick}
+                  aria-label={
+                    detailGridView === 'prepayment'
+                      ? '前払金明細追加'
+                      : '経費明細追加'
+                  }
+                >
+                  <Plus className="h-4 w-4" />
+                  {detailGridView === 'prepayment'
                     ? '前払金明細追加'
-                    : '経費明細追加'
-                }
+                    : '経費明細追加'}
+                </button>
+              </div>
+              <div
+                className="expense-item-grid w-full px-3 pt-0 pb-2"
+                // 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
+                // 最下部までスクロールした状態で表が画面にちょうど収まる高さ。下ペインを開いている間は
+                // ペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない
+                style={{
+                  height: viewportGridHeight(DETAIL_GRID_OFFSET_REM),
+                  minHeight: '25rem',
+                }}
               >
-                <Plus className="h-4 w-4" />
-                {detailGridView === 'prepayment'
-                  ? '前払金明細追加'
-                  : '経費明細追加'}
-              </button>
-            </div>
-            <div
-              className="expense-item-grid w-full px-3 pt-0 pb-2"
-              // 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-              // 最下部までスクロールした状態で表が画面にちょうど収まる高さ。下ペインを開いている間は
-              // ペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない
-              style={{
-                height: viewportGridHeight(DETAIL_GRID_OFFSET_REM),
-                minHeight: '25rem',
-              }}
-            >
-              <AgGridReact
-                // グリッド切替で列構成・列状態が変わるため、view 切替時は再マウントして
-                // 列定義／列状態の保存キーをクリーンに差し替える。
-                key={detailGridView}
-                ref={gridRef}
-                rowData={detailRowData}
-                columnDefs={
-                  detailGridView === 'payment'
-                    ? columnDefsWithTooltip
-                    : prepaymentColumnDefsWithTooltip
-                }
-                defaultColDef={GRID_DEFAULT_COL_DEF}
-                // 左端はデータのID列（先頭列）を表示するため行番号列は無効化
-                rowNumbers={false}
-                // 分割先行は行全体のハイライトを付けず、各セルの cellStyle に委ねる
-                // （分割元行と背景を揃えるため）
-                getContextMenuItems={gridFilterContextMenuItems}
-                getRowId={getRowId}
-                onCellValueChanged={handleCellValueChanged}
-                stopEditingWhenCellsLoseFocus={true}
-                statusBar={GRID_STATUS_BAR}
-                // ソート時も分割元の直下に分割先を並べる（AG Grid公式 postSortRows）
-                postSortRows={handlePostSortRows}
-                // 折り畳み中の分割グループの分割先行を隠す（AG Grid公式 外部フィルター）
-                isExternalFilterPresent={isExternalFilterPresent}
-                doesExternalFilterPass={doesExternalFilterPass}
-                // 列状態の保存／復元（共通フック）。グリッド毎に別キー。
-                {...(detailGridView === 'payment'
-                  ? expenseGridColumnStateProps
-                  : prepaymentGridColumnStateProps)}
-                // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
-                {...GRID_BASE_PROPS}
-                context={detailGridContext}
-              />
-            </div>
-          </CollapsibleCard>
+                <AgGridReact
+                  // グリッド切替で列構成・列状態が変わるため、view 切替時は再マウントして
+                  // 列定義／列状態の保存キーをクリーンに差し替える。
+                  key={detailGridView}
+                  ref={gridRef}
+                  rowData={detailRowData}
+                  columnDefs={
+                    detailGridView === 'payment'
+                      ? columnDefsWithTooltip
+                      : prepaymentColumnDefsWithTooltip
+                  }
+                  defaultColDef={GRID_DEFAULT_COL_DEF}
+                  // 左端はデータのID列（先頭列）を表示するため行番号列は無効化
+                  rowNumbers={false}
+                  // 分割先行は行全体のハイライトを付けず、各セルの cellStyle に委ねる
+                  // （分割元行と背景を揃えるため）
+                  getContextMenuItems={gridFilterContextMenuItems}
+                  getRowId={getRowId}
+                  onCellValueChanged={handleCellValueChanged}
+                  stopEditingWhenCellsLoseFocus={true}
+                  statusBar={GRID_STATUS_BAR}
+                  // ソート時も分割元の直下に分割先を並べる（AG Grid公式 postSortRows）
+                  postSortRows={handlePostSortRows}
+                  // 開いている分割のまとまりの上下に太い線（UX-168）。分割の増減のあとは分割の行を描き直して付け直す
+                  rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
+                  onRowDataUpdated={(e) =>
+                    redrawSplitRows<ExpenseItemData>(
+                      e.api,
+                      (d) => !!d?.splitRole
+                    )
+                  }
+                  // 折り畳み中の分割グループの分割先行を隠す（AG Grid公式 外部フィルター）
+                  isExternalFilterPresent={isExternalFilterPresent}
+                  doesExternalFilterPass={doesExternalFilterPass}
+                  // 列状態の保存／復元（共通フック）。グリッド毎に別キー。
+                  {...(detailGridView === 'payment'
+                    ? expenseGridColumnStateProps
+                    : prepaymentGridColumnStateProps)}
+                  // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
+                  {...GRID_BASE_PROPS}
+                  context={detailGridContext}
+                />
+              </div>
+            </CollapsibleCard>
+          </div>
         </div>
 
-        {/* 引用明細選択ペイン（下ペイン）：「支払情報引用」ボタンで開く。 */}
+        {/* 支払引用追加ペイン（下ペイン）：「支払引用追加」ボタンで開く。 */}
         <QuoteSourcePane
           open={isQuoteSourcePaneOpen}
           onClose={() => setIsQuoteSourcePaneOpen(false)}
@@ -1693,6 +1734,13 @@ export default function PaymentDetailVending() {
         <CommentHistoryPane
           open={isCommentPanelOpen}
           onClose={() => setIsCommentPanelOpen(false)}
+          draft={{
+            userName: CURRENT_USER_NAME,
+            id: 'approval-comment',
+            value: commentInput,
+            onChange: setCommentInput,
+            disabled: !footerActions.comment,
+          }}
         />
 
         {/* 明細削除確認ダイアログ */}
@@ -1710,8 +1758,8 @@ export default function PaymentDetailVending() {
       <PaymentDetailFooter
         actions={footerActions}
         commentInput={commentInput}
-        onCommentInputChange={setCommentInput}
-        onOpenHistory={() => setIsCommentPanelOpen(true)}
+        onOpenHistory={() => setIsCommentPanelOpen((prev) => !prev)}
+        isHistoryOpen={isCommentPanelOpen}
         isNoPayment={isNoPayment}
         onToggleNoPayment={() => setIsNoPayment((prev) => !prev)}
         onBack={() => setPendingNavigation('paymentList')}
@@ -1746,7 +1794,7 @@ export default function PaymentDetailVending() {
         onConfirm={handleNavigationConfirm}
       />
 
-      {/* 支払確認ダイアログ（申請／引戻し／承認／検印／差戻し共通。文言は CONFIRM_MESSAGE_MAP） */}
+      {/* 支払確認ダイアログ（申請／取戻し／承認／検印／差戻し共通。文言は CONFIRM_MESSAGE_MAP） */}
       <ConfirmDialog
         open={confirmAction !== null}
         onOpenChange={(open) => {
@@ -1771,16 +1819,15 @@ export default function PaymentDetailVending() {
         open={isEvidencePaneOpen}
         onOpenChange={setIsEvidencePaneOpen}
         openNonce={evidencePaneNonce}
-        defaultTab={evidencePaneDefaultTab}
         paymentSlipNo={PAYMENT_NO}
         paymentRound={Number(invoiceCount)}
-        evidenceFiles={evidenceFilesByRound[invoiceCount] ?? []}
+        evidenceFiles={evidenceFilesOfRound}
+        isUnarrivedResolved={isUnarrivedResolvedOfRound}
         status={evidenceStatus}
-        role={EVIDENCE_USER_ROLE}
-        onUpdateFile={handleUpdateEvidence}
-        onDeleteFile={handleDeleteEvidence}
+        role={SAMPLE_ROUND_SETTINGS[invoiceCount]?.role ?? EVIDENCE_USER_ROLE}
         onTimestamped={handleEvidenceTimestamped}
-        onRegister={handleRegisterEvidence}
+        ref={evidencePaneRef}
+        onCommit={handleCommitEvidence}
       />
     </div>
   );

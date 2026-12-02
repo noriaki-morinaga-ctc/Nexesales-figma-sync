@@ -12,6 +12,7 @@ import {
   withHeaderTooltips,
   GRID_MONTH_TEXT_FILTER,
   COPY_ROW_COLUMN,
+  withNegativeMark,
 } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
@@ -399,9 +400,11 @@ export function PlanReferenceTable({
       field: `${prefix}PlannedAmount`,
       width: 96,
       // 金額は整数表示だが、小数を持つ値が来ても3桁以上出さないよう小数点以下2桁で丸める。
-      valueFormatter: (params) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          GRID_EMPTY_TEXT
+      ),
       cellClass: 'cell-right',
     },
     {

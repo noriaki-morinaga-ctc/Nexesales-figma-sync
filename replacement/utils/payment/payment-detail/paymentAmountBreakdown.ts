@@ -6,6 +6,7 @@
 // データ元別の内訳は、支払回数を分けずに合計行をデータ元ごとに分けて出すため（→ 課題 No.1275）。
 // 値は明細から集計する。請求金額が未設定の行は0として数え、差額のマイナスを許容する
 //（請求EDIの取込か手入力で請求金額が入ると、画面上で再集計する）。
+import { formatSignedNumber } from '@/utils/common/numberFormat';
 import { DATA_SOURCES, type DataSource } from '@/constants/dataSource';
 
 // 税率別の列（表示順）。
@@ -124,22 +125,11 @@ export const diffSideOf = (breakdown: AmountBreakdown): AmountBreakdownSide => {
   return result;
 };
 
-// 負の値の表示形式。
-//   parentheses … 括弧付き（例：(100)。Excel の表示形式に合わせる。支払詳細(追加口請求書有)）
-//   minus       … 先頭に「-」符号（例：-100。括弧では負と分かりにくいため。支払詳細(追加口請求書無)）
-export type BreakdownNegativeFormat = 'parentheses' | 'minus';
-
 // 合計表の数値書式（Excel の表示形式 #,##0;[Red]\(#,##0\);\- に合わせる）。
 //   正の値 … 3桁カンマ区切り、負の値 … 括弧付きまたは「-」符号（色は表示側で赤にする）、0 … 「-」
-export const formatBreakdownAmount = (
-  value: number,
-  negativeFormat: BreakdownNegativeFormat = 'parentheses'
-): string => {
+export const formatBreakdownAmount = (value: number): string => {
   const n = Math.round(value);
   if (n === 0) return '-';
-  if (n < 0) {
-    const abs = Math.abs(n).toLocaleString();
-    return negativeFormat === 'minus' ? `-${abs}` : `(${abs})`;
-  }
-  return n.toLocaleString();
+  // マイナスは ▲（全画面共通の表記 → 02 §7「マイナスの表記」・UX-160）
+  return formatSignedNumber(n);
 };

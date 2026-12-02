@@ -61,6 +61,8 @@ import NewProductSubBrandMaster from '@/features/master/new-product-sub-brand-ma
 import NewProductUnitPriceMaster from '@/features/master/new-product-unit-price-master/page';
 import NewProductBulkChangeMaster from '@/features/master/new-product-bulk-change-master/page';
 import SummaryProductMaster from '@/features/master/summary-product-master/page';
+import ActualCostManagementMaster from '@/features/master/actual-cost-management-master/page';
+import DistributionRetailerConversionMaster from '@/features/master/distribution-retailer-conversion-master/page';
 
 // 画面へは props で状態を渡さない。遷移先へ引き継ぐ値は遷移のパラメータ（useRouteParams）、
 // 画面をまたいで共有する業務のデータは業務の Provider（App.tsx で囲む）から受け取る（→ ui/use-app-navigation）。
@@ -323,6 +325,14 @@ export const ROUTES: Record<string, RouteDef> = {
   'summary-product-master': {
     dir: 'master/summary-product-master',
     render: () => <SummaryProductMaster />,
+  },
+  'actual-cost-management-master': {
+    dir: 'master/actual-cost-management-master',
+    render: () => <ActualCostManagementMaster />,
+  },
+  'distribution-retailer-conversion-master': {
+    dir: 'master/distribution-retailer-conversion-master',
+    render: () => <DistributionRetailerConversionMaster />,
   },
 };
 

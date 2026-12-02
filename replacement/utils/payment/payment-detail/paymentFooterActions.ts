@@ -6,10 +6,10 @@
 //   差戻し   … 承認待ち・検印待ち
 //   承認     … 承認待ち（要件の「ステータスが「承認」」は承認待ちの誤記として扱う）
 //   検印     … 検印待ち
-//   引戻し   … 承認待ち・検印待ち
+//   取戻し   … 承認待ち・検印待ち
 //   申請・保存 … 申請前（未申請・EDI登録済み・AIC登録済み）・差戻し（承認差戻し・検印差戻し）
 // 自販機のステータス「EDI登録済み」「AIC登録済み」は未申請と、「差戻し」は承認差戻しと同じに扱う（UI/UX UX-072）。
-//   コメント … 申請・引戻し・承認・差戻しのいずれかを押せるとき
+//   コメント … 申請・取戻し・承認・差戻しのいずれかを押せるとき
 // 「一覧へ戻る」は活性の条件を持たない（常に押せる）。
 
 export interface PaymentFooterActionState {
@@ -18,7 +18,7 @@ export interface PaymentFooterActionState {
   sendBack: boolean; // 差戻し
   approve: boolean; // 承認
   seal: boolean; // 検印
-  retrieve: boolean; // 引戻し
+  retrieve: boolean; // 取戻し
   apply: boolean; // 申請
   save: boolean; // 保存
 }

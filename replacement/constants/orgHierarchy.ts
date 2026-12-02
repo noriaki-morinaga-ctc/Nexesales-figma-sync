@@ -1,5 +1,13 @@
 import type { OrgItem, OrgLevel } from '@/types/organization';
 
+// 商流販売店マスタのモック用に、現行 A-FRAME の実データの組織・営業担当を後ろに足している（orgHierarchyAframeSample.ts）。
+import {
+  AFRAME_DEPARTMENTS,
+  AFRAME_OFFICES,
+  AFRAME_SALES_REPS,
+  AFRAME_TERMINAL_ORGS,
+} from './orgHierarchyAframeSample';
+
 // 上位から下位の順（左ほど上位）
 export const ORG_LEVELS: readonly OrgLevel[] = [
   'office',
@@ -168,17 +176,18 @@ const SALES_REPS: OrgItem[] = [
 ];
 
 // 階層ごとの一覧（表示順＝この並び）
+// 後ろに、商流販売店マスタのモックの組織・営業担当（現行 A-FRAME の実データから写したもの）を足す
 export const ORG_ITEMS: Record<OrgLevel, readonly OrgItem[]> = {
-  office: OFFICES,
-  department: DEPARTMENTS,
-  terminalOrg: TERMINAL_ORGS,
-  salesRep: SALES_REPS,
+  office: [...OFFICES, ...AFRAME_OFFICES],
+  department: [...DEPARTMENTS, ...AFRAME_DEPARTMENTS],
+  terminalOrg: [...TERMINAL_ORGS, ...AFRAME_TERMINAL_ORGS],
+  salesRep: [...SALES_REPS, ...AFRAME_SALES_REPS],
 };
 
 // value → 項目（階層ごと）
 export const ITEM_BY_VALUE: Record<OrgLevel, Map<string, OrgItem>> = {
-  office: new Map(OFFICES.map((o) => [o.value, o])),
-  department: new Map(DEPARTMENTS.map((o) => [o.value, o])),
-  terminalOrg: new Map(TERMINAL_ORGS.map((o) => [o.value, o])),
-  salesRep: new Map(SALES_REPS.map((o) => [o.value, o])),
+  office: new Map(ORG_ITEMS.office.map((o) => [o.value, o])),
+  department: new Map(ORG_ITEMS.department.map((o) => [o.value, o])),
+  terminalOrg: new Map(ORG_ITEMS.terminalOrg.map((o) => [o.value, o])),
+  salesRep: new Map(ORG_ITEMS.salesRep.map((o) => [o.value, o])),
 };

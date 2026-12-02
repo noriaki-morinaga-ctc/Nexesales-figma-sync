@@ -101,7 +101,7 @@ import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import type { NonProductExpenseData } from '@/types/nonProductExpense';
 import type { MarginRate } from '@/types/planDetail';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 
 // 未入力の必須項目名を列挙してトースト文言にする。
 const requiredMsg = (fields: string[]): string =>
@@ -560,7 +560,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
       }))}
       value={activeTab}
       onChange={setActiveTab}
-      // 画面でいちばん大事な切替のため大きい版（商品区分の切替の約1.5倍。Figma コメント #68・UI/UX UX-144）
+      // 画面でいちばん大事な切替のため大きい版（商品区分の切替より一回り大きく。Figma コメント #68・UI/UX UX-144）
       size="lg"
     />
   );
@@ -779,7 +779,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
           className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
         >
           <div className="flex flex-wrap gap-3 justify-between">
-            <div>
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-outline"
@@ -790,20 +790,19 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* コメント欄（支払詳細(追加口請求書有)と同一の複数行テキストエリア） */}
-              <FooterCommentField
-                id={pattern.commentFieldId}
-                value={commentInput}
-                onChange={setCommentInput}
-                onOpenHistory={() =>
+              {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+              <FooterCommentButton
+                hasDraft={commentInput.trim() !== ''}
+                isOpen={isCommentHistoryPaneShown}
+                onClick={() =>
                   togglePane(isCommentHistoryPaneShown, () =>
                     setIsCommentHistoryPaneShown(true)
                   )
                 }
               />
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
@@ -823,10 +822,10 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => toast.success('計画を引き戻しました。')}
+                onClick={() => toast.success('計画を取り戻しました。')}
               >
                 <CornerUpLeft className="h-4 w-4" />
-                引戻し
+                取戻し
               </button>
               <button
                 type="button"
@@ -1420,6 +1419,12 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
         items={planData.commentHistory}
+        draft={{
+          userName: currentUserName,
+          id: pattern.commentFieldId,
+          value: commentInput,
+          onChange: setCommentInput,
+        }}
       />
 
       {/* 右ペイン：年契基本分・センターフィ率・取組強化マージン率（共通コンポーネント）

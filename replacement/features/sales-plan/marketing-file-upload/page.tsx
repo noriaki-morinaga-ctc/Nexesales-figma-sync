@@ -4,6 +4,7 @@ import type {
   ValueFormatterParams,
   ValueGetterParams,
 } from 'ag-grid-community';
+import { withNegativeMark } from '@/components/grid';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -45,8 +46,9 @@ const HISTORY_TARGET_COLUMN: ColDef<UploadHistoryItem> = {
           params.data.targetYearMonthTo
         )
       : '',
-  valueFormatter: (params: ValueFormatterParams<UploadHistoryItem>) =>
-    params.value || '-',
+  valueFormatter: withNegativeMark(
+    (params: ValueFormatterParams<UploadHistoryItem>) => params.value || '-'
+  ),
   // 先頭列は grid.css のチェックボックス列向け規則で中央寄せになるため、
   // 先頭データ列用の ag-cell-left で左寄せに戻す
   cellClass: 'ag-cell-left',

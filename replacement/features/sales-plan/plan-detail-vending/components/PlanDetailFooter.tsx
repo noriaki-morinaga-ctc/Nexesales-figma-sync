@@ -1,9 +1,10 @@
-// 計画詳細(自販機)：固定フッター（一覧へ戻る・コメント・差戻し／承認／引戻し／申請／保存）
+// 計画詳細(自販機)：固定フッター（一覧へ戻る・コメント｜差戻し／承認／取戻し／申請／保存）
+// コメントは左のまとまりのボタンで、入力欄と履歴は右ペイン（UI/UX UX-167）
 // 主要アクションは shadcn Button ではなくネイティブ button ＋ globals.css の
 // 共通クラス（btn-action-base ＋ 配色クラス）で組む。高さ・角丸・フォーカス
 // リング・アイコンとの余白（gap）はクラス側が持つため直書きしない
 // （→ 02 §6・§6「共通スタイルクラスを優先使用」）。
-// 配色は 取消/差戻し=赤・承認/引戻し/申請=緑・保存=青・戻る=アウトライン
+// 配色は 取消/差戻し=赤・承認/取戻し/申請=緑・保存=青・戻る=アウトライン
 // （支払詳細(自販機)のフッターと同一）。
 import {
   Save,
@@ -13,22 +14,23 @@ import {
   CornerUpLeft,
   ArrowLeft,
 } from 'lucide-react';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 
 interface PlanDetailFooterProps {
-  // 承認・差戻し等のコメント
+  // 承認・差戻し等のコメント（入力は右ペインの上。入力があればボタンに印を出す）
   commentInput: string;
-  onCommentInputChange: (value: string) => void;
-  // コメント履歴（右ペイン）の開閉（コメント欄の右の「履歴」ボタン。UI/UX UX-107）
+  // コメント（入力欄と履歴の右ペイン）の開閉（UI/UX UX-167）
   onOpenHistory: () => void;
+  // コメントの右ペインを開いているか
+  isHistoryOpen: boolean;
   // 「一覧へ戻る」（確認ダイアログを開く）
   onBack: () => void;
 }
 
 export function PlanDetailFooter({
   commentInput,
-  onCommentInputChange,
   onOpenHistory,
+  isHistoryOpen,
   onBack,
 }: PlanDetailFooterProps) {
   return (
@@ -43,15 +45,14 @@ export function PlanDetailFooter({
             <ArrowLeft className="h-4 w-4" />
             一覧へ戻る
           </button>
-        </div>
-        {/* コメント欄は伸縮させず、ボタン群とともに右詰めにする（支払詳細(自販機)と同一）。 */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-          <FooterCommentField
-            id="approval-comment"
-            value={commentInput}
-            onChange={onCommentInputChange}
-            onOpenHistory={onOpenHistory}
+          {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+          <FooterCommentButton
+            hasDraft={commentInput.trim() !== ''}
+            isOpen={isHistoryOpen}
+            onClick={onOpenHistory}
           />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
           <button
             className="btn-action-base btn-action-red"
             aria-label="差戻し"
@@ -68,10 +69,10 @@ export function PlanDetailFooter({
           </button>
           <button
             className="btn-action-base btn-action-outline-blue"
-            aria-label="引戻し"
+            aria-label="取戻し"
           >
             <CornerUpLeft className="h-4 w-4" />
-            引戻し
+            取戻し
           </button>
           <button
             className="btn-action-base btn-action-green"

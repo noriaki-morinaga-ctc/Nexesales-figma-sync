@@ -2,14 +2,15 @@
 import { useState } from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
-import { RequiredBadge } from '@/components/ui/required-badge';
 import { Input } from '@/components/ui/input';
-import {
-  FORM_ROW_DIVIDER_CLASS,
-  TEXT_INPUT_CLASS,
-} from '@/styles/commonStyles';
+import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
+import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 interface PaymentDetailPaneProps {
   // 支払明細情報のステータス（モック。画面ごとに違う）
@@ -52,118 +53,100 @@ export function QuotePaymentDetailPane({ status }: PaymentDetailPaneProps) {
       onOpenChange={setIsPaymentDetailOpen}
     >
       <div className="p-4">
-        {/* 1行目: 支払先 / ステータス（支払回数はカード上部へ移動） */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 支払先（単一選択・コード/名称で検索・2列分結合） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label
-              htmlFor="payment-destination"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              支払先
-              <RequiredBadge />
-            </label>
-            <div className="w-64">
-              <SingleCombobox
-                id="payment-destination"
-                ariaRequired
-                options={PAYMENT_DESTINATION_OPTIONS}
-                value={paymentDestination}
-                onChange={setPaymentDestination}
-                placeholder="コード または 名称で検索..."
-              />
-            </div>
-          </div>
-          {/* ステータス（支払先の右へ移動。コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right">
-              ステータス
-            </label>
-            <span className="h-8 flex items-center text-sm text-gray-900">
-              {status}
-            </span>
-          </div>
-        </div>
-
-        {/* 2行目: 発生日 / 計上年月 / 拡売費支払予定日 */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 発生日（カレンダー付） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="occurrence-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              発生日
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="occurrence-date"
-                value={occurrenceDate}
-                onChange={setOccurrenceDate}
-                clearable
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {/* 計上年月（基本情報から移動・MonthYearPicker・必須） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="posting-month"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 flex items-center justify-end shrink-0"
-            >
-              計上年月
-              <RequiredBadge />
-            </label>
-            <div className="w-[9.375rem]">
-              <MonthYearPicker
-                id="posting-month"
-                value={postingMonth}
-                onChange={setPostingMonth}
-                required
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {/* 拡売費支払予定日（カレンダー付） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="payment-schedule-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 flex items-center justify-end shrink-0"
-            >
-              拡売費支払予定日
-              <RequiredBadge />
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="payment-schedule-date"
-                value={paymentScheduleDate}
-                onChange={setPaymentScheduleDate}
-                required
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          <div />
-        </div>
-
-        {/* 備考 */}
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="note"
-            className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-          >
-            備考
-          </label>
-          <Input
-            id="note"
-            className={`${TEXT_INPUT_CLASS} flex-1 text-gray-900`}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
+        {/* 支払情報の項目（計画詳細と同じ5列。支払詳細と同じ並び。
+            Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
+            1行目: 支払先 / ステータス / 発生日 / 計上年月 / 拡売費支払予定日
+            2行目: 備考（行いっぱい） */}
+        <PaymentInfoFields
+          rows={[
+            [
+              {
+                // 支払先（単一選択・コード/名称で検索）
+                label: '支払先',
+                htmlFor: 'payment-destination',
+                required: true,
+                value: (
+                  <SingleCombobox
+                    id="payment-destination"
+                    className="w-full"
+                    ariaRequired
+                    options={PAYMENT_DESTINATION_OPTIONS}
+                    value={paymentDestination}
+                    onChange={setPaymentDestination}
+                    placeholder="コード または 名称で検索..."
+                  />
+                ),
+              },
+              // ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107）
+              {
+                label: 'ステータス',
+                // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
+                value: (
+                  <StatusLabel status={status} config={PAYMENT_STATUS_ICONS} />
+                ),
+              },
+              {
+                // 発生日（カレンダー付）
+                label: '発生日',
+                htmlFor: 'occurrence-date',
+                value: (
+                  <DateMonthYearPicker
+                    id="occurrence-date"
+                    value={occurrenceDate}
+                    onChange={setOccurrenceDate}
+                    clearable
+                    className="w-full"
+                  />
+                ),
+              },
+              {
+                // 計上年月（基本情報から移動・MonthYearPicker・必須）
+                label: '計上年月',
+                htmlFor: 'posting-month',
+                required: true,
+                value: (
+                  <MonthYearPicker
+                    id="posting-month"
+                    value={postingMonth}
+                    onChange={setPostingMonth}
+                    required
+                    className="w-full"
+                  />
+                ),
+              },
+              {
+                // 拡売費支払予定日（カレンダー付）
+                label: '拡売費支払予定日',
+                htmlFor: 'payment-schedule-date',
+                required: true,
+                value: (
+                  <DateMonthYearPicker
+                    id="payment-schedule-date"
+                    value={paymentScheduleDate}
+                    onChange={setPaymentScheduleDate}
+                    required
+                    className="w-full"
+                  />
+                ),
+              },
+            ],
+            [
+              {
+                label: '備考',
+                htmlFor: 'note',
+                fullWidth: true,
+                value: (
+                  <Input
+                    id="note"
+                    className={`${TEXT_INPUT_CLASS} w-full text-gray-900`}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                ),
+              },
+            ],
+          ]}
+        />
       </div>
     </CollapsibleCard>
   );

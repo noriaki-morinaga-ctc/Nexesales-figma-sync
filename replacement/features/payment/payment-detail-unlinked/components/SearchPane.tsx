@@ -43,7 +43,7 @@ interface SearchPaneProps {
 export const TARGET_MONTH = '2025年10月';
 
 // 参照専用の項目値（モック）。他の支払詳細画面と表記を揃える。
-// 引用明細選択（QuoteSelectionPane）の引用元の支払Noにも使うため export する。
+// 支払引用追加（QuoteSelectionPane）の引用元の支払Noにも使うため export する。
 export const PAYMENT_STATEMENT_NO = 'C2400NTO5'; // 支払No
 // 申請側の組織（申請事業場・申請部署・申請末端組織・申請者）・申請日・分割・振替有無は
 // 支払回ごとの情報のため、支払情報エリア（PaymentDetailPane）へ移動した

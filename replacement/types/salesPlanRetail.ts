@@ -73,12 +73,32 @@ export interface ProductData {
   // 保存前に手動で突合した行（画面には出さない）。突合の取消は保存するまでとし、この行だけ取消を出す。
   // 突合したときに付け、取消・保存で外す（手動の状態は保存後も残る）。
   _ediMatchUnsaved?: boolean;
+  // 閾値内で反映した実販EDIの納価ごとの内訳（初回の反映分も含む。補足8-6 ④）。
+  // 2件以上あるとき、この行の下に内訳行を出す。この行のEDI納価は内訳の加重平均。
+  ediBreakdown?: EdiBreakdownItem[];
+  // 内訳行（表示だけの行。明細ではない）の親の計画行の id。表に渡す行を作るときにだけ付ける
+  _ediBreakdownOf?: string;
+}
+
+// 閾値内で反映した実販EDIの内訳1件（補足8-6 ④）
+export interface EdiBreakdownItem {
+  // EDI納価
+  ediPrice: string;
+  // 実販函数
+  count: string;
 }
 
 // 実販EDI（実販FACT）の突合の状態（補足8-7 ②）。
 // 自動はどの反映ルールで決まったかを持つ（補足8-1 マージン率固定のルール①〜③）。
-// auto1〜3＝自動（ルール①〜③）／manual＝手動で突合／added＝①〜③に当たらず、反映のときに計画行として追加（ルール④）
-export type EdiMatchStatus = 'auto1' | 'auto2' | 'auto3' | 'manual' | 'added';
+// auto1〜3＝自動（ルール①〜③）／manual＝手動で突合／added＝①〜③に当たらず、反映のときに計画行として追加（ルール④）／
+// threshold＝計画納価との差が閾値以内の実販EDIを、優先順位表で選んだ代表1行に反映（補足8-6 ③）
+export type EdiMatchStatus =
+  | 'auto1'
+  | 'auto2'
+  | 'auto3'
+  | 'manual'
+  | 'added'
+  | 'threshold';
 
 // 実販EDI（実販FACT）の実績1件。計画行とは別の実体として持ち、突合しても消さずに
 // 突合先の計画行を参照する（補足8-7 ①：いつ・どの実績を・どの行に・誰が寄せたかを残す）。

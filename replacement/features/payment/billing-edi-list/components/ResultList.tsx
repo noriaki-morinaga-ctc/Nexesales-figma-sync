@@ -20,6 +20,7 @@ import {
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   StatusIconCellRenderer,
+  withNegativeMark,
 } from '@/components/grid';
 import { BUTTON_STYLES } from '@/styles/commonStyles';
 import type { BillingEdiImportRow, BillingEdiStatus } from '@/types/billingEdi';
@@ -175,7 +176,9 @@ export function ResultList({ rowData, onDetail }: ResultListProps) {
         cellClass: 'cell-left',
         valueGetter: (params) =>
           params.data ? formatRowErrorCategories(params.data) : '',
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
         cellStyle: (params) =>
           params.value ? { color: GRID_COLORS.overText } : undefined,
       },
@@ -189,7 +192,9 @@ export function ResultList({ rowData, onDetail }: ResultListProps) {
         cellClass: 'cell-left',
         valueGetter: (params) =>
           params.data ? formatRowOwners(params.data) : '',
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       // 対応状況（担当者が着手しているか）は廃止した（→ 請求EDI取込結果詳細
       // 4.レイアウト AJ45 スレッド 加藤 2026-10-13）
@@ -205,8 +210,9 @@ export function ResultList({ rowData, onDetail }: ResultListProps) {
         cellClass: 'cell-right',
         valueGetter: (params) =>
           params.data ? countErrorOffices(params.data) : 0,
-        valueFormatter: (params) =>
-          params.value ? String(params.value) : GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark((params) =>
+          params.value ? String(params.value) : GRID_EMPTY_TEXT
+        ),
         cellStyle: (params) =>
           params.value ? { color: GRID_COLORS.overText } : undefined,
       },
@@ -221,8 +227,9 @@ export function ResultList({ rowData, onDetail }: ResultListProps) {
         width: 144,
         suppressMovable: true,
         cellClass: 'cell-left',
-        valueFormatter: (params) =>
-          params.value ? params.value : GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark((params) =>
+          params.value ? params.value : GRID_EMPTY_TEXT
+        ),
       },
     ],
     []

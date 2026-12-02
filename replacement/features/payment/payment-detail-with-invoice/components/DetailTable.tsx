@@ -24,7 +24,10 @@ import {
 } from '@/components/ui/single-combobox-cell-editor';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
-import { SplitPresenceBadge } from '@/features/payment/shared/payment-detail/PaymentStatusIcons';
+import {
+  AlertRowsOnlyToggle,
+  useAlertRowsOnly,
+} from '@/features/payment/shared/payment-detail/AlertRowsOnlyToggle';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
 import {
   GRID_DEFAULT_COL_DEF,
@@ -45,6 +48,7 @@ import {
   GRID_EMPTY_TEXT,
   asCellStyle,
   cellHoverCopyHandlers,
+  withNegativeMark,
 } from '@/components/grid';
 import type { CellColorLegendItem } from '@/components/grid';
 import {
@@ -61,7 +65,7 @@ import {
 import { computeEntryBreakdown } from '@/utils/payment/payment-detail/paymentBreakdownItems';
 import { MATCH_PAYMENT_TYPE_OPTIONS } from '@/constants/matchPaymentType';
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
-import { PaymentAmountBreakdownTable } from '@/features/payment/shared/payment-detail/PaymentAmountBreakdownTable';
+import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-detail/CollapsibleBreakdownTable';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -77,6 +81,7 @@ import {
   createManualEntryRow,
 } from '@/features/payment/payment-detail-with-invoice/utilsEntryRows';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
+import * as MovedRow from '@/features/payment/shared/payment-detail/MovedRowNoCell';
 
 export interface DetailTableHandle {
   // 拡売費一覧の「追加口処理」ボタンから呼ばれ、「拡売費処理／に移動」で外した明細を
@@ -84,7 +89,8 @@ export interface DetailTableHandle {
   restoreEntry: (row: AdditionalEntryData) => void;
   // 拡売費一覧の「追加口処理」ボタンから呼ばれ、当該明細を追加口明細として1行追加する。
   // 追加口から移した明細（拡売費処理）ではなく、拡売費一覧で作られた明細が対象。
-  addFromExpense: (item: ExpenseToEntryItem) => void;
+  // 追加した行の No. を返す（親が元の拡売費の行を控え、拡売費処理で戻すときに使う）。
+  addFromExpense: (item: ExpenseToEntryItem) => number | undefined;
   // 「明細追加」ペインの「追加」から呼ばれ、入力値をもとに明細を1行足す。
   addManualRow: (values: EntryFormValues) => void;
 }
@@ -119,18 +125,33 @@ interface DetailTableProps {
   onExpProcessChange?: (row: AdditionalEntryData, value: string) => void;
 }
 
-// 赤表示の行（サマリ商品の計画で請求NET＜計画NET・計画に無い明細）の背景（配色は共通トークン）
-const OVER_BILLED_BG = GRID_COLORS.overBilledBg;
+// 赤表示の行（サマリ商品の計画で請求NET＜計画NET・計画に無い明細）の背景（配色は共通トークン）。
+// 行全体は薄い赤、担当者が直す・確かめる列だけ濃い赤で強調する（UI/UX UX-149）。
+const OVER_BILLED_ROW_BG = GRID_COLORS.entryAlertRowBg;
+const OVER_BILLED_CELL_BG = GRID_COLORS.entryAlertCellBg;
+// 赤表示の行で濃い赤にする列：支払NET（追加口分）・支払NET（全体）・拡売費バラ単価（NET未承認）・照合支払区分。
+// 適用1・2は強調しなくても書き漏れない想定のため強調しない（Figma 支払詳細(追加口請求書有) コメントの結論）。
+const OVER_BILLED_EMPHASIS_FIELDS: ReadonlySet<string> = new Set([
+  'addNet',
+  'payNet',
+  'expUnit',
+  'matchType',
+]);
+// 赤表示の行のセルの背景（強調する列は濃い赤、それ以外は薄い赤）
+const overBilledBgOf = (params: { colDef?: { field?: string } }): string =>
+  OVER_BILLED_EMPHASIS_FIELDS.has(String(params.colDef?.field ?? ''))
+    ? OVER_BILLED_CELL_BG
+    : OVER_BILLED_ROW_BG;
 
 // 追加口明細のセルの色の凡例。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
 const ENTRY_COLOR_LEGEND: CellColorLegendItem[] = [
-  { color: GRID_COLORS.transferredBg, label: '拡売費から移した明細' },
+  MovedRow.movedRowLegendItem(MovedRow.MOVED_FROM_EXPENSE_LABEL), // 行の色でなく No. 列のアイコン（UX-183）
   {
     color: GRID_COLORS.changedBg,
     label: '編集したセル',
   },
   {
-    color: OVER_BILLED_BG,
+    color: OVER_BILLED_ROW_BG,
     label: '請求NETが計画NETを下回る明細（サマリ商品の計画）・計画に無い明細',
   },
   { color: GRID_COLORS.readonly, label: '入力できないセル' },
@@ -388,15 +409,15 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     }: DetailTableProps,
     ref
   ) {
-    // カードの開閉状態（折り畳み。既定は展開）。
-    const [isCardOpen, setIsCardOpen] = useState(true);
-
     // 表示する行一覧。支払回数ごとのデータセット（initialRows）が渡された場合は
     // その配列をそのまま使い、未指定なら既定データを新規生成する。
     const entryRows = useMemo(
       () => initialRows ?? createEntryRows(),
       [initialRows]
     );
+
+    // カードの開閉。追加口の明細が無い（拡売費だけの）支払回は閉じて開く（カードは回ごとに作り直す。UI/UX UX-181）
+    const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
 
     // グリッドの縦幅（リサイズハンドルのドラッグで手動調整可能。初期480px）。
     const GRID_MIN_HEIGHT = 240; // 縮めすぎ防止の下限
@@ -437,6 +458,14 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // AG Grid API（ハイライト再描画用）。
     const gridApiRef = useRef<GridApi | null>(null);
+
+    // 「赤行のみ表示」（Figma #95 梶田案・UI/UX UX-170 → AlertRowsOnlyToggle）
+    const alertRowsOnly = useAlertRowsOnly({
+      rows: entryRows,
+      isAlertRow: isOverBilled,
+      recountKey: totalRow,
+      gridApiRef,
+    });
     // 列幅・並び順・ソートの永続化。画面独自の onGridReady はフックのオプション経由で
     // 実行する（spread で共通の onGridReady を上書きしないため）。
     // ※保存済み列状態は applyColumnState({ applyOrder: true }) で復元されるため、
@@ -508,11 +537,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       restoreEntry: (row: AdditionalEntryData) => {
         const api = gridApiRef.current;
         if (!api) return;
+        // 移す前の元の行をそのまま戻す（移してきた印＝薄い紫は付けない → Figma #66・UI/UX UX-153）
         const restored: AdditionalEntryData = {
           ...row,
           lineNo: nextEntryLineNo(entryRows),
-          // 拡売費一覧から戻ってきた明細であることを示す（入力セルの背景を変える）。
-          fromExpense: true,
         };
         entryRows.push(restored);
         api.applyTransaction({ add: [restored] });
@@ -531,7 +559,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       // 請求書番号・請求書ページは拡売費明細の値をそのまま引き継ぐ。
       addFromExpense: (item) => {
         const api = gridApiRef.current;
-        if (!api) return;
+        if (!api) return undefined;
         const newRow = createEntryRowFromExpense(
           item,
           nextEntryLineNo(entryRows)
@@ -544,6 +572,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         // 一覧が切り替わったことを分かるようにする。
         reveal.markRows([newRow]);
         reveal.onRowDataUpdated({ api });
+        return Number(newRow.lineNo);
       },
       // 「明細追加」ペインの入力値から明細を最下行に1行足す（→ 02 §8「行の追加位置」・UX-112）。
       // 入数・各NET・社外売上高単価はサマリ商品名で商品マスタを引いて埋め、
@@ -629,11 +658,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       });
     };
 
-    // セルの背景色。拡売費明細から「追加口処理」で移してきた明細は、一覧が切り替わった
-    // ことが一目で分かるよう、行全体を通常の白／灰ではなく薄い紫にする。
-    const rowBgOf = (params: any, normal: string) =>
-      params.data?.fromExpense ? GRID_COLORS.transferredBg : normal;
-
     // 手入力可能セル（数値・右寄せ）スタイル。データ行は白（gridStyles の editable）、
     // 編集後は変更ハイライト（gridStyles の changedCellStyle）に統一。
     const inputCellStyle = asCellStyle((params: any) =>
@@ -643,11 +667,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'right',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG, textAlign: 'right' }
+          ? { backgroundColor: overBilledBgOf(params), textAlign: 'right' }
           : isCellChanged(params)
             ? changedCellStyle({ textAlign: 'right' })
             : {
-                backgroundColor: rowBgOf(params, GRID_COLORS.editable),
+                backgroundColor: GRID_COLORS.editable,
                 textAlign: 'right',
               }
     );
@@ -660,9 +684,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'right',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG, textAlign: 'right' }
+          ? { backgroundColor: overBilledBgOf(params), textAlign: 'right' }
           : {
-              backgroundColor: rowBgOf(params, GRID_COLORS.readonly),
+              backgroundColor: GRID_COLORS.readonly,
               textAlign: 'right',
             }
     );
@@ -672,8 +696,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       params.data?.isTotal
         ? totalCellStyle()
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG }
-          : { backgroundColor: rowBgOf(params, GRID_COLORS.readonly) }
+          ? { backgroundColor: overBilledBgOf(params) }
+          : { backgroundColor: GRID_COLORS.readonly }
     );
 
     // 手入力可能セル（テキスト・左寄せ）スタイル。データ行は白（gridStyles の editable）、
@@ -682,10 +706,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       params.data?.isTotal
         ? totalCellStyle()
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG }
+          ? { backgroundColor: overBilledBgOf(params) }
           : isCellChanged(params)
             ? changedCellStyle()
-            : { backgroundColor: rowBgOf(params, GRID_COLORS.editable) }
+            : { backgroundColor: GRID_COLORS.editable }
     );
 
     // 手入力可能セル（チェックボックス・中央寄せ）スタイル。データ行は白（gridStyles の editable）、
@@ -697,11 +721,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'center',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG, textAlign: 'center' }
+          ? { backgroundColor: overBilledBgOf(params), textAlign: 'center' }
           : isCellChanged(params)
             ? changedCellStyle({ textAlign: 'center' })
             : {
-                backgroundColor: rowBgOf(params, GRID_COLORS.editable),
+                backgroundColor: GRID_COLORS.editable,
                 textAlign: 'center',
               }
     );
@@ -714,9 +738,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'center',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: OVER_BILLED_BG, textAlign: 'center' }
+          ? { backgroundColor: overBilledBgOf(params), textAlign: 'center' }
           : {
-              backgroundColor: rowBgOf(params, GRID_COLORS.editable),
+              backgroundColor: GRID_COLORS.editable,
               textAlign: 'center',
             }
     );
@@ -741,6 +765,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           // text-align では左寄せにできない。左寄せ用クラス（justify-content:flex-start）を付与する。
           cellClass: 'ag-cell-left-pinned',
           cellStyle: totalStyle,
+          ...MovedRow.ENTRY_MOVED_NO_COLUMN, // 移してきた明細は番号の右にアイコン（UX-183）
         },
         {
           // データ元：当該明細の作成元（請求EDI／AIC入力／手入力）。
@@ -781,7 +806,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'seihan',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 104,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -789,7 +814,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'planNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 72,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
           ],
@@ -805,7 +830,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'billNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 72,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: manualOnlyNumberStyle,
               editable: manualOnlyEditable,
               cellEditor: 'agNumberCellEditor',
@@ -817,7 +842,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'cases',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 64,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: manualOnlyNumberStyle,
               editable: manualOnlyEditable,
               cellEditor: 'agNumberCellEditor',
@@ -829,7 +854,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'loose',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 56,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: manualOnlyNumberStyle,
               editable: manualOnlyEditable,
               cellEditor: 'agNumberCellEditor',
@@ -842,7 +867,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'unitPrice',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 72,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: manualOnlyNumberStyle,
               editable: manualOnlyEditable,
               cellEditor: 'agNumberCellEditor',
@@ -855,7 +880,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'amount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 88,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: manualOnlyNumberStyle,
               editable: manualOnlyEditable,
               cellEditor: 'agNumberCellEditor',
@@ -873,7 +898,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 128,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: inputCellStyle,
               editable: (p: any) => !p.data?.isTotal,
               // 数値入力ボックス（小数第2位まで＝小数第3位を四捨五入）。
@@ -886,7 +911,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 104,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: inputCellStyle,
               editable: (p: any) => !p.data?.isTotal,
               // 数値入力ボックス（小数第2位まで＝小数第3位を四捨五入）。
@@ -899,7 +924,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payCases',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 64,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: inputCellStyle,
               editable: (p: any) => !p.data?.isTotal,
               // 数値入力ボックス（整数）。
@@ -912,7 +937,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payLoose',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 56,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: inputCellStyle,
               editable: (p: any) => !p.data?.isTotal,
               // 数値入力ボックス（整数）。
@@ -925,7 +950,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addUnit',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 112,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -933,7 +958,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'expUnit',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 112,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -941,7 +966,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addAmount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 88,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -949,7 +974,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'expAmount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 96,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -957,7 +982,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payAmount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 88,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
           ],
@@ -971,7 +996,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'diff',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 72,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
           ],
@@ -1009,7 +1034,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           field: 'finalNet',
           ...GRID_NUMBER_TEXT_FILTER,
           width: 88,
-          valueFormatter: numFmt,
+          valueFormatter: withNegativeMark(numFmt),
           cellStyle: inputCellStyle,
           editable: (p) => !p.data?.isTotal,
           // 数値入力ボックス（小数第2位まで＝小数第3位を四捨五入）。
@@ -1133,12 +1158,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     return (
       <CollapsibleCard
-        title={
-          <span className="flex items-center gap-2">
-            <span className={CARD_TITLE_CLASS}>追加口</span>
-            <SplitPresenceBadge hasSplit={hasSplit} />
-          </span>
-        }
+        title={<span className={CARD_TITLE_CLASS}>追加口</span>}
         open={isCardOpen}
         onOpenChange={setIsCardOpen}
         className="mb-4"
@@ -1146,14 +1166,23 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           /* 表全体への操作（追加口分割）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
              追加口分割：押下で分割先商流販売店の選択ペイン（下ペイン）を開く。
              明細の選択は不要で、追加口明細の全行が分割の対象（→ 第33回 決定事項3）。 */
+          // 分割の有無（分割あり／分割なし）はボタンの中に出す（タイトルの横の印とまとめた。Figma #83・UI/UX UX-169）
           <button
             type="button"
             onClick={() => onOpenSplit?.()}
             className="btn-toolbar-outline"
-            aria-label="追加口分割"
           >
-            <Split className="h-4 w-4" />
+            <Split className="h-4 w-4" aria-hidden="true" />
             追加口分割
+            <span
+              className={
+                hasSplit
+                  ? 'rounded-full border border-blue-300 bg-blue-50 px-1.5 text-xs font-bold text-blue-700'
+                  : 'rounded-full border border-gray-300 bg-gray-50 px-1.5 text-xs text-gray-600'
+              }
+            >
+              {hasSplit ? '分割あり' : '分割なし'}
+            </span>
           </button>
         }
       >
@@ -1161,15 +1190,23 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           {/* 合計表（請求／支払／差額 × 合計・税率別・データ元別。Excel「追加口カード」B4:K7）。
               今の合計サマリーバーから置き換えた（データ元別 → 課題 No.1275）。 */}
           <div className="p-4">
-            <PaymentAmountBreakdownTable
+            {/* 開閉式（既定は閉じる）。閉じているときも請求・支払・差額の合計は出す（Figma #98・UX-171） */}
+            <CollapsibleBreakdownTable
               className="mb-4"
               ariaLabel="追加口の合計"
-              items={[{ label: '合計', breakdown: breakdowns.entry }]}
+              item={{ label: '合計', breakdown: breakdowns.entry }}
             />
 
             {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
                 セルの色の凡例は、どの色が何を表すかを一覧の直前で示す。 */}
             <div className="mb-2 flex items-center justify-end gap-2">
+              {/* 赤行のみ表示（左端。→ UX-170） */}
+              <AlertRowsOnlyToggle
+                className="mr-auto"
+                count={alertRowsOnly.count}
+                isActive={alertRowsOnly.isActive}
+                onToggle={alertRowsOnly.toggle}
+              />
               <CellColorLegend items={ENTRY_COLOR_LEGEND} />
               <HeaderDivider />
               {/* 明細追加ボタン（販売計画表（NET固定）の販売計画（詳細）と同様） */}
@@ -1210,6 +1247,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 // 操作メニュー（三点リーダー）のセルレンダラーへハンドラを渡す。
                 context={gridContext}
                 getContextMenuItems={gridFilterContextMenuItems}
+                // 「赤行のみ表示」の絞り込み（UX-170）
+                {...alertRowsOnly.gridProps}
                 onCellValueChanged={handleCellValueChanged}
                 onCellMouseOver={handleCellMouseOver}
                 onCellMouseOut={handleCellMouseOut}

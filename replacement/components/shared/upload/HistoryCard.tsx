@@ -14,6 +14,7 @@ import {
   GRID_STATUS_BAR,
   useGridColumnState,
   GRID_DATE_TEXT_FILTER,
+  withNegativeMark,
 } from '@/components/grid';
 import type { UploadResultItem } from './uploadTypes';
 import { formatDateTime } from './uploadUtils';
@@ -107,8 +108,10 @@ export function HistoryCard<T extends UploadHistoryBase>({
           ...GRID_DATE_TEXT_FILTER,
           headerName: '登録日時',
           width: 128,
-          valueFormatter: (params: ValueFormatterParams<UploadHistoryBase>) =>
-            formatDateTime(params.value ?? ''),
+          valueFormatter: withNegativeMark(
+            (params: ValueFormatterParams<UploadHistoryBase>) =>
+              formatDateTime(params.value ?? '')
+          ),
           cellClass: 'cell-left',
         },
         {
@@ -142,7 +145,7 @@ export function HistoryCard<T extends UploadHistoryBase>({
           field: 'errorCount',
           headerName: 'エラー件数',
           width: 96,
-          valueFormatter: formatErrorCount,
+          valueFormatter: withNegativeMark(formatErrorCount),
           cellClass: 'cell-right',
         },
       ] as ColDef<UploadHistoryBase>[] as unknown as ColDef<T>[]),

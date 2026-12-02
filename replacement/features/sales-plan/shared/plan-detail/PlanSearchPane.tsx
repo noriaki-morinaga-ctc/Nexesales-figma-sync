@@ -14,6 +14,10 @@ import {
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
 import { EmptyValue } from '@/components/ui/empty-value';
+import {
+  StatusLabel,
+  PLAN_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 interface PlanSearchPaneProps {
   // ステータスを表示するか（既定: 表示）。
@@ -99,7 +103,17 @@ export function PlanSearchPane({
             ? [{ label: '対象年月', value: targetYearMonth }]
             : []),
           ...(showStatus
-            ? [{ label: 'ステータス', value: basicInfo.status }]
+            ? [
+                {
+                  label: 'ステータス',
+                  value: (
+                    <StatusLabel
+                      status={basicInfo.status}
+                      config={PLAN_STATUS_ICONS}
+                    />
+                  ),
+                },
+              ]
             : []),
           { label: '販売店', value: dealerLabel },
         ]}
@@ -148,7 +162,11 @@ export function PlanSearchPane({
                 <div
                   className={`${DISPLAY_VALUE_CLASS} whitespace-nowrap px-2`}
                 >
-                  {basicInfo.status}
+                  {/* 計画一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180） */}
+                  <StatusLabel
+                    status={basicInfo.status}
+                    config={PLAN_STATUS_ICONS}
+                  />
                 </div>
               </div>
             ) : (

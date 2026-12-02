@@ -36,6 +36,7 @@ import {
   withHeaderTooltips,
   gridFilterContextMenuItems,
   GRID_MONTH_TEXT_FILTER,
+  withNegativeMark,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
@@ -441,12 +442,12 @@ export default function ManagedProductPlanList({
         minWidth: 88,
         cellClass: DATA_CELL_CLASS,
         // データは 'YYYYMM'（検索条件との比較・ソート用）のまま保持し、表示のみ 'YYYY/MM' にする
-        valueFormatter: (params) => {
+        valueFormatter: withNegativeMark((params) => {
           const value = params.value as string | undefined;
           return value && value.length === 6
             ? `${value.slice(0, 4)}/${value.slice(4)}`
             : value || GRID_EMPTY_TEXT;
-        },
+        }),
       },
       {
         headerName: '販売店コード',

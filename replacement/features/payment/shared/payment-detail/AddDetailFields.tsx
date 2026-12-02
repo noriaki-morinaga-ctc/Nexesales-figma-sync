@@ -3,6 +3,8 @@
 //   InputField    … グリッドで編集できる列に対応する活性の入力欄
 //   ReadOnlyField … グリッドで編集できない列に対応する非活性の表示欄
 //                  （自動採番・マスタからの自動表示・数式による自動算出）
+// 縦のスクロールを減らすため、狭い右ペイン（既定 30rem）でも2列に並べ、間隔を詰める
+// （UI/UX UX-174。Figma 支払詳細(追加口請求書有) #57＝梶田案）。追加後に自動算出する欄は出さない（各ペイン）。
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
@@ -37,9 +39,7 @@ function FieldFrame({
   children,
 }: FieldFrameProps) {
   return (
-    <div
-      className={`space-y-1.5 ${wide ? '@md:col-span-2 @2xl:col-span-3' : ''}`}
-    >
+    <div className={`space-y-1 ${wide ? 'col-span-2 @2xl:col-span-3' : ''}`}>
       <Label htmlFor={htmlFor} className="text-sm font-medium text-gray-700">
         {label}
         {required && <RequiredBadge />}
@@ -136,6 +136,8 @@ interface SelectFieldProps {
   required?: boolean;
   // 必須項目が未選択のまま追加を試みたとき、選択欄を赤枠で示す。
   invalid?: boolean;
+  // グループの1行を丸ごと使う（名前の長い選択肢向け）。
+  wide?: boolean;
 }
 
 // 活性の選択欄（単一選択コンボボックス）。グリッドのコンボボックス列に対応する。
@@ -148,9 +150,10 @@ export function SelectField({
   placeholder,
   required = false,
   invalid = false,
+  wide = false,
 }: SelectFieldProps) {
   return (
-    <FieldFrame label={label} htmlFor={id} required={required}>
+    <FieldFrame label={label} htmlFor={id} wide={wide} required={required}>
       <div className={invalid ? 'rounded-md ring-1 ring-red-500' : ''}>
         <SingleCombobox
           ariaRequired={required}
@@ -219,7 +222,7 @@ export function CheckField({
   return (
     <div
       className={`flex items-center gap-2 ${
-        wide ? '@md:col-span-2 @2xl:col-span-3' : 'pt-6'
+        wide ? 'col-span-2 @2xl:col-span-3' : 'pt-6'
       }`}
     >
       <input
@@ -245,14 +248,38 @@ interface FieldGroupProps {
 // 項目のまとまり（グリッドの列グループに対応する見出し＋2〜3列のグリッド）。
 export function FieldGroup({ title, description, children }: FieldGroupProps) {
   return (
-    <section className="space-y-2">
+    <section className="space-y-1.5">
       <h3 className="border-b border-gray-200 pb-1 text-sm font-bold text-gray-900">
         {title}
       </h3>
-      {description && <p className="text-sm text-gray-600">{description}</p>}
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+      {description && <p className="text-xs text-gray-600">{description}</p>}
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2 @2xl:grid-cols-3">
         {children}
       </div>
     </section>
+  );
+}
+
+interface ReferenceLineProps {
+  // 項目名と値（値が無いときは灰色の半角「-」→ 02 §8 共通土台「空欄」）
+  items: { label: string; value?: string }[];
+}
+
+// 入力しない参照の値（自動採番・マスタからの自動表示など）を、入力欄にせず灰色の1行にまとめて出す
+// （縦のスクロールを減らす。UI/UX UX-174・#57＝梶田案）。グループの1行を丸ごと使う。
+export function ReferenceLine({ items }: ReferenceLineProps) {
+  return (
+    <dl className="col-span-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 @2xl:col-span-3">
+      {items.map((item) => (
+        <div key={item.label} className="flex gap-1 whitespace-nowrap">
+          <dt>{item.label}</dt>
+          {item.value ? (
+            <dd className="font-medium text-gray-900">{item.value}</dd>
+          ) : (
+            <dd className="text-gray-400">-</dd>
+          )}
+        </div>
+      ))}
+    </dl>
   );
 }

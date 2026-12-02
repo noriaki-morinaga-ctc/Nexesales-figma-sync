@@ -8,18 +8,23 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
+import {
+  ExpandCollapseButton,
+  HEADER_BUTTON_ICON_CLASS,
+  HEADER_BUTTON_SIZE_CLASS,
+} from '@/components/shared/common/ExpandCollapseButton';
 import { RowActions, type RowAction } from '@/components/grid';
+import { BUTTON_BASE, BUTTON_STYLES } from '@/styles/commonStyles';
 import type { ExpenseRow } from '@/types/paymentDetail';
 import {
   isSplitDestData,
   isBranchData,
 } from '@/utils/payment/payment-detail/nonProductExpenseRows';
 
-// 選択チェックボックス列のヘッダー。「計画選択」アイコン（ListChecks・青）を置き、
+// 選択チェックボックス列のヘッダー。「全選択」「全解除」のボタンを置き、
 // 押下で表示中の一覧の明細を全てチェック／全て解除する
 //（全てチェック済みなら解除、それ以外はすべてチェック）。
-// アイコン・配色はグリッド外の「拡売費計画引用」ボタンと揃え、セル側のチェックボックスと
-// 縦位置が揃うよう同じ高さ（h-5）にする。
+// 拡売費計画引用の下ペインが閉じている間は非活性（UI/UX UX-158）。
 export const PlanTargetSelectAllHeader = (props: IHeaderParams) => {
   // ヘッダーは生成時の params を保持し続けるため、params.context では古い関数を
   // 参照することがある。AG Grid 公式の getGridOption で常に最新の context を読む。
@@ -28,30 +33,27 @@ export const PlanTargetSelectAllHeader = (props: IHeaderParams) => {
   const enabled = hasPlanTarget();
   const selected = enabled && isAllPlanTargetsSelected();
   const action = `拡売費計画引用の対象を全て${selected ? '解除' : 'チェック'}`;
+  // アイコンだけのボタンにせず「全選択」「全解除」の文字を出す。見た目は見出しの「全展開」「折り畳み」
+  //（ExpandCollapseButton の小さい版）とそろえる（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）。
   return (
     <div className="flex h-full w-full items-center justify-start">
       <button
         type="button"
         disabled={!enabled}
         onClick={() => onToggleAllPlanTargets()}
-        className={`flex h-5 w-5 items-center justify-center rounded focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-          enabled
-            ? 'text-blue-600 hover:bg-gray-200'
-            : 'cursor-not-allowed text-gray-400'
-        }`}
+        className={`${enabled ? BUTTON_STYLES.cancel : BUTTON_STYLES.disabled} ${BUTTON_BASE} flex shrink-0 items-center gap-1 text-sm font-normal whitespace-nowrap ${HEADER_BUTTON_SIZE_CLASS}`}
         aria-pressed={selected}
-        aria-label={enabled ? action : '拡売費計画引用の対象なし'}
-        title={enabled ? action : '拡売費計画引用の対象なし'}
+        title={enabled ? action : '拡売費計画引用の下ペインを開くと選べます'}
       >
-        <ListChecks className="h-4 w-4" />
+        <ListChecks className={HEADER_BUTTON_ICON_CLASS} />
+        {selected ? '全解除' : '全選択'}
       </button>
     </div>
   );
 };
 
-// 折りたたみ機能列のヘッダー。分割（Split）のアイコンを置き、
+// 折りたたみ機能列のヘッダー。「全展開」「折り畳み」のボタン（ExpandCollapseButton。UI/UX UX-159）を置き、
 // 押下で分割の枝番行を一括開閉する（全て展開中なら全て折りたたみ、それ以外は全て展開）。
-// セル側の折りたたみボタンと同じ幅（w-5）にして縦位置を揃える。
 // 対象の枝番行が1件もない場合は非活性（灰）にする。
 export const BranchCollapseHeader = (props: IHeaderParams) => {
   // ヘッダーは生成時の params を保持し続けるため、params.context では古い関数を
@@ -61,23 +63,16 @@ export const BranchCollapseHeader = (props: IHeaderParams) => {
   const enabled = hasAnyBranch();
   const expanded = enabled && isAllBranchExpanded();
   const action = `分割の枝番行を全て${expanded ? '折りたたむ' : '展開'}`;
+  // アイコンだけのボタンにせず「全展開」「折り畳み」の文字を出す（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）
   return (
     <div className="flex h-full w-full items-center justify-start">
-      <button
-        type="button"
+      <ExpandCollapseButton
+        isCompact
+        isExpanded={expanded}
         disabled={!enabled}
-        onClick={() => onToggleAllCollapse()}
-        className={`flex h-5 w-5 items-center justify-center rounded focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-          enabled
-            ? 'text-blue-600 hover:bg-gray-200'
-            : 'cursor-not-allowed text-gray-400'
-        }`}
-        aria-expanded={expanded}
-        aria-label={enabled ? action : '分割の枝番行なし'}
+        onToggle={() => onToggleAllCollapse()}
         title={enabled ? action : '分割の枝番行なし'}
-      >
-        <Split className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };

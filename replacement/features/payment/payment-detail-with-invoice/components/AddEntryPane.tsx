@@ -1,5 +1,6 @@
 // 追加口の「明細追加」ペイン（右ペインの本文）。
-// 項目・並び・活性/非活性は追加口グリッド（DetailTable）の列にそろえる。
+// 項目・並び・活性/非活性は追加口グリッド（DetailTable）の列にそろえる。ただし縦のスクロールを減らすため、
+// 入力しない参照の値は1行にまとめ、追加後に自動算出する欄は出さない（UI/UX UX-174・#57＝梶田案）。
 //   活性  … グリッドで編集できる列（支払ケース／バラ、支払NET（全体）、照合支払区分、
 //           摘要1・2、函数無効チェック、最終NET）
 //   非活性… グリッドで編集できない列（自動採番・商品マスタからの自動表示・数式の自動算出）
@@ -37,8 +38,8 @@ import {
   FieldGroup,
   InputField,
   SelectField,
-  ReadOnlyField,
   CheckField,
+  ReferenceLine,
 } from '@/features/payment/shared/payment-detail/AddDetailFields';
 
 // 親（画面）から「追加」ボタンで呼ぶハンドル。
@@ -79,11 +80,10 @@ const EMPTY_FORM: EntryFormValues = {
 };
 
 // 自動算出の項目に出す説明（空欄の理由が分かるようにする）。
-const AUTO_CALC_HINT = '追加後に自動算出';
-const AUTO_MASTER_HINT = 'サマリ商品名から自動表示';
 // 請求情報のバラ単価・金額（計算した値を表示する。計算できないあいだは空欄）。
-const UNIT_PRICE_HINT = '社外売上高単価－請求NETで自動算出';
-const AMOUNT_HINT = '（入数×ケース＋バラ）×バラ単価で自動算出';
+// 2列で欄が狭いため、案内は短くする（計算式は社外売上高単価－請求NET、（入数×ケース＋バラ）×バラ単価。UX-174）
+const UNIT_PRICE_HINT = '自動算出';
+const AMOUNT_HINT = '自動算出';
 
 // 数値を桁区切りの文字列にする（空欄はそのまま）。
 const fmt = (value: number | '' | undefined): string =>
@@ -204,25 +204,10 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
     }));
 
     return (
-      <div className="space-y-5 bg-white p-4">
-        <FieldGroup title="明細">
-          <ReadOnlyField
-            id="add-entry-no"
-            label="No."
-            hint="追加時に自動採番"
-          />
-          <ReadOnlyField
-            id="add-entry-source"
-            label="データ元"
-            value={DEFAULT_DATA_SOURCE}
-          />
-          <ReadOnlyField
-            id="add-entry-product-code"
-            label="サマリ商品コード"
-            value={form.productName ? reference?.productCode : ''}
-            hint={AUTO_MASTER_HINT}
-          />
-          {/* サマリ商品名：追加する明細の起点になる項目のため必須。 */}
+      <div className="space-y-3 bg-white">
+        {/* サマリ商品：追加する明細の起点になる項目のため必須。入力しない参照の値（No.・データ元・
+            商品マスタ・計画の値）は入力欄にせず、灰色の1行にまとめる（UI/UX UX-174・#57＝梶田案） */}
+        <FieldGroup title="サマリ商品">
           <SelectField
             id="add-entry-product"
             label="サマリ商品名"
@@ -232,27 +217,20 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
             placeholder="サマリ商品名を選択"
             required
             invalid={isSubmitted && !form.productName}
+            wide
           />
-          <ReadOnlyField
-            id="add-entry-capacity"
-            label="入数"
-            value={fmt(reference?.capacity)}
-            hint={AUTO_MASTER_HINT}
-          />
-        </FieldGroup>
-
-        <FieldGroup title="計画情報">
-          <ReadOnlyField
-            id="add-entry-seihan"
-            label="社外売上高単価"
-            value={fmt(reference?.seihan)}
-            hint={AUTO_MASTER_HINT}
-          />
-          <ReadOnlyField
-            id="add-entry-plan-net"
-            label="計画NET"
-            value={fmt(reference?.net)}
-            hint={AUTO_MASTER_HINT}
+          <ReferenceLine
+            items={[
+              { label: 'No.', value: '追加時に自動採番' },
+              { label: 'データ元', value: DEFAULT_DATA_SOURCE },
+              {
+                label: 'サマリ商品コード',
+                value: form.productName ? reference?.productCode : '',
+              },
+              { label: '入数', value: fmt(reference?.capacity) },
+              { label: '社外売上高単価', value: fmt(reference?.seihan) },
+              { label: '計画NET', value: fmt(reference?.net) },
+            ]}
           />
         </FieldGroup>
 
@@ -343,40 +321,8 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
             numeric
             maxFractionDigits={0}
           />
-          <ReadOnlyField
-            id="add-entry-add-unit"
-            label="追加口バラ単価"
-            hint={AUTO_CALC_HINT}
-          />
-          <ReadOnlyField
-            id="add-entry-exp-unit"
-            label="拡売費バラ単価（NET未承認）"
-            hint={AUTO_CALC_HINT}
-          />
-          <ReadOnlyField
-            id="add-entry-add-amount"
-            label="追加口金額"
-            hint={AUTO_CALC_HINT}
-          />
-          <ReadOnlyField
-            id="add-entry-exp-amount"
-            label="拡売費金額（NET未承認）"
-            hint={AUTO_CALC_HINT}
-          />
-          <ReadOnlyField
-            id="add-entry-pay-amount"
-            label="支払金額"
-            hint={AUTO_CALC_HINT}
-          />
-        </FieldGroup>
-
-        {/* 一覧の「請求-支払」は差額のみ。照合支払区分は独立した見出しになっている。 */}
-        <FieldGroup title="請求-支払">
-          <ReadOnlyField
-            id="add-entry-diff"
-            label="差額"
-            hint={AUTO_CALC_HINT}
-          />
+          {/* 追加口バラ単価・拡売費バラ単価・追加口金額・拡売費金額・支払金額・差額（請求-支払）は
+              追加後に自動算出し一覧で見えるため、ここには出さない（UI/UX UX-174・#57＝梶田案） */}
         </FieldGroup>
 
         <FieldGroup title="照合支払区分">

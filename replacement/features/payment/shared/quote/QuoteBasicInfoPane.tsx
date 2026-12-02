@@ -12,6 +12,7 @@ import type {
 
 import {
   BASIC_INFO_BODY_CLASS,
+  BASIC_INFO_WIDE_CELL_CLASS,
   BUTTON_BASE,
   BUTTON_STYLES,
   DISPLAY_VALUE_CLASS,
@@ -58,6 +59,8 @@ export function QuoteBasicInfoPane({
   const [dealer, setDealer] = useState(resolved.dealer);
   const [firstStore, setFirstStore] = useState(resolved.firstStore);
   const [thirdStore, setThirdStore] = useState(resolved.thirdStore);
+  // 販売店・一次店の項目の箱。文字で表示するときだけ2列分に広げる（選べるコンボは1列分のまま → 05）
+  const storeWideClass = storesEditable ? '' : BASIC_INFO_WIDE_CELL_CLASS;
 
   // 販売店／一次店／三次店は引用ペインで選択済みの内容を「コード:名前」でテキスト表示する（編集不可）。
   // 選択肢（storeOptions）から value に対応する code・名称を引く。
@@ -130,40 +133,44 @@ export function QuoteBasicInfoPane({
           <div className="flex items-center gap-2"></div>
         </div>
 
-        {/* 2行目: 5列グリッド（4・5列目は空） */}
+        {/* 2行目: 事業場 / 部署 / 営業担当者。
+            組織名・担当者名は長いため、空いている4・5列目を使って部署・営業担当者を2列分にし、折り返しを減らす（→ 05） */}
         <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           {/* 事業場 */}
           <div className="flex items-center gap-2">
             <label className={SEARCH_LABEL_CLASS}>事業場</label>
-            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               10000623:首都圏本部
             </div>
           </div>
 
           {/* 部署 */}
-          <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center gap-2 ${BASIC_INFO_WIDE_CELL_CLASS}`}
+          >
             <label className={SEARCH_LABEL_CLASS}>部署</label>
-            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               10002990:首都圏営業第二部
             </div>
           </div>
 
           {/* 営業担当者 */}
-          <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center gap-2 ${BASIC_INFO_WIDE_CELL_CLASS}`}
+          >
             <label className={SEARCH_LABEL_CLASS}>営業担当者</label>
-            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
               5172733:アサヒ　太郎
             </div>
           </div>
-
-          {/* 空白セル（4列目。5列目は空き） */}
-          <div className="flex items-center gap-2"></div>
         </div>
 
-        {/* 3行目: 5列グリッド（4・5列目は空・最終行のため下区切り罫線なし） */}
+        {/* 3行目: 販売店 / 一次店 / 三次店（最終行のため下区切り罫線なし）。
+            文字で表示するとき（見積入力）は店名が長いため、空いている4・5列目を使って販売店・一次店を2列分にする（→ 05）。
+            選べるコンボ（見積）は入力欄の幅を変えないよう1列分のまま */}
         <div className={SEARCH_GRID_CLASS}>
           {/* 販売店（見積入力＝引用ペインで選択済みの内容を文字で表示／見積＝選べるコンボ） */}
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${storeWideClass}`}>
             <label className={SEARCH_LABEL_CLASS}>販売店</label>
             {storesEditable ? (
               <div className="w-[calc((100%-6.125rem)*0.8)]">
@@ -177,14 +184,14 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                 {dealerLabel}
               </div>
             )}
           </div>
 
           {/* 一次店（見積入力＝引用ペインで選択済みの内容を文字で表示／見積＝選べるコンボ） */}
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${storeWideClass}`}>
             <label className={SEARCH_LABEL_CLASS}>一次店</label>
             {storesEditable ? (
               <div className="w-[calc((100%-6.125rem)*0.8)]">
@@ -198,7 +205,7 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                 {firstStoreLabel}
               </div>
             )}
@@ -219,14 +226,11 @@ export function QuoteBasicInfoPane({
                 />
               </div>
             ) : (
-              <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-6`}>
+              <div className={`flex-1 ${DISPLAY_VALUE_CLASS}`}>
                 {thirdStoreLabel}
               </div>
             )}
           </div>
-
-          {/* 空白セル（4列目。5列目は空き） */}
-          <div className="flex items-center gap-2"></div>
         </div>
       </div>
     </CollapsibleCard>

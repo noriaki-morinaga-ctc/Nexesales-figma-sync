@@ -50,6 +50,7 @@ import {
   GRID_NUMBER_FILTER,
   useChangedCells,
   withComparableCellValues,
+  withNegativeMark,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { ScreenLinkButton } from '@/components/shared/common/ScreenLinkButton';
@@ -276,7 +277,7 @@ export default function ManagedProductPlanDetail() {
         ...GRID_NUMBER_FILTER,
         valueGetter: (params) =>
           params.data ? externalSalesOf(params.data) : null,
-        valueFormatter: formatDerivedNumber,
+        valueFormatter: withNegativeMark(formatDerivedNumber),
         cellClass: 'cell-right',
       },
       {
@@ -289,7 +290,7 @@ export default function ManagedProductPlanDetail() {
         ...GRID_NUMBER_FILTER,
         valueGetter: (params) =>
           params.data ? unitPriceOf(params.data) : null,
-        valueFormatter: formatDerivedNumber,
+        valueFormatter: withNegativeMark(formatDerivedNumber),
         cellClass: 'cell-right',
       },
       {
@@ -301,7 +302,7 @@ export default function ManagedProductPlanDetail() {
         hide: true,
         width: 60,
         ...GRID_NUMBER_FILTER,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
       },
       {
@@ -313,7 +314,7 @@ export default function ManagedProductPlanDetail() {
         hide: true,
         width: 66,
         ...GRID_NUMBER_FILTER,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
       },
       {
@@ -333,7 +334,7 @@ export default function ManagedProductPlanDetail() {
         valueParser: (
           params: ValueParserParams<ProductSalesPlanData, number>
         ) => parsePlannedCases(params.newValue) ?? params.oldValue,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
         onCellValueChanged: handlePlannedCasesChanged,
       },
@@ -342,7 +343,7 @@ export default function ManagedProductPlanDetail() {
         field: 'targetCases',
         width: 60,
         ...GRID_NUMBER_FILTER,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
       },
       {
@@ -350,7 +351,7 @@ export default function ManagedProductPlanDetail() {
         field: 'prevYearCases',
         width: 60,
         ...GRID_NUMBER_FILTER,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
       },
       {
@@ -391,7 +392,7 @@ export default function ManagedProductPlanDetail() {
         field: 'currentMonthCases',
         width: 60,
         ...GRID_NUMBER_FILTER,
-        valueFormatter: formatNumber,
+        valueFormatter: withNegativeMark(formatNumber),
         cellClass: 'cell-right',
       },
     ],

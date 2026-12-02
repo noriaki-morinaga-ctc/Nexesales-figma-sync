@@ -135,6 +135,21 @@ export const isNetListRow = (d: ExpenseRow | undefined): boolean =>
   !!d &&
   (!!d.isNetUnapproved || (!!d.isGroup && d.product === '未承認NET拡売費合計'));
 
+// 拡売費の切替（未承認NET／その他）の選択肢。明細の件数を添える（→ 02 §6「切替に件数を出す」・UX-165）。
+// 分割の枝番行・グループ合計行・総合計行は数えない。
+export const expenseGroupOptions = (
+  rows: ExpenseRow[]
+): { value: 'net' | 'other'; label: string; count: number }[] => {
+  const details = rows.filter(
+    (r) => !r.isGroup && !r.isTotal && !isSplitDestData(r)
+  );
+  const net = details.filter((r) => isNetListRow(r)).length;
+  return [
+    { value: 'net', label: '未承認NET', count: net },
+    { value: 'other', label: 'その他', count: details.length - net },
+  ];
+};
+
 // チェックできる行（明細行のみ）。グループ合計行・総合計行は明細ではないため対象外。
 // 分割の枝番行は分割先ごとに項目を持つため、親行と同様にチェックできる。
 export const isPlanTargetSelectable = (node: IRowNode) => {
@@ -385,7 +400,7 @@ export const createNetUnapprovedRow = (item: {
   billPage: item.billPage ?? '',
 });
 
-// 引用（引用明細選択の「引用」ボタン）した明細を拡売費明細（その他拡売費）へ変換する。
+// 引用（支払引用追加の「引用」ボタン）した明細を拡売費明細（その他拡売費）へ変換する。
 // 引用で新しい支払回を追加する場合は、その回の初期明細としてこの結果を渡す。
 // 未承認NET明細ではないため isNetUnapproved は付けない。
 export const createQuotedExpenseRows = (

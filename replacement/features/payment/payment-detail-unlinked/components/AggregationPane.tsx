@@ -113,6 +113,8 @@ interface AggregationPaneProps {
   // 支払情報サマリ右端のトグルの選択値。既定は詳細（管理項目別合計値）。
   //   詳細＝管理項目別合計値／分割・振替＝他部門から分割（振替）された経費明細。
   summaryTab?: '詳細' | '分割' | '振替';
+  // 分割（IN）・振替（IN）の右に出す件数（受けた明細の行数。Figma #58 梶田案・UX-168）
+  inCounts?: { 分割: number; 振替: number };
   onSummaryTabChange?: (tab: '詳細' | '分割' | '振替') => void;
   // 管理項目別合計値の集計元。拡売費明細（分割先行を含む）。
   expenseRows?: SummarySourceRow[];
@@ -126,6 +128,7 @@ interface AggregationPaneProps {
 export function AggregationPane({
   summaryTab = '詳細',
   onSummaryTabChange,
+  inCounts,
   expenseRows = [],
   chargeFromRows = [],
   splitContent,
@@ -374,8 +377,8 @@ export function AggregationPane({
             className="shrink-0"
             options={[
               { value: '詳細', label: '詳細' },
-              { value: '分割', label: '分割（IN）' },
-              { value: '振替', label: '振替（IN）' },
+              { value: '分割', label: '分割（IN）', count: inCounts?.分割 },
+              { value: '振替', label: '振替（IN）', count: inCounts?.振替 },
             ]}
             value={summaryTab}
             onChange={(tab) => onSummaryTabChange?.(tab)}

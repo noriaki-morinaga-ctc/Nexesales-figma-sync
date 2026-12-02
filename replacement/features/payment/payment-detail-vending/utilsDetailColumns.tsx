@@ -13,6 +13,7 @@ import {
   numberOnlyCellEditorProps,
   requiredEmptyCellStyle,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
@@ -80,7 +81,7 @@ import {
 //   dualFieldValue／dualFieldSetter で保持先のフィールドだけを行の役割で切り替える
 //   （分割先行は splitDest〜、それ以外は本体フィールド。どちらの行でも入力可）。
 // ・mirrorParentField／inheritOnDestCellStyle を使う列（請求書番号）は分割先行で
-//   分割元（親）の値を参照表示し編集不可。
+//   空欄（分割元と同じ値のため出さない → UX-168）・編集不可。
 // ・destFieldValue／destEditableCellStyle を使う列は分割先行のみ表示・入力可能とする
 //   （分割元・通常行は空・入力不可）。
 export const buildDetailColumnDefs = (
@@ -99,7 +100,9 @@ export const buildDetailColumnDefs = (
       ),
       valueSetter: managementCategorySetter,
       onCellValueChanged: handleManagementCategoryChanged,
-      valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -126,7 +129,9 @@ export const buildDetailColumnDefs = (
       ),
       valueSetter: managementCategorySetter,
       onCellValueChanged: handleManagementCategoryChanged,
-      valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -143,7 +148,9 @@ export const buildDetailColumnDefs = (
       field: 'managementCode',
       valueGetter: dualFieldValue('managementCode', 'splitDestMgmtCode'),
       valueSetter: dualFieldSetter('managementCode', 'splitDestMgmtCode'),
-      valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+      ),
       // 管理区分が未選択の行は組み合わせが定まらないため入力不可（グレー背景）にする
       editable: managementCodeEditable,
       cellEditor: SingleComboboxCellEditor,
@@ -172,7 +179,9 @@ export const buildDetailColumnDefs = (
       field: 'managementCode',
       valueGetter: dualFieldValue('managementCode', 'splitDestMgmtCode'),
       valueSetter: dualFieldSetter('managementCode', 'splitDestMgmtCode'),
-      valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+      ),
       // 管理区分が未選択の行は組み合わせが定まらないため入力不可（グレー背景）にする
       editable: managementCodeEditable,
       cellEditor: SingleComboboxCellEditor,
@@ -201,7 +210,9 @@ export const buildDetailColumnDefs = (
         managementAccount(
           rowManagementCategory(p.data as ExpenseItemData | undefined)
         ),
-      valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: false,
       cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
     },
@@ -212,7 +223,9 @@ export const buildDetailColumnDefs = (
         managementAccount(
           rowManagementCategory(p.data as ExpenseItemData | undefined)
         ),
-      valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: false,
       cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
     },
@@ -220,10 +233,9 @@ export const buildDetailColumnDefs = (
       headerName: '支払金額',
       field: 'amount',
       ...GRID_NUMBER_TEXT_FILTER,
-      valueFormatter: (params) =>
-        params.value
-          ? formatNumber(parseNumber(params.value))
-          : GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark((params) =>
+        params.value ? formatNumber(parseNumber(params.value)) : GRID_EMPTY_TEXT
+      ),
       // 分割先行は編集不可（金額をブランクとし負担金額で管理する）。
       editable: (params) => !isSplitDestRow(params.data),
       // 数字（整数）だけ打ち込める入力欄。数字以外は元の値へ戻す（手売りと同じ → UX-089・UX-122）
@@ -275,10 +287,9 @@ export const buildDetailColumnDefs = (
           ? (d.splitAmount ?? '')
           : String(ownBurdenAmount(params));
       },
-      valueFormatter: (params) =>
-        params.value
-          ? formatNumber(parseNumber(params.value))
-          : GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark((params) =>
+        params.value ? formatNumber(parseNumber(params.value)) : GRID_EMPTY_TEXT
+      ),
       // valueGetter を持つため編集反映には valueSetter が必要（分割先行のみ splitAmount へ書き戻す）。
       // 数字以外を入れたら元の値へ戻す（numberOnlyCellEditorProps の valueParser → UX-089）
       valueSetter: (params) => {
@@ -340,8 +351,9 @@ export const buildDetailColumnDefs = (
           ? (d.splitDestDept ?? OWN_COST_BEARING_DEPT)
           : OWN_COST_BEARING_DEPT;
       },
-      valueFormatter: (params) =>
-        nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+      ),
       cellStyle: destEditableCellStyle,
     },
     {
@@ -356,7 +368,9 @@ export const buildDetailColumnDefs = (
         'measureCategory',
         'splitDestMeasureCategory'
       ),
-      valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -380,7 +394,9 @@ export const buildDetailColumnDefs = (
         'measureCategory',
         'splitDestMeasureCategory'
       ),
-      valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -398,7 +414,9 @@ export const buildDetailColumnDefs = (
       field: 'measureCode',
       valueGetter: dualFieldValue('measureCode', 'splitDestMeasureCode'),
       valueSetter: dualFieldSetter('measureCode', 'splitDestMeasureCode'),
-      valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -416,7 +434,9 @@ export const buildDetailColumnDefs = (
       field: 'measureCode',
       valueGetter: dualFieldValue('measureCode', 'splitDestMeasureCode'),
       valueSetter: dualFieldSetter('measureCode', 'splitDestMeasureCode'),
-      valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+      ),
       editable: true,
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -473,8 +493,9 @@ export const buildDetailColumnDefs = (
       // 分割元・通常行は基本情報の販売店を表示する（初期値として保持済み・入力不可）。
       valueGetter: (params) =>
         (params.data as ExpenseItemData | undefined)?.splitDestName ?? '',
-      valueFormatter: (params) =>
-        nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+      ),
       // valueGetter を持つため編集反映には valueSetter が必要（分割先行のみ splitDestName へ書き戻す）。
       valueSetter: (params) => {
         if (!isSplitDestRow(params.data)) return false;
@@ -488,8 +509,9 @@ export const buildDetailColumnDefs = (
       colId: 'splitTertiaryStore',
       field: 'splitTertiaryStore',
       // 分割元・通常行は基本情報の三次店を表示する（初期値として保持済み・入力不可）。
-      valueFormatter: (params) =>
-        nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+      ),
       editable: (params) => isSplitDestRow(params.data),
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -505,8 +527,9 @@ export const buildDetailColumnDefs = (
       colId: 'splitPrimaryStore',
       field: 'splitPrimaryStore',
       // 分割元・通常行は基本情報の一次店を表示する（初期値として保持済み・入力不可）。
-      valueFormatter: (params) =>
-        nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+      ),
       editable: (params) => isSplitDestRow(params.data),
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {
@@ -522,8 +545,9 @@ export const buildDetailColumnDefs = (
       colId: 'splitDestManager',
       field: 'splitDestManager',
       // 分割元・通常行は基本情報の営業担当者を表示する（初期値として保持済み・入力不可）。
-      valueFormatter: (params) =>
-        nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+      ),
       editable: (params) => isSplitDestRow(params.data),
       cellEditor: SingleComboboxCellEditor,
       cellEditorParams: {

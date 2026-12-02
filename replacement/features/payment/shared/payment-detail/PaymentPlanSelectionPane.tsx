@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
-import {
-  ColDef,
-  GetRowIdParams,
-  ICellRendererParams,
-  IRowNode,
-} from 'ag-grid-community';
+import { ColDef, GetRowIdParams, ICellRendererParams } from 'ag-grid-community';
 import {
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
   GRID_STATUS_BAR,
   editableBg,
+  GRID_COLORS,
+  CellColorLegend,
+  type CellColorLegendItem,
   gridFilterContextMenuItems,
   useGridColumnState,
+  withNegativeMark,
 } from '@/components/grid';
 // 管理区分／施策区分の区分値・名称は拡売費一覧と同じ導出ロジックを使う。
 import {
@@ -24,35 +23,20 @@ import { campaignCodeNameOf } from '@/utils/common/comboFieldOptions';
 import {
   BUTTON_BASE,
   BUTTON_STYLES,
-  FORM_LABEL_CLASS,
+  PANE_HEADER_LABEL_CLASS,
+  PANE_HEADER_VALUE_CLASS,
 } from '@/styles/commonStyles';
-import {
-  MultiCombobox,
-  type MultiComboboxOption,
-} from '@/components/ui/multi-combobox';
 import type { PlanFieldValues } from '@/types/paymentDetail';
 
 // 担当エリアと、そのエリアを担当する営業担当者（モック）。
 // 基本情報の部署（首都圏営業第二部）配下のエリアを想定する。
-// 計画明細の「担当エリア」「担当者」列と、ペインヘッダーの担当エリア選択で共通に使う。
+// 計画明細の「担当エリア」「担当者」列に使う。
 const PLAN_AREAS = [
   { code: 'AR11', name: '東京東', staff: '5172733:アサヒ　太郎' },
   { code: 'AR12', name: '東京西', staff: '5172734:アサヒ　花子' },
   { code: 'AR13', name: '神奈川', staff: '5172741:アサヒ　大輔' },
   { code: 'AR14', name: '千葉', staff: '5172740:アサヒ　結衣' },
 ] as const;
-
-// 担当エリア選択（複数選択コンボボックス）の選択肢。
-const PLAN_AREA_OPTIONS: MultiComboboxOption[] = PLAN_AREAS.map((area) => ({
-  value: area.code,
-  label: area.name,
-  code: area.code,
-}));
-
-// 担当エリア選択の初期値。全担当エリアを選択した状態（＝全エリアの計画を表示）から始める。
-export const ALL_PLAN_AREA_CODES: string[] = PLAN_AREAS.map(
-  (area) => area.code
-);
 
 // 支払明細に紐づける計画明細データ（Excel 選択エリア）。
 // 親へは「選択内容を反映」（onApply）の引数として渡すため、型の export は不要。
@@ -80,7 +64,7 @@ interface PlanDetailRow {
   // 担当エリア・担当者：計画を作成した担当エリアとその営業担当者（コード:名称）。
   // 販売店×部署(第5階層)で取得すると別担当エリアの計画も含まれるため、
   // 一覧で判別できるよう表示する。
-  areaCode: string; // 担当エリア（コード）。担当エリア選択での絞り込みに使う
+  areaCode: string; // 担当エリア（コード）
   area: string; // 担当エリア
   staff: string; // 担当者
   // 支払回数：紐づけ済みの明細に表示する、紐づけを行った支払伝票の支払回数。
@@ -532,6 +516,13 @@ const numFmt = (params: { value: unknown }) => {
 const READONLY_CELL_STYLE = editableBg(false);
 // 金額列など右寄せする編集不可セル。
 const READONLY_NUM_CELL_STYLE = editableBg(false, { textAlign: 'right' });
+// 拡売費明細へ反映する項目（サマリ商品〜摘要1）のセル。親の拡売費明細で反映した項目と同じ薄い青にし、
+// どの項目が入るかを引用の前に分かるようにする（Figma 支払詳細(追加口請求書有) #65・UI/UX UX-157）。
+const APPLIED_SOURCE_CELL_STYLE = { backgroundColor: GRID_COLORS.appliedBg };
+// 本ペインの表の色の凡例（親の拡売費明細の凡例と同じ色 → 02 §7「色の凡例」）
+const PLAN_SELECTION_COLOR_LEGEND: CellColorLegendItem[] = [
+  { color: GRID_COLORS.appliedBg, label: '拡売費明細へ反映する項目' },
+];
 
 // 計画情報グリッドの「引用」ボタンセル。チェックボックスに代わる行単位の確定操作で、
 // 押下でその行の項目を拡売費一覧のチェック行へ設定する。
@@ -562,35 +553,13 @@ interface PaymentPlanSelectionPaneProps {
   // 設定先の拡売費明細は親画面の拡売費一覧でチェックした行（チェックボックス列）とし、
   // 当ペインでは保持しない。
   onApplyPlanFields?: (fields: PlanFieldValues) => void;
-  // 一覧を絞り込む担当エリア（コード）。ペインヘッダーの担当エリア選択（PlanAreaField）の値。
-  // 指定した担当エリアの計画明細だけを表示する（未指定・未選択（空）なら絞り込まず全件表示）。
-  areaCodes?: string[];
 }
 
 export function PaymentPlanSelectionPane({
   onSelect,
   onApplyPlanFields,
-  areaCodes,
 }: PaymentPlanSelectionPaneProps) {
   const gridRef = useRef<AgGridReact>(null);
-
-  // 担当エリアでの絞り込み（AG Grid 公式の外部フィルター）。
-  // コールバックは作り直さず、最新の選択値を ref 経由で参照する。
-  const areaCodesRef = useRef(areaCodes);
-  areaCodesRef.current = areaCodes;
-  const isExternalFilterPresent = useCallback(
-    () => (areaCodesRef.current?.length ?? 0) > 0,
-    []
-  );
-  const doesExternalFilterPass = useCallback(
-    (node: IRowNode<PlanDetailRow>) =>
-      areaCodesRef.current?.includes(node.data?.areaCode ?? '') ?? true,
-    []
-  );
-  // 担当エリアの選択が変わったら絞り込みをやり直す。
-  useEffect(() => {
-    gridRef.current?.api?.onFilterChanged();
-  }, [areaCodes]);
 
   // 列幅・並び順・ソートの永続化。
   const gridColumnStateProps = useGridColumnState(
@@ -677,14 +646,14 @@ export function PaymentPlanSelectionPane({
         field: 'product',
         flex: 2,
         minWidth: 192,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '計画金額',
         field: 'planAmount',
         flex: 1,
         minWidth: 88,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: READONLY_NUM_CELL_STYLE,
       },
       {
@@ -694,63 +663,63 @@ export function PaymentPlanSelectionPane({
         field: 'mgmtClass',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '管理区分名称',
         field: 'mgmtClassName',
         flex: 2,
         minWidth: 160,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '管理コード',
         field: 'mgmtCode',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '管理コード名称',
         field: 'mgmtCodeName',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '施策区分',
         field: 'measureClassCode',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '施策区分名称',
         field: 'measureClass',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '施策コード',
         field: 'measureCode',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '施策コード名称',
         field: 'measureCodeName',
         flex: 1,
         minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       {
         headerName: '摘要1（社内用）',
         field: 'summary1',
         flex: 2,
         minWidth: 160,
-        cellStyle: READONLY_CELL_STYLE,
+        cellStyle: APPLIED_SOURCE_CELL_STYLE,
       },
       // 摘要2（社外用）は拡売費計画に存在しないため列を持たない
       //（→ 20260821_第31回 決定事項3）。
@@ -812,8 +781,6 @@ export function PaymentPlanSelectionPane({
         ensureDomOrder={true}
         // 「引用」ボタンのセルから押下時の処理を呼ぶ。
         context={planGridContext}
-        isExternalFilterPresent={isExternalFilterPresent}
-        doesExternalFilterPass={doesExternalFilterPass}
         statusBar={GRID_STATUS_BAR}
         {...GRID_BASE_PROPS}
         {...gridColumnStateProps}
@@ -826,52 +793,42 @@ export function PaymentPlanSelectionPane({
   // どの行に何が反映されるかが操作前に分かるよう、グリッドの上に操作の流れを書く。
   return (
     <div className="flex h-full flex-col gap-3">
-      <p className="text-sm leading-normal text-gray-700">
-        拡売費明細でチェックを付けた行に、計画の管理区分・管理コード・施策区分・
-        施策コード・摘要1（社内用）を反映します。反映したい計画の行の「引用」を
-        押してください。チェックは、この画面を開く前でも開いた後でもかまいません。
-        反映した項目はセルの色が変わります。
-      </p>
+      {/* 説明の右に色の凡例（表のすぐ上の行の右 → 02 §6） */}
+      <div className="flex items-start gap-4">
+        <p className="flex-1 text-sm leading-normal text-gray-700">
+          拡売費明細でチェックを付けた行に、計画の管理区分・管理コード・施策区分・
+          施策コード・摘要1（社内用）を反映します。反映したい計画の行の「引用」を
+          押してください。チェックはこの画面を開いている間だけ付けられ、閉じると外れます。
+          反映した項目はセルの色が変わります。
+        </p>
+        <CellColorLegend
+          items={PLAN_SELECTION_COLOR_LEGEND}
+          className="shrink-0"
+        />
+      </div>
       {planGrid}
     </div>
   );
 }
 
-interface PlanAreaFieldProps {
-  // 選択中の担当エリア（コード）。
-  value: string[];
-  onChange: (value: string[]) => void;
+interface PlanQuoteConditionsProps {
+  // 引用する拡売費計画を取ってくる条件（項目名と値）。親画面の基本情報の値を渡す
+  items: { label: string; value: string }[];
 }
 
-// 拡売費計画引用ペインのヘッダーに置く担当エリア選択（複数選択コンボボックス）。
-// 選んだ担当エリアの計画明細だけを一覧に表示する（PaymentPlanSelectionPane の areaCodes へ渡す）。
-// 担当エリアを1件も選んでいないときは絞り込まず、全担当エリアの計画明細を表示する。
-// 担当エリアを2件以上選んでいるときは、右隣に「複数選択中」と表示する。
-// 支払詳細(追加口請求書有／無)で使う（支払詳細(商流販売店紐づけなし)は置かない）。
-export function PlanAreaField({ value, onChange }: PlanAreaFieldProps) {
+// 拡売費計画引用ペインの見出しの帯に出す、引用の条件（初期表示の条件）。
+// 引用する計画は対象年月と商流販売店（販売店・三次店・一次店）で特定し、担当エリア・担当者・費用負担部署では
+// 絞り込まない（→ 決定事項588。担当エリアの選択は廃止。Figma 支払詳細(追加口請求書有) #81・UI/UX UX-182）。
+// 値は変えられない表示だけ。帯（濃い紺）の上の色（PANE_HEADER_*）で出す（UI/UX UX-178）。
+export function PlanQuoteConditions({ items }: PlanQuoteConditionsProps) {
   return (
-    <div className="flex items-center gap-2">
-      <label
-        htmlFor="plan-area"
-        className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
-      >
-        担当エリア
-      </label>
-      {/* 全担当エリアを選んだ状態（初期値）でもチップが1行に収まる幅 */}
-      <div className="w-lg">
-        <MultiCombobox
-          id="plan-area"
-          options={PLAN_AREA_OPTIONS}
-          value={value}
-          onChange={onChange}
-          placeholder="担当エリアを選択"
-        />
-      </div>
-      {value.length > 1 && (
-        <span className="text-sm whitespace-nowrap text-gray-700">
-          複数選択中
-        </span>
-      )}
-    </div>
+    <>
+      {items.map((item) => (
+        <div key={item.label} className="flex items-center gap-2">
+          <span className={PANE_HEADER_LABEL_CLASS}>{item.label}</span>
+          <span className={PANE_HEADER_VALUE_CLASS}>{item.value}</span>
+        </div>
+      ))}
+    </>
   );
 }

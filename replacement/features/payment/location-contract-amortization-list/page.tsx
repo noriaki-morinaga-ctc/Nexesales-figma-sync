@@ -42,6 +42,7 @@ import {
   GRID_EMPTY_TEXT,
   formatEmptyAsDash,
   StatusIconCellRenderer,
+  withNegativeMark,
 } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { Input } from '@/components/ui/input';
@@ -320,7 +321,7 @@ interface AmortizationListData {
   applicantDepartment: string; // 申請部署
   applicant: string; // 申請者
   // 承認者＝申請者（自分が申請した行）。自分の申請は承認できないため、承認待ちのときは
-  // 承認者向けの「承認」「差戻し」に代えて申請者向けの「引戻し」ボタンを表示する。
+  // 承認者向けの「承認」「差戻し」に代えて申請者向けの「取戻し」ボタンを表示する。
   isApplicant?: boolean;
   // 解約情報（グリッド右端の「解約情報」グループ）
   cancellationDate: string; // 解約日
@@ -357,7 +358,7 @@ const STATUS_ACTION_NEXT_VALUES: Record<
   Partial<AmortizationListData>
 > = {
   apply: { status: '承認待ち' },
-  // 引戻し：申請者が自分の申請を引き戻す操作（承認待ち → 未申請）。
+  // 取戻し：申請者が自分の申請を取り戻す操作（承認待ち → 未申請）。
   withdraw: { status: '未申請' },
   approve: { status: '検印待ち' },
   // 検印：承認の次段階（最終確定）。ここで契約状況を「解約処理済み」にして解約を完了させる。
@@ -365,7 +366,7 @@ const STATUS_ACTION_NEXT_VALUES: Record<
 };
 
 // 解約情報ペインのフッターボタン。配列の並び順が画面左からの並び順
-// （右端＝保存。右から順に 保存・申請・引戻し・承認・検印・差戻し・取消）。
+// （右端＝保存。右から順に 保存・申請・取戻し・承認・検印・差戻し・取消）。
 const CANCEL_PANE_BUTTONS = [
   {
     key: 'cancelReverse',
@@ -383,7 +384,7 @@ const CANCEL_PANE_BUTTONS = [
   { key: 'approve', label: '承認', icon: Check, style: 'btn-action-green' },
   {
     key: 'withdraw',
-    label: '引戻し',
+    label: '取戻し',
     icon: CornerUpLeft,
     style: 'btn-action-outline-blue',
   },
@@ -426,7 +427,7 @@ const CANCEL_PANE_BUTTON_RULES: Record<
 };
 
 // 承認者＝申請者の行（CRM1017〜CRM1020）は自分の申請を承認できないため、
-// 承認待ちのときは承認・差戻しに代えて引戻し・取消を表示する。
+// 承認待ちのときは承認・差戻しに代えて取戻し・取消を表示する。
 // 申請・保存は申請済みで実行できないが、ボタンの並びを他ステータスと揃えるため
 // 非活性で表示する（visible にあって enabled に無い＝非活性表示）。
 // ここに無い解約ステータスは CANCEL_PANE_BUTTON_RULES の共通ルールに従う。
@@ -690,7 +691,7 @@ export default function LocationContractAmortizationList() {
     const data: AmortizationListData[] = [];
     for (let i = 1; i <= 20; i++) {
       const month = ((i % 12) + 1).toString().padStart(2, '0');
-      // 承認者＝申請者を想定した行（引戻しの動きを確認するため解約ステータスを「承認待ち」で固定する）。
+      // 承認者＝申請者を想定した行（取戻しの動きを確認するため解約ステータスを「承認待ち」で固定する）。
       // 契約状況は通常の循環値のままとし、CRM1017＝解約処理中／CRM1018＝解約処理済み／
       // CRM1019＝契約満了／CRM1020＝契約中 を表示する。
       const isApplicant =
@@ -824,7 +825,7 @@ export default function LocationContractAmortizationList() {
     setIsCancelPaneOpen(false);
   };
 
-  // 解約情報ペインの操作ボタン（申請・引戻し・承認・検印・差戻し）押下：
+  // 解約情報ペインの操作ボタン（申請・取戻し・承認・検印・差戻し）押下：
   // その場で対象行の解約ステータスを更新してペインを閉じる（コメントはペインの入力欄で受け付ける）。
   const handleCancelPaneStatusAction = (action: StatusAction) => {
     if (cancelTargetId == null) return;
@@ -1043,15 +1044,17 @@ export default function LocationContractAmortizationList() {
         headerName: '前払金額 (円)',
         field: 'paymentAmount',
         cellClass: 'cell-right',
-        valueFormatter: (params) =>
-          params.value?.toLocaleString() || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value?.toLocaleString() || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '償却累計額 (円)',
         field: 'amortizedTotal',
         cellClass: 'cell-right',
-        valueFormatter: (params) =>
-          params.value?.toLocaleString() || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value?.toLocaleString() || GRID_EMPTY_TEXT
+        ),
       },
       // 施策区分・施策コードは "コード:名称" の1値を、コード列と名称列に分けて表示する。
       {
@@ -1059,28 +1062,36 @@ export default function LocationContractAmortizationList() {
         colId: 'measureCategoryCode',
         field: 'measureCategory',
         cellClass: 'cell-left',
-        valueFormatter: (params) => codeOnly(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => codeOnly(params.value) || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '施策区分名称',
         colId: 'measureCategoryName',
         field: 'measureCategory',
         cellClass: 'cell-left',
-        valueFormatter: (params) => nameOnly(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => nameOnly(params.value) || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '施策コード',
         colId: 'measureCodeCode',
         field: 'measureCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => codeOnly(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => codeOnly(params.value) || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '施策コード名称',
         colId: 'measureCodeName',
         field: 'measureCode',
         cellClass: 'cell-left',
-        valueFormatter: (params) => nameOnly(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => nameOnly(params.value) || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '摘要1（社内用）',
@@ -1160,10 +1171,11 @@ export default function LocationContractAmortizationList() {
             field: 'cancellationDate',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             // 回収予定日の算出元（→ 20260818_第31回_自販機 決定事項2・3）。
@@ -1172,10 +1184,11 @@ export default function LocationContractAmortizationList() {
             ...GRID_MONTH_TEXT_FILTER,
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             // 請求有無（解約に伴う請求の有無。解約情報ペインのラジオボタンで選ぶ）
@@ -1183,10 +1196,11 @@ export default function LocationContractAmortizationList() {
             field: 'billingFlag',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '請求先',
@@ -1194,30 +1208,33 @@ export default function LocationContractAmortizationList() {
             cellClass: 'cell-left',
             hide: true,
             // コードは表示せず名称のみ表示
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? nameOnly(params.value) || GRID_EMPTY_TEXT
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '請求金額 (円)',
             field: 'billingAmount',
             cellClass: 'cell-right',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? params.value?.toLocaleString() || GRID_EMPTY_TEXT
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '請求内容',
             field: 'billingContent',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '回収方法',
@@ -1225,20 +1242,22 @@ export default function LocationContractAmortizationList() {
             cellClass: 'cell-left',
             hide: true,
             // コードは表示せず名称のみ表示
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? nameOnly(params.value) || GRID_EMPTY_TEXT
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '回収予定日',
             field: 'collectionScheduledDate',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           // 解約申請事業場・解約申請部署・解約申請者。デモの表示値は申請事業場・申請部署・
           // 申請者と同じ列を参照するため、列の並び順を保存できるよう colId を明示する
@@ -1249,10 +1268,11 @@ export default function LocationContractAmortizationList() {
             field: 'applicantOffice',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '解約申請部署',
@@ -1260,10 +1280,11 @@ export default function LocationContractAmortizationList() {
             field: 'applicantDepartment',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
           {
             headerName: '解約申請者',
@@ -1271,10 +1292,11 @@ export default function LocationContractAmortizationList() {
             field: 'applicant',
             cellClass: 'cell-left',
             hide: true,
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               showsCancellationInfo(params.data)
                 ? formatEmptyAsDash(params)
-                : GRID_EMPTY_TEXT,
+                : GRID_EMPTY_TEXT
+            ),
           },
         ],
       },
@@ -1753,7 +1775,7 @@ export default function LocationContractAmortizationList() {
             /* 計画詳細(自販機)・支払詳細画面のフッターと同じ btn-action 系ボタン。
                ボタン間隔も同じ gap-3 にする。表示・活性は解約ステータスごとの
                CANCEL_PANE_BUTTON_RULES に従う
-               （並び順は右から 保存・申請・引戻し・承認・検印・差戻し・取消）。 */
+               （並び順は右から 保存・申請・取戻し・承認・検印・差戻し・取消）。 */
             <div className="flex flex-wrap items-center justify-end gap-3">
               {CANCEL_PANE_BUTTONS.filter((btn) =>
                 cancelPaneButtonRule.visible.includes(btn.key)

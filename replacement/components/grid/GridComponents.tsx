@@ -11,6 +11,7 @@ import type { CustomDateProps, CustomStatusPanelProps } from 'ag-grid-react';
 import type { GridApi } from 'ag-grid-community';
 import { useGridDate } from 'ag-grid-react';
 import { Columns3, EllipsisVertical } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -82,8 +83,12 @@ export function CopySourceLegend({
 
 // セル背景色の凡例1件分。色は GRID_COLORS の値を渡す（hex は画面へ直書きしない）。
 export interface CellColorLegendItem {
-  // セルの背景色
-  color: string;
+  // セルの背景色（icon を渡すときは省略する）
+  color?: string;
+  // 色の代わりに出すアイコン（行の色ではなくアイコンで示す印。例：移した明細 → UI/UX UX-183）
+  icon?: LucideIcon;
+  // アイコンのクラス（大きさ・色）
+  iconClassName?: string;
   // セルの枠線色。入力変更セルのように背景＋枠で示す配色で指定する。
   borderColor?: string;
   // 色の意味（「：」に続けて表示する）
@@ -111,16 +116,23 @@ export function CellColorLegend({
           key={item.label}
           className="flex items-center gap-1 whitespace-nowrap"
         >
-          <span
-            className="inline-block h-4 w-6 rounded-xs border border-gray-300"
-            style={{
-              backgroundColor: item.color,
-              ...(item.borderColor
-                ? { boxShadow: `inset 0 0 0 2px ${item.borderColor}` }
-                : {}),
-            }}
-            aria-hidden="true"
-          />
+          {item.icon ? (
+            <item.icon
+              className={item.iconClassName ?? 'h-4 w-4 text-gray-500'}
+              aria-hidden="true"
+            />
+          ) : (
+            <span
+              className="inline-block h-4 w-6 rounded-xs border border-gray-300"
+              style={{
+                backgroundColor: item.color,
+                ...(item.borderColor
+                  ? { boxShadow: `inset 0 0 0 2px ${item.borderColor}` }
+                  : {}),
+              }}
+              aria-hidden="true"
+            />
+          )}
           <span>：{item.label}</span>
         </span>
       ))}
@@ -427,6 +439,8 @@ export const GridHiddenColumnsStatusPanel = (props: CustomStatusPanelProps) => (
 // マウスホバーで開き、三点リーダーとメニューの両方からポインタが外れたら閉じる。
 // トリガーからメニューへポインタを移す間に一瞬どちらからも外れるため、
 // 閉じるまでに猶予（ROW_MENU_CLOSE_DELAY_MS）を置いてから閉じる。
+// 乗せて開く範囲はセル全体（左右の余白も含む）にし、乗せて開いたあとに「︙」を押しても閉じない
+// （Figma 支払詳細(追加口請求書有) #69・UI/UX UX-184）。
 const ROW_MENU_CLOSE_DELAY_MS = 200;
 
 interface RowActionMenuProps {
@@ -446,6 +460,8 @@ export function RowActionMenu({
   // キーボード操作（Tab→Enter）で開いたときは既定どおりフォーカスを移す。
   const openedByHoverRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
+  // 乗せて開く範囲（セル全体）。ここを押したときはメニューの外を押したとみなさない
+  const hoverAreaRef = useRef<HTMLDivElement>(null);
 
   const clearCloseTimer = useCallback(() => {
     if (closeTimerRef.current === null) return;
@@ -472,7 +488,9 @@ export function RowActionMenu({
 
   return (
     <div
-      className="flex h-full items-center justify-center"
+      // セル（.ag-cell）いっぱいに広げ、セルの左右の余白に乗せても開くようにする
+      ref={hoverAreaRef}
+      className="absolute inset-0 flex items-center justify-center"
       onMouseEnter={openByHover}
       onMouseLeave={closeAfterDelay}
     >
@@ -485,7 +503,15 @@ export function RowActionMenu({
             aria-label="操作メニュー"
             title={title}
             // ポインタ・キーボードでの操作はホバー以外の経路として扱う。
-            onPointerDown={() => (openedByHoverRef.current = false)}
+            // 開いている（乗せて開いた）ときに押しても、開閉の切り替えで閉じないようにする
+            //（Radix は既定の動作を止めると開閉を切り替えない）。
+            onPointerDown={(event) => {
+              if (open) {
+                event.preventDefault();
+                return;
+              }
+              openedByHoverRef.current = false;
+            }}
             onKeyDown={() => (openedByHoverRef.current = false)}
           >
             <EllipsisVertical className="h-4 w-4" />
@@ -495,6 +521,12 @@ export function RowActionMenu({
           align="end"
           onMouseEnter={clearCloseTimer}
           onMouseLeave={closeAfterDelay}
+          // 開いたまま「︙」（セル）を押したときは、メニューの外を押したとして閉じない
+          onPointerDownOutside={(event) => {
+            if (hoverAreaRef.current?.contains(event.target as Node)) {
+              event.preventDefault();
+            }
+          }}
           // Radix の DropdownMenuContent の型には無いが、実行時は中の MenuContent にそのまま渡って効く
           // （ホバーで開いたときに先頭の項目へフォーカスを移さない）
           // @ts-expect-error onOpenAutoFocus は公開の型に無い

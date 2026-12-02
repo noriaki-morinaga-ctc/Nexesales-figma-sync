@@ -35,6 +35,7 @@ import {
   gridFilterContextMenuItems,
   GRID_DATE_TEXT_FILTER,
   GRID_EMPTY_TEXT,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   BUTTON_STYLES,
@@ -329,14 +330,18 @@ export default function BillingList() {
         field: 'providerCode',
         cellClass: 'cell-left',
         width: 120,
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '提供企業名',
         field: 'providerName',
         cellClass: 'cell-left',
         width: 160,
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       // 請求元企業・請求元企業事業所はコードと名称を別の列にする。
       // AIC入力分は請求元企業を特定できないためブランク、事業所はコードを持たない（決定24）
@@ -345,21 +350,27 @@ export default function BillingList() {
         field: 'billCompanyCode',
         cellClass: 'cell-left',
         width: 128,
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '請求元企業名',
         field: 'billCompanyName',
         cellClass: 'cell-left',
         width: 160,
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '請求元企業事業所コード',
         field: 'billOfficeCode',
         cellClass: 'cell-left',
         width: 152,
-        valueFormatter: (params) => params.value || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => params.value || GRID_EMPTY_TEXT
+        ),
       },
       {
         headerName: '請求元企業事業所名',
@@ -377,8 +388,9 @@ export default function BillingList() {
         headerName: '請求金額合計',
         field: 'billAmount',
         headerTooltip: '請求明細の請求金額（税抜）の合計',
-        valueFormatter: (params) =>
-          formatAmount(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatAmount(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
       },
       {
@@ -388,8 +400,9 @@ export default function BillingList() {
         field: 'payAmount',
         headerTooltip:
           '請求明細の支払金額（税抜）の合計（支払画面へ反映した明細が対象）',
-        valueFormatter: (params) =>
-          formatAmount(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatAmount(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
       },
       {
@@ -397,8 +410,9 @@ export default function BillingList() {
         headerName: '差額（請求-支払）',
         field: 'correction',
         headerTooltip: '請求金額合計 − 支払金額合計',
-        valueFormatter: (params) =>
-          formatAmount(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatAmount(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
       },
       // 「支払画面未反映分合計」は持たない。エラーをすべて解消してからでないと反映できず、
@@ -411,8 +425,9 @@ export default function BillingList() {
         headerName: '確定(検印)済 支払金額合計',
         field: 'sealedPayAmount',
         headerTooltip: '支払処理検印済の明細の支払金額合計（税抜）',
-        valueFormatter: (params) =>
-          formatAmount(params.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (params) => formatAmount(params.value) || GRID_EMPTY_TEXT
+        ),
         cellClass: 'cell-right',
         width: 176,
       },

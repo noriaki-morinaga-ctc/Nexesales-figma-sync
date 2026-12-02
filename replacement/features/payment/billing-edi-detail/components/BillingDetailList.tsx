@@ -24,6 +24,7 @@ import {
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   asCellStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { BUTTON_STYLES, BUTTON_BASE } from '@/styles/commonStyles';
 import type {
@@ -88,10 +89,10 @@ const correctableCell = (
   return {
     editable: (params) =>
       !!params.data && isCorrectableField(params.data, errorField),
-    valueFormatter: (params) => {
+    valueFormatter: withNegativeMark((params) => {
       const raw = params.data?.rawValues?.[errorField];
       return raw ?? fallbackFormatter(params);
-    },
+    }),
     cellStyle: asCellStyle((params) => {
       if (!params.data) return RO_STYLE;
       if (findCorrection(params.data, errorField)) {
@@ -476,8 +477,9 @@ export function BillingDetailList({
             ...GRID_DATE_TEXT_FILTER,
             width: 112,
             cellClass: 'cell-left',
-            valueFormatter: (params) =>
-              params.value ? params.value : GRID_EMPTY_TEXT,
+            valueFormatter: withNegativeMark((params) =>
+              params.value ? params.value : GRID_EMPTY_TEXT
+            ),
           },
         ],
       },
@@ -547,7 +549,7 @@ export function BillingDetailList({
             field: 'storeCode',
             width: 104,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -555,7 +557,7 @@ export function BillingDetailList({
             field: 'storeName',
             width: 144,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -563,7 +565,7 @@ export function BillingDetailList({
             field: 'primaryStoreCode',
             width: 104,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -571,7 +573,7 @@ export function BillingDetailList({
             field: 'primaryStoreName',
             width: 160,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -579,7 +581,7 @@ export function BillingDetailList({
             field: 'tertiaryStoreCode',
             width: 104,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -587,7 +589,7 @@ export function BillingDetailList({
             field: 'tertiaryStoreName',
             width: 144,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
         ],
@@ -627,8 +629,9 @@ export function BillingDetailList({
             headerTooltip:
               '対象期間（終了日）が属する月。終了日が空欄のときは請求締日が属する月',
             // 対象期間（終了日）と請求締日のどちらも取れないと導出できない
-            valueFormatter: (params) =>
-              params.value ? params.value : '(導出不可)',
+            valueFormatter: withNegativeMark((params) =>
+              params.value ? params.value : '(導出不可)'
+            ),
             cellStyle: (params) =>
               roWithColor(params.value ? undefined : GRID_COLORS.overText),
           },
@@ -688,7 +691,7 @@ export function BillingDetailList({
             field: 'summaryName',
             width: 136,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
         ],
@@ -747,8 +750,9 @@ export function BillingDetailList({
             field: 'noteOriginal',
             width: 152,
             cellClass: 'cell-left',
-            valueFormatter: (params) =>
-              params.value ? params.value : GRID_EMPTY_TEXT,
+            valueFormatter: withNegativeMark((params) =>
+              params.value ? params.value : GRID_EMPTY_TEXT
+            ),
           },
           {
             // 標準は 1：プライベート／3：JAN。5：SDP・6：GTIN は卸独自の拡張値
@@ -763,8 +767,9 @@ export function BillingDetailList({
             field: 'casePack',
             width: 88,
             cellClass: 'cell-right',
-            valueFormatter: (params) =>
-              params.value?.toLocaleString() ?? GRID_EMPTY_TEXT,
+            valueFormatter: withNegativeMark(
+              (params) => params.value?.toLocaleString() ?? GRID_EMPTY_TEXT
+            ),
           },
         ],
       },
@@ -777,7 +782,7 @@ export function BillingDetailList({
             field: 'onlineProductCode',
             width: 144,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -785,7 +790,7 @@ export function BillingDetailList({
             field: 'onlineProductName',
             width: 160,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -793,7 +798,7 @@ export function BillingDetailList({
             field: 'summaryProductCode',
             width: 128,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
           {
@@ -801,7 +806,7 @@ export function BillingDetailList({
             field: 'summaryProductName',
             width: 144,
             cellClass: 'cell-left',
-            valueFormatter: unconvertedFormatter,
+            valueFormatter: withNegativeMark(unconvertedFormatter),
             cellStyle: unconvertedStyle,
           },
         ],
@@ -817,10 +822,11 @@ export function BillingDetailList({
             width: 112,
             cellClass: 'cell-right',
             // 決定11により数量なしを許容する。空欄で表示しエラーとはしない
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               params.value == null
                 ? GRID_EMPTY_TEXT
-                : params.value.toLocaleString(),
+                : params.value.toLocaleString()
+            ),
           },
           {
             headerName: '計上対象数量単位',
@@ -862,10 +868,11 @@ export function BillingDetailList({
             width: 104,
             cellClass: 'cell-right',
             // 区分が「％」のときは単価ではなく率（例: 1.26%）。それ以外は3桁区切りの金額
-            valueFormatter: (params) =>
+            valueFormatter: withNegativeMark((params) =>
               params.data?.billingConditionType === '％'
                 ? `${params.value}%`
-                : (params.value?.toLocaleString() ?? GRID_EMPTY_TEXT),
+                : (params.value?.toLocaleString() ?? GRID_EMPTY_TEXT)
+            ),
           },
           {
             headerName: '請求計上金額',

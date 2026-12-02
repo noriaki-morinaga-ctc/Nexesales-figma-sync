@@ -44,6 +44,7 @@ import {
   CopyDeleteCellRenderer,
   rowActionsColumnWidths,
   asCellStyle,
+  withNegativeMark,
 } from '@/components/grid';
 
 import { MonthYearCellEditor } from '@/components/ui/month-year-cell-editor';
@@ -661,9 +662,11 @@ export const PlanNonProductExpensePane = forwardRef<
       cellDataType: false,
       // 型の推定を止めているため、数値フィルタを明示する（→ grid/gridCommon 列フィルタの種類）
       ...GRID_NUMBER_FILTER,
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 0 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 0 }) ||
+          GRID_EMPTY_TEXT
+      ),
       valueParser: (params: any) => {
         const value = String(params.newValue).replace(/,/g, '');
         return isNaN(Number(value))
@@ -682,9 +685,11 @@ export const PlanNonProductExpensePane = forwardRef<
       field: `${prefix}PriorYearActual`,
       width: 104,
       // 金額は整数表示だが、小数を持つ値が来ても3桁以上出さないよう小数点以下2桁で丸める。
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          GRID_EMPTY_TEXT
+      ),
       // 前年実績は編集不可のため readonly（灰）背景を適用
       // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
       cellClass: 'cell-right',
@@ -701,9 +706,11 @@ export const PlanNonProductExpensePane = forwardRef<
       field: `${prefix}PaymentActual`,
       width: 104,
       editable: false,
-      valueFormatter: (params: any) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        GRID_EMPTY_TEXT,
+      valueFormatter: withNegativeMark(
+        (params: any) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          GRID_EMPTY_TEXT
+      ),
       // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
       cellClass: 'cell-right',
       cellStyle: asCellStyle((params: any) =>
@@ -724,8 +731,9 @@ export const PlanNonProductExpensePane = forwardRef<
       cellEditorPopup: true,
       // 合計行は当グループのスクロール列（計上年月～摘要1（社内用））を結合して空欄表示
       colSpan: (params: any) => (params.data?.isTotal ? 11 : 1),
-      valueFormatter: (params: any) =>
-        params.data?.isTotal ? '' : formatEmptyAsDash(params),
+      valueFormatter: withNegativeMark((params: any) =>
+        params.data?.isTotal ? '' : formatEmptyAsDash(params)
+      ),
       cellStyle: editableCellStyle(
         { backgroundColor: GRID_COLORS.editable, textAlign: 'left' },
         { textAlign: 'left' },

@@ -50,6 +50,11 @@ interface DateMonthYearPickerProps {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+// 日の選択の曜日の見出し（日曜始まり）。日曜は赤・土曜は青（白の上で 4.5:1 以上 → 06。UI/UX UX-151）
+export const CALENDAR_WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+export const calendarWeekdayClass = (index: number): string =>
+  index === 0 ? 'text-red-600' : index === 6 ? 'text-blue-600' : 'text-gray-500';
+
 // 'YYYY/MM/DD'（または '-' 区切り）を比較用の数値（年×10000＋月×100＋日）へ変換
 const toComparable = (val?: string): number | null => {
   if (!val) return null;
@@ -136,7 +141,8 @@ export function DateMonthYearPicker({
       }
       setSelectedYear(year);
       setSelectedMonth(month);
-      setStep('month');
+      // 日付が入っているときは、その月の日の選択から開く（空のときは年・月の選択から。UI/UX UX-151）
+      setStep(toComparable(value) != null && ym === year * 100 + month ? 'day' : 'month');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いた瞬間の値・範囲だけを基準にする（入力のたびにカレンダーを動かさない）
   }, [isOpen]);
@@ -190,7 +196,15 @@ export function DateMonthYearPicker({
     { length: daysInMonth(selectedYear, selectedMonth) },
     (_, i) => i + 1
   );
-  const selectedDay = parseValue(value).day;
+  // 月初めの曜日の分だけ空きを入れ、日を曜日の列にそろえる（UI/UX UX-151）
+  const leadingBlanks = new Date(selectedYear, selectedMonth - 1, 1).getDay();
+  // 選んだ印は、入っている日付と同じ年月を表示しているときだけ付ける（空のときは付けない）
+  const valueComparable = toComparable(value);
+  const selectedDay =
+    valueComparable != null &&
+    Math.floor(valueComparable / 100) === selectedYear * 100 + selectedMonth
+      ? valueComparable % 100
+      : null;
 
   // クリア（×）は値がある活性状態のときだけ出す。
   const showClear = clearable && !disabled && !!value;
@@ -378,8 +392,22 @@ export function DateMonthYearPicker({
                 </div>
                 <span className="w-7" />
               </div>
-              {/* 日グリッド */}
+              {/* 曜日の見出し（UI/UX UX-151） */}
+              <div className="grid grid-cols-7 gap-1 mb-1">
+                {CALENDAR_WEEKDAYS.map((w, i) => (
+                  <div
+                    key={w}
+                    className={`w-8 text-center text-xs ${calendarWeekdayClass(i)}`}
+                  >
+                    {w}
+                  </div>
+                ))}
+              </div>
+              {/* 日グリッド（月初めの曜日まで空ける） */}
               <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: leadingBlanks }, (_, i) => (
+                  <span key={`blank-${i}`} className="h-8 w-8" />
+                ))}
                 {days.map((d) => (
                   <Button
                     key={d}

@@ -9,7 +9,9 @@ import {
   RowDataUpdatedEvent,
 } from 'ag-grid-community';
 import { ChevronRight, ChevronDown } from 'lucide-react';
-import { ExpandCollapseButton } from '@/features/sales-plan/shared/common/ExpandCollapseButton';
+import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
+import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
+import { useGridExpandAll } from '@/components/shared/common/useGridExpandAll';
 import {
   GRID_BASE_PROPS,
   GRID_COLORS,
@@ -23,6 +25,7 @@ import {
   asCellStyle,
   rateOverTextColor,
   useGridColumnState,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   PLAN_DETAIL_DIGITS,
@@ -146,6 +149,8 @@ export function SimulationCampaignSummaryTable({
 }: SimulationCampaignSummaryTableProps) {
   // 「全展開」「折り畳み」の切り替えボタンへ渡すグリッド API
   const [gridApi, setGridApi] = useState<GridApi | null>(null);
+  const expandAll = useGridExpandAll(gridApi);
+  const expandHeaderStore = useExpandCollapseHeaderStore(expandAll);
 
   // フィルター適用後のデータ（企画×確度行）
   const filteredData = useMemo(
@@ -224,7 +229,9 @@ export function SimulationCampaignSummaryTable({
     minWidth: 88,
     cellClass: 'ag-cell-right',
     cellStyle: numberCellStyle,
-    valueFormatter: isAmount ? amountFormatter : numberFormatter,
+    valueFormatter: withNegativeMark(
+      isAmount ? amountFormatter : numberFormatter
+    ),
   });
 
   // テキスト列定義の生成
@@ -255,13 +262,19 @@ export function SimulationCampaignSummaryTable({
         // 合計行は対象年月〜確度を結合して「合計」と表示
         colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
       },
-      {
-        headerName: '企画',
-        field: 'campaign',
-        width: 128,
-        cellStyle: textCellStyle,
-        cellRenderer: CampaignCellRenderer,
-      },
+      // 行を開閉する企画の列の見出しに「全展開」「折り畳み」を置く（表の左上。UI/UX UX-148）
+      withExpandCollapseHeader<ColDef>(
+        {
+          headerName: '企画',
+          field: 'campaign',
+          width: 176,
+          // 列幅の自動調整で縮めても、見出しの名前と「全展開」「折り畳み」が収まる幅は残す
+          minWidth: 144,
+          cellStyle: textCellStyle,
+          cellRenderer: CampaignCellRenderer,
+        },
+        expandHeaderStore
+      ),
       textCol('企画名', 'campaignName', 128),
       textCol('確度', 'probability', 72),
       ...(showWholesaleMesh
@@ -284,7 +297,9 @@ export function SimulationCampaignSummaryTable({
         ...GRID_NUMBER_TEXT_FILTER,
         width: 72,
         cellStyle: rateCellStyle,
-        valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+        valueFormatter: withNegativeMark(
+          planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+        ),
       },
       numCol('拡売費①金額', 'exp1PlannedAmount'),
       numCol('拡売費②金額', 'exp2PlannedAmount'),
@@ -296,6 +311,7 @@ export function SimulationCampaignSummaryTable({
       rateCellStyle,
       displayUnit,
       showWholesaleMesh,
+      expandHeaderStore,
     ]
   );
 
@@ -429,9 +445,8 @@ export function SimulationCampaignSummaryTable({
         /* 罫線・ヘッダ背景は共通テーマ（GRID_THEME＝支払申請一覧参照と同一）に統一 */
       `}</style>
 
-      {/* 全展開・折り畳みの切り替え（左端）と確度フィルター（チェックに応じて確度・集計値が動的に変わる） */}
+      {/* 確度フィルター（チェックに応じて確度・集計値が動的に変わる）。全展開・折り畳みは表の左上（企画の列の見出し） */}
       <div className="flex items-center gap-4 mb-2">
-        <ExpandCollapseButton api={gridApi} />
         <label className="flex items-center gap-2 cursor-pointer whitespace-nowrap">
           <input
             type="checkbox"

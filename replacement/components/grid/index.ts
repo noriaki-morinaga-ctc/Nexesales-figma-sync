@@ -34,6 +34,8 @@ export {
   GRID_BASE_PROPS,
   GRID_EMPTY_TEXT,
   formatEmptyAsDash,
+  withNegativeMark,
+  isNegativeCellDisplay,
   isEmptyCellDisplay,
   withHeaderTooltips,
   withSpanSafeHeaderHeight,
@@ -81,6 +83,11 @@ export {
   requiredEmptyCellStyle,
   COPY_SOURCE_COLORS,
   copySourceLeftBorder,
+  SPLIT_CELL_CLASS,
+  SPLIT_ROW_CLASS,
+  splitNoCellClassRules,
+  splitGroupRowClassRules,
+  redrawSplitRows,
 } from '@/styles/gridStyles';
 export type { RowKind, CopySource } from '@/styles/gridStyles';
 export {

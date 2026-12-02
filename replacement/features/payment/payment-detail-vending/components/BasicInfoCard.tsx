@@ -21,6 +21,7 @@ import {
 import { LabelField } from './LabelField';
 import {
   BASIC_INFO_BODY_CLASS,
+  BASIC_INFO_WIDE_CELL_CLASS,
   DISPLAY_VALUE_HEIGHT_CLASS,
   FORM_ROW_DIVIDER_CLASS,
   SEARCH_GRID_CLASS,
@@ -93,7 +94,8 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
           />
         </div>
 
-        {/* 販売店 / 三次店 / 一次店 */}
+        {/* 販売店 / 三次店 / 一次店。
+            店名は長いため、空いている4・5列目を使って三次店・一次店を2列分にし、折り返しを減らす（→ 05） */}
         <div className={`${SEARCH_GRID_CLASS} ${FORM_ROW_DIVIDER_CLASS}`}>
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
@@ -102,20 +104,22 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
           />
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
+            className={BASIC_INFO_WIDE_CELL_CLASS}
             label="三次店"
             value={BASIC_INFO_TERTIARY_STORE}
           />
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
+            className={BASIC_INFO_WIDE_CELL_CLASS}
             label="一次店"
             value={BASIC_INFO_PRIMARY_STORE}
           />
-          <div />
         </div>
 
         {/* 事業場 / 部署 / 費用負担部署 / 営業担当者（最終行・下線なし）。
                 申請側の組織（申請事業場・申請部署・申請者）は支払情報エリアに持ち、
-                「申請」を冠して区別する（→ 20260804_第26回 決定事項18／課題 No.0956）。 */}
+                「申請」を冠して区別する（→ 20260804_第26回 決定事項18／課題 No.0956）。
+                空いている列は1つのため、組織名の部署を2列分にする（→ 05） */}
         <div className={`${SEARCH_GRID_CLASS} mb-2`}>
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
@@ -124,6 +128,7 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
           />
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
+            className={BASIC_INFO_WIDE_CELL_CLASS}
             label="部署"
             value={'10000121:近畿圏本部営業一部'}
           />

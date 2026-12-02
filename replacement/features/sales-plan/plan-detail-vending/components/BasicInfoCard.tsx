@@ -28,6 +28,10 @@ import {
 } from '@/mocks/common/storeTier';
 import { joinCodeName } from '@/utils/common/nameCode';
 import { BASIC_INFO_SALES_PLAN_NO } from '@/mocks/sales-plan/plan-detail-vending/basicInfo';
+import {
+  StatusLabel,
+  PLAN_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 // 基本情報に表示する三次店/一次店。本画面では販売店・三次店・一次店がいずれも一意（1件）の
 // ため、計画詳細(マージン率固定・NET入力)と同じ参照元（src/mocks/common/storeTier）の先頭を使う。
@@ -67,7 +71,15 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
             <BasicInfoCollapsedSummary
               items={[
                 { label: '対象年月', value: targetYearMonth },
-                { label: 'ステータス', value: BASIC_INFO_STATUS },
+                {
+                  label: 'ステータス',
+                  value: (
+                    <StatusLabel
+                      status={BASIC_INFO_STATUS}
+                      config={PLAN_STATUS_ICONS}
+                    />
+                  ),
+                },
                 {
                   label: '販売店',
                   value: joinCodeName(
@@ -106,7 +118,16 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
           </div>
 
           {/* ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
-          <PlanBasicInfoField label="ステータス" value={BASIC_INFO_STATUS} />
+          {/* 計画一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180） */}
+          <PlanBasicInfoField
+            label="ステータス"
+            value={
+              <StatusLabel
+                status={BASIC_INFO_STATUS}
+                config={PLAN_STATUS_ICONS}
+              />
+            }
+          />
         </PlanBasicInfoRow>
 
         {/* 2行目: 本画面固有の販売計画No.。

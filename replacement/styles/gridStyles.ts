@@ -1,4 +1,10 @@
-import type { CellStyle } from 'ag-grid-community';
+import type {
+  CellClassParams,
+  CellStyle,
+  GridApi,
+  IRowNode,
+  RowClassParams,
+} from 'ag-grid-community';
 
 // グリッドセルの共通カラー方針（画面設計標準 準拠）。
 // グリッドの色の値は本ファイルだけに書く（全画面共通の正）。grid.css は applyGridColorVariables が
@@ -19,11 +25,6 @@ export const GRID_COLORS = {
   // 下ペインの「選択内容を反映」等で値が入ったセルの背景：薄い水色。
   // 入力変更（薄い黄）と区別し、どのセルに反映されたかをその場で分かるようにする。
   appliedBg: '#e0f2fe',
-  // 別の一覧から移ってきた明細のセル背景：薄い紫。
-  // 支払詳細(追加口請求書有) の「追加口処理」「拡売費処理」のように、2つの一覧の間で
-  // 明細を移す操作で使う。入力変更（薄い黄）・下ペインからの反映（薄い水色）と区別し、
-  // どの明細が切り替わったのかを一覧上で見分けられるようにする。
-  transferredBg: '#ede9fe',
   overText: '#b91c1c', // 100%超過：赤字（red-700。編集不可の灰のセルの上でもコントラスト 4.5:1 以上 → 06）
   // 比率の 100%超過で、経費以外の項目（函数・売上高・利益など。超えるのが良いこと）の文字色：青字
   // （blue-700。灰のセルの上でもコントラスト 4.5:1 以上 → 06。経費の項目は overText の赤。UX-096）
@@ -58,10 +59,20 @@ export const GRID_COLORS = {
   // 期限超過のセルの背景：薄い赤（grid.css の .cell-overdue。UI/UX UX-028 → 02 §7「期限超過の表示」）
   overdueBg: '#fecaca',
   overBilledBg: '#fca5a5', // 超過行（計画NET−請求NETの超過等）：濃いめの赤系
+  // 支払詳細(追加口請求書有)の追加口明細で、請求NET＜計画NET（サマリ商品の計画）・計画に無い明細の行（UI/UX UX-149）。
+  // 行全体は薄い赤で示し、担当者が直す・確かめる列（支払NET〈追加口分〉・支払NET〈全体〉・
+  // 拡売費バラ単価〈NET未承認〉・照合支払区分）だけを濃い赤で強調する。
+  entryAlertRowBg: '#fee2e2', // 行全体：薄い赤（red-100）
+  entryAlertCellBg: '#f87171', // 強調する列：濃い赤（red-400。文字の黒とのコントラスト 4.5:1 以上 → 06）
   localeContractRowBg: '#dcfce7', // 読み取り専用の特例行（ロケ契約料等）：緑系
   // 行ホバー：背景は塗らず、行の上下の青い線＋左端の青い帯で示す（grid.css の .ag-row-hover。UX-117）。
   // GRID_THEME の rowHoverColor は透明にする（セルの背景〔編集可否の白・灰〕を変えない）。
   rowHoverLine: '#2563eb', // blue-600
+  // 分割のまとまり（UI/UX UX-168）：No. 列の左端の帯（親＝濃い青・枝番＝薄い青）と、
+  // 開いている分割の親行の上・最後の枝番行の下の太い線（grid.css の .cell-split-〇〇・.row-split-〇〇）
+  splitParentBand: '#2563eb', // blue-600
+  splitBranchBand: '#93c5fd', // blue-300
+  splitGroupLine: '#1d4ed8', // blue-700
   // ヘッダー（列見出し）：薄い青の背景・紺の文字・列の区切りは上下を空けた薄いグレーの線
   // （UI/UX分科会 決定事項21＝宮澤案。GRID_THEME の headerBackgroundColor 等で使う。UX-031）
   headerBackground: '#eaf0fb',
@@ -324,4 +335,70 @@ export function existingFuncCellStyle(base: CellStyle = {}): CellStyle {
     backgroundRepeat: 'no-repeat',
     backgroundPosition: 'left top',
   };
+}
+
+// ============================================
+// 分割のまとまりの表示（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
+// ============================================
+// 分割の親行（枝番を持つ行）と枝番行（分割先）を、No. 列の左端の帯と「└」の字下げ、
+// 開いているまとまりの上下の太い線で1つに見せる。色・形は grid.css が持つ。
+export const SPLIT_CELL_CLASS = {
+  parent: 'cell-split-parent', // No. 列：左端に濃い青の帯
+  branch: 'cell-split-branch', // No. 列：左端に薄い青の帯＋先頭に「└」・字下げ
+} as const;
+export const SPLIT_ROW_CLASS = {
+  start: 'row-split-start', // 開いている分割の親行：上に太い線
+  end: 'row-split-end', // 最後の枝番行：下に太い線
+} as const;
+
+/**
+ * 分割の No. 列に付ける cellClassRules（帯と「└」）。
+ * isParent：枝番を持つ親行か、isBranch：枝番行か（どちらも行データで判定する）。
+ */
+export function splitNoCellClassRules<T>(
+  isParent: (data: T | undefined, params: CellClassParams) => boolean,
+  isBranch: (data: T | undefined) => boolean
+) {
+  return {
+    [SPLIT_CELL_CLASS.parent]: (p: CellClassParams) =>
+      !isBranch(p.data) && isParent(p.data, p),
+    [SPLIT_CELL_CLASS.branch]: (p: CellClassParams) => isBranch(p.data),
+  };
+}
+
+/**
+ * 開いている分割のまとまりの上下の線を付ける rowClassRules。
+ * 表示中の次の行が枝番なら親行（上に線）、枝番行で次の行が枝番でなければ最後の枝番（下に線）。
+ * 開閉（外部フィルター）を変えたあとは api.redrawRows() で付け直す。
+ */
+export function splitGroupRowClassRules<T>(
+  isBranch: (data: T | undefined) => boolean
+) {
+  const nextIsBranch = (p: RowClassParams) => {
+    const i = p.node.rowIndex;
+    if (i == null) return false;
+    return isBranch(p.api.getDisplayedRowAtIndex(i + 1)?.data);
+  };
+  return {
+    [SPLIT_ROW_CLASS.start]: (p: RowClassParams) =>
+      !isBranch(p.data) && nextIsBranch(p),
+    [SPLIT_ROW_CLASS.end]: (p: RowClassParams) =>
+      isBranch(p.data) && !nextIsBranch(p),
+  };
+}
+
+/**
+ * 分割の行（親行・枝番行）だけを描き直し、まとまりの上下の線を付け直す。
+ * 枝番の追加・削除で「最後の枝番」が変わっても、値の変わらない行は描き直されないため、
+ * 表の onRowDataUpdated から呼ぶ（新しい行の光らせ〔useRevealNewRows〕より先に呼ぶ）。
+ */
+export function redrawSplitRows<T>(
+  api: GridApi,
+  isSplitRow: (data: T | undefined) => boolean
+) {
+  const rowNodes: IRowNode[] = [];
+  api.forEachNode((n) => {
+    if (isSplitRow(n.data as T | undefined)) rowNodes.push(n);
+  });
+  if (rowNodes.length > 0) api.redrawRows({ rowNodes });
 }

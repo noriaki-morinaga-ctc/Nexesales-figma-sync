@@ -7,6 +7,7 @@ import {
 } from 'ag-grid-community';
 import { parse } from 'date-fns';
 import { type SingleComboboxOption } from '@/components/ui/single-combobox';
+import type { SegmentToggleOption } from '@/components/shared/common/SegmentToggle';
 import type {
   ExpenseItemData,
   PaymentRoundData,
@@ -116,10 +117,14 @@ export const parseNumber = (str: string | number): number => {
 export const formatNumber = (num: number): string =>
   Math.round(num).toLocaleString();
 
+// 明細の税抜金額の合計（合計金額サマリーバーの「合計金額」・支払回数のタブの支払金額 → UX-168）。
+export const sumExclTaxAmount = (data: ExpenseItemData[]): number =>
+  data.reduce((sum, item) => sum + parseNumber(item.amount), 0);
+
 // 合計金額サマリーバーの表示項目（税抜合計＋税区分別の税抜金額合計）を生成する。
 // 支払明細情報カード／他部門から分割/振替された経費のサマリーバーで共用する。
 export const buildTotalSummaryItems = (data: ExpenseItemData[]) => {
-  const exclTax = data.reduce((sum, item) => sum + parseNumber(item.amount), 0);
+  const exclTax = sumExclTaxAmount(data);
   const base10 = data
     .filter((item) => item.taxCategory === '1:課税10%')
     .reduce((sum, item) => sum + parseNumber(item.amount), 0);
@@ -241,19 +246,15 @@ export const createEmptyRound = (): PaymentRoundData => ({
 
 // ===== グリッド共通のセル配色と valueGetter/cellStyle ヘルパー =====
 
-// 分割先行のみ、指定フィールドを分割元（親：splitGroupId＝分割元 id の行）の値で表示する valueGetter。
-// 通常行・分割元行は自身の値を返す。分割元の特定には共通 getRowId（id）で getRowNode を使う。
+// 分割元と同じ値を持つ列（請求書番号）の valueGetter。分割先行は親と同じ値のため空欄にし
+// （UI/UX UX-168）、通常行・分割元行は自身の値を返す。
 export const mirrorParentField =
   (field: keyof ExpenseItemData) =>
   (params: ValueGetterParams): string => {
     const d = params.data as ExpenseItemData | undefined;
     if (!d) return '';
-    if (d.splitRole === 'dest' && d.splitGroupId) {
-      const parent = params.api.getRowNode(d.splitGroupId)?.data as
-        | ExpenseItemData
-        | undefined;
-      return (parent?.[field] as string | undefined) ?? '';
-    }
+    // 分割先行は分割元（親）と同じ値のため出さない（親行と違いが出る列だけを分割先行に出す → UX-168）
+    if (d.splitRole === 'dest') return '';
     return (d[field] as string | undefined) ?? '';
   };
 
@@ -347,4 +348,22 @@ export const hasSplitDestRows = (
     }
   });
   return found;
+};
+
+// 支払明細の表示の切替（経費明細／ロケ契約料前払金）の選択肢。明細の件数を添える
+//（分割先の行は数えない → 02 §6「切替に件数を出す」・Figma 支払詳細(追加口請求書有) #94・UI/UX UX-165）。
+export const detailViewOptions = (
+  expenseData: ExpenseItemData[],
+  prepaymentData: ExpenseItemData[]
+): SegmentToggleOption<'payment' | 'prepayment'>[] => {
+  const count = (rows: ExpenseItemData[]) =>
+    rows.filter((r) => r.splitRole !== 'dest').length;
+  return [
+    { value: 'payment', label: '経費明細', count: count(expenseData) },
+    {
+      value: 'prepayment',
+      label: 'ロケ契約料前払金',
+      count: count(prepaymentData),
+    },
+  ];
 };

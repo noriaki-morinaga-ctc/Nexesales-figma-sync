@@ -17,6 +17,7 @@ import {
   IRowNode,
 } from 'ag-grid-community';
 import { toast } from 'sonner';
+import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandCollapseHeaderDef';
 
 import {
   GRID_DEFAULT_COL_DEF,
@@ -39,6 +40,11 @@ import {
   asCellStyle,
   rowActionsColumnWidths,
   cellHoverCopyHandlers,
+  withGridHeaderStyle,
+  withNegativeMark,
+  splitNoCellClassRules,
+  splitGroupRowClassRules,
+  redrawSplitRows,
 } from '@/components/grid';
 import {
   markCopySource,
@@ -100,7 +106,8 @@ import {
   applyLinkedTaxClass,
   linkedTaxClassOf,
 } from '@/utils/payment/payment-detail/expenseTaxClass';
-import { PaymentAmountBreakdownTable } from './PaymentAmountBreakdownTable';
+import { CollapsibleBreakdownTable } from './CollapsibleBreakdownTable';
+import { SplitPresenceBadge } from './PaymentStatusIcons';
 import {
   isExpenseInvoiceRefEditable,
   markExpenseManualEdit,
@@ -109,6 +116,7 @@ import {
 import {
   isNetLinkForRound,
   missingNetProducts,
+  vanishedNetProducts,
   type NetUnapprovedLink,
 } from '@/utils/payment/payment-detail/netUnapprovedLink';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
@@ -138,6 +146,7 @@ import {
   getExpenseRowId,
   isNetListRow,
   isPlanTargetSelectable,
+  expenseGroupOptions,
   BLANK,
   parentLineNoOfRow,
   listKeyOf,
@@ -184,6 +193,10 @@ import {
   BranchCollapseCellRenderer,
   RowMenuCellRenderer,
 } from './NonProductExpenseCellRenderers';
+import {
+  MOVED_FROM_ENTRY_LABEL,
+  movedNoColumnProps,
+} from '@/features/payment/shared/payment-detail/MovedRowNoCell';
 
 interface PaymentNonProductExpensePaneProps {
   // 画面差分（既定は支払詳細(追加口請求書有)）。
@@ -194,13 +207,18 @@ interface PaymentNonProductExpensePaneProps {
   // group は押下元がどちらの一覧か（未承認NET／その他）を示す。
   // ※「選択」の設定先は当一覧のチェックボックス列で選ぶ（下ペインへは渡さない）。
   onOpenPlanSelection?: (group?: 'net' | 'other') => void;
+  // 拡売費計画引用の下ペインが開いているか。開いている間だけチェックボックス列（計画選択）を
+  // 活性にし、列全体を薄い青で強調する。閉じたらチェックを外す
+  //（Figma 支払詳細(追加口請求書有) #93・UI/UX UX-158 → 02 §10.4）。
+  isPlanSelectionActive?: boolean;
   // 費用振替ボタン押下（操作メニュー「振替」）。押下で費用振替画面（下ペイン）を開く。
   onOpenTransfer?: (data: ExpenseRow) => void;
   // 明細行（親行）の商流・組織列に表示する、画面の基本情報の値。
   basicInfo?: ExpenseBasicInfo;
   // 操作メニュー「追加口処理」押下。当該明細を拡売費一覧から外したことを親へ伝える。
   // 親は追加口一覧へ当該明細を追加する（追加口から移した明細は元の行を戻す）。
-  onRevertToAddition?: (data: ExpenseRow) => void;
+  // branches は一緒に外した分割の子の行（追加口から戻すときに元の行を戻すため）。
+  onRevertToAddition?: (data: ExpenseRow, branches: ExpenseRow[]) => void;
   // タイトル右の「明細追加」ボタン押下
   onOpenAddExpense?: () => void;
   // 追加口一覧から連動する「未承認NET拡売費」データ（O列合計・商品名別O列・手入力の商品・支払回数）
@@ -223,6 +241,25 @@ interface PaymentNonProductExpensePaneProps {
 // 最下部までスクロールした状態で、表が画面にちょうど収まる値（UX-099。実測で決めた値）。
 const PAYMENT_EXPENSE_GRID_OFFSET_REM = 10.25;
 
+// チェックボックス列（計画選択）の幅（px）。見出しの「全選択」「全解除」のボタンが収まる最小限（UX-159）。
+const PLAN_TARGET_COLUMN_WIDTH = 72;
+
+// 拡売費計画引用の下ペインが開いている間のチェックボックス列（計画選択）の色。
+// 引用ペインで「拡売費明細へ反映する項目」に付ける薄い青と同じ（UX-157・UX-158）。
+const PLAN_TARGET_ACTIVE_STYLE = { backgroundColor: GRID_COLORS.appliedBg };
+// 閉じたとき：前に当てた背景色を消す（空文字で inline の指定を外す）。
+const PLAN_TARGET_INACTIVE_STYLE = { backgroundColor: '' };
+
+// 分割のまとまり（UI/UX UX-168）：No. 列の帯と「└」、開いているまとまりの上下の線。
+// 親行は「枝番を持つか」を表のコンテキスト（hasBranch）で判定する。
+const SPLIT_NO_CELL_CLASS_RULES = splitNoCellClassRules<ExpenseRow>(
+  (d, p) => !!d && !!p.context?.hasBranch?.(d),
+  (d) => !!d && isSplitDestData(d)
+);
+const SPLIT_GROUP_ROW_CLASS_RULES = splitGroupRowClassRules<ExpenseRow>(
+  (d) => !!d && isSplitDestData(d)
+);
+
 export const PaymentNonProductExpensePane = forwardRef<
   PaymentNonProductExpensePaneHandle,
   PaymentNonProductExpensePaneProps
@@ -230,6 +267,7 @@ export const PaymentNonProductExpensePane = forwardRef<
   {
     variant = 'with-invoice',
     onOpenPlanSelection,
+    isPlanSelectionActive = false,
     onOpenTransfer,
     onRevertToAddition,
     onOpenAddExpense,
@@ -307,6 +345,8 @@ export const PaymentNonProductExpensePane = forwardRef<
     // 支払回数の切替時、表示中の回の明細行を親へ受け渡す（行の増減も含めて退避する）。
     getRows: () => rowsRef.current,
     addFromAddition: (item) => {
+      // 「未承認NET」を表示中でも、足した行が見えるよう「その他」に切り替える（Figma #64・UI/UX UX-154）
+      setActiveExpenseGroup('other');
       setRows((prev) => {
         // 重複防止：同じ追加口行番に紐づく行が既にあれば追加しない。
         if (prev.some((r) => r.sourceLineNo === item.sourceLineNo)) return prev;
@@ -373,6 +413,28 @@ export const PaymentNonProductExpensePane = forwardRef<
     removeBySource: (sourceLineNo) => {
       setRows((prev) => prev.filter((r) => r.sourceLineNo !== sourceLineNo));
     },
+    restoreRows: (restored) => {
+      const [parent, ...branches] = restored;
+      if (!parent) return;
+      // 戻した行が見えるよう、その行の一覧（未承認NET／その他）に切り替える（Figma #64・UI/UX UX-154）
+      setActiveExpenseGroup(listKeyOf(parent));
+      setRows((prev) => {
+        // 一覧の最下行へ戻す（No. は同じ一覧の明細行の最大 No.＋1。枝番行は「新しい No.-枝番」に振り直す）
+        const lineNo = nextDetailLineNo(prev, listKeyOf(parent));
+        const oldNo = String(parent.lineNo);
+        const newParent: ExpenseRow = {
+          ...parent,
+          lineNo,
+          _addedSeq: nextAddedRowSeq(),
+        };
+        const newBranches = branches.map((b) => ({
+          ...b,
+          lineNo: `${lineNo}${String(b.lineNo).slice(oldNo.length)}`,
+        }));
+        reveal.markRows([newParent]);
+        return [...prev, newParent, ...newBranches];
+      });
+    },
     // 保存・申請時：コピー・明細追加の帯を外す（帯のみ。編集セルの強調は対象外）。
     // 帯を持つ行が無い場合は同じ配列のままのため、再描画は起きない。
     // 帯を持つ行がある場合は行データを差し替えるが、行ID（getRowId）は変わらないため
@@ -403,32 +465,39 @@ export const PaymentNonProductExpensePane = forwardRef<
         return;
       }
       setRows((prev) => {
+        // 反映した行は左端に青の帯（参照ペインからのコピー＝計画詳細の拡売費コピーと同じ）を付け、
+        // 行を光らせてどこへ入ったかを分かるようにする（Figma 支払詳細(追加口請求書有) #65・UI/UX UX-157）。
         const next = prev.map((r) =>
           targets.has(r)
-            ? {
-                ...r,
-                // メタブランド・サマリ商品名は計画明細の値をそのまま設定する。
-                planExpContent: fields.planExpContent,
-                product: fields.product,
-                // 拡売費一覧は管理区分・施策区分に名称、管理コード・施策コードに
-                // コードを保持するため、計画明細の値をその形へ振り分ける。
-                mgmtClass: fields.mgmtClassName,
-                mgmtCode: fields.mgmtCode,
-                measureClass: fields.measureClassName,
-                measureCode: fields.measureCode,
-                summary1: fields.summary1,
-                // 摘要2（社外用）は計画から引用せず、支払時に入力した値をそのまま残す。
-                // 反映された項目が分かるよう、当該行にマークを立ててセルの色を変える。
-                planApplied: true,
-                // コード列・名称列は計画明細の値をそのまま表示する
-                //（マスタからの導出より優先する）。
-                planMgmtClassCode: fields.mgmtClassCode,
-                planMgmtCodeName: fields.mgmtCodeName,
-                planMeasureClassCode: fields.measureClassCode,
-                planMeasureCodeName: fields.measureCodeName,
-              }
+            ? markCopySource(
+                {
+                  ...r,
+                  // メタブランド・サマリ商品名は計画明細の値をそのまま設定する。
+                  planExpContent: fields.planExpContent,
+                  product: fields.product,
+                  // 拡売費一覧は管理区分・施策区分に名称、管理コード・施策コードに
+                  // コードを保持するため、計画明細の値をその形へ振り分ける。
+                  mgmtClass: fields.mgmtClassName,
+                  mgmtCode: fields.mgmtCode,
+                  measureClass: fields.measureClassName,
+                  measureCode: fields.measureCode,
+                  summary1: fields.summary1,
+                  // 摘要2（社外用）は計画から引用せず、支払時に入力した値をそのまま残す。
+                  // 反映された項目が分かるよう、当該行にマークを立ててセルの色を変える。
+                  planApplied: true,
+                  // コード列・名称列は計画明細の値をそのまま表示する
+                  //（マスタからの導出より優先する）。
+                  planMgmtClassCode: fields.mgmtClassCode,
+                  planMgmtCodeName: fields.mgmtCodeName,
+                  planMeasureClassCode: fields.measureClassCode,
+                  planMeasureCodeName: fields.measureCodeName,
+                },
+                'reference',
+                showCopySourceBand
+              )
             : r
         );
+        reveal.markRows(next.filter((r, i) => targets.has(prev[i])));
         // 計画の項目を入れた明細も手で直した明細のため、データ元を手入力にする
         //（枝番行に入れたときは親の明細を手入力にする）。
         next
@@ -518,12 +587,14 @@ export const PaymentNonProductExpensePane = forwardRef<
   const [summary, setSummary] = useState<ExpenseSummary>(INITIAL_SUMMARY);
 
   // 合計表（拡売費計）を親へ通知する。初期値（全て0）は数式の一括適用前の仮の値のため、
-  // グリッドの準備ができて再集計した後から通知する。
+  // グリッドの準備ができて再集計した後から通知する。合計表を出さない画面（no-store-link）も、
+  // 支払回数のタブの支払金額・請求方法に使うため通知する（UX-168）。
+  // onBreakdownChange は依存に入るため、呼び出し側で参照を固定する（useCallback）。
   const hasAppliedFormulas = summary !== INITIAL_SUMMARY;
   useEffect(() => {
-    if (!hasBreakdownTable || !hasAppliedFormulas) return;
+    if (!hasAppliedFormulas) return;
     onBreakdownChange?.(summary.breakdown);
-  }, [summary, hasBreakdownTable, hasAppliedFormulas, onBreakdownChange]);
+  }, [summary, hasAppliedFormulas, onBreakdownChange]);
 
   // AG Grid API（数式の一括適用用）と、最新の未承認NET連動データ。
   const gridApiRef = useRef<any>(null);
@@ -612,6 +683,26 @@ export const PaymentNonProductExpensePane = forwardRef<
   useEffect(() => {
     if (!isNetLinkForRound(netUnapproved, round)) return;
     netRef.current = netUnapproved;
+    // 追加口明細を直して拡売費金額（NET未承認）の合計が0になったサマリ商品は、未承認NETの明細を
+    // 分割の子の行・手で入れた明細も含めて消す（Figma 支払詳細(追加口請求書有) #62・UI/UX UX-152）。
+    // また差が出たら、下の処理で明細を足し直す。
+    const vanished = hasNetGroup
+      ? vanishedNetProducts(netUnapproved, round, rowsRef.current)
+      : new Set<string>();
+    if (vanished.size > 0) {
+      vanished.forEach((product) => netProductsRef.current.delete(product));
+      setRows((prev) =>
+        prev.filter(
+          (r) =>
+            !(
+              r.isNetUnapproved &&
+              !r.isGroup &&
+              !r.isTotal &&
+              vanished.has(String(r.product))
+            )
+        )
+      );
+    }
     const missing = hasNetGroup
       ? missingNetProducts(netUnapproved, round, netProductsRef.current)
       : [];
@@ -646,6 +737,8 @@ export const PaymentNonProductExpensePane = forwardRef<
   useEffect(() => {
     activeGroupRef.current = activeExpenseGroup;
     gridApiRef.current?.onFilterChanged();
+    // 分割のまとまりの上下の線は表示中の並びで決まるため付け直す（UX-168）
+    gridApiRef.current?.redrawRows();
     // 一覧を切り替えたら選択チェックを解除する（非表示の一覧の明細が
     // チェックされたまま「選択」の設定対象に残らないようにする）。
     gridApiRef.current?.deselectAll();
@@ -676,6 +769,8 @@ export const PaymentNonProductExpensePane = forwardRef<
   useEffect(() => {
     expandedBranchesRef.current = expandedBranches;
     gridApiRef.current?.onFilterChanged();
+    // 分割のまとまりの上下の線（親行の上・最後の枝番行の下）を開閉に合わせて付け直す（UX-168）
+    gridApiRef.current?.redrawRows();
     // ボタンのアイコン（「>」／「∨」）を現在の開閉状態に合わせて描き替える。
     gridApiRef.current?.refreshCells({
       columns: ['branchCollapse'],
@@ -949,14 +1044,11 @@ export const PaymentNonProductExpensePane = forwardRef<
     hasNetGroup &&
     params.data?.sourceLineNo != null &&
     params.data?.sourceLineNo !== '';
-  // セルの背景色。移してきた明細は通常の白／灰ではなく、移動を示す薄い紫にする。
-  const rowBgOf = (params: any, normal: string) =>
-    isTransferredRow(params) ? GRID_COLORS.transferredBg : normal;
 
   const groupStyle = asCellStyle((params: any) =>
     params.data?.isGroup || params.data?.isTotal
       ? totalCellStyle()
-      : { backgroundColor: rowBgOf(params, GRID_COLORS.readonly) }
+      : { backgroundColor: GRID_COLORS.readonly }
   );
 
   const rightStyle = asCellStyle((params: any) => ({
@@ -975,7 +1067,7 @@ export const PaymentNonProductExpensePane = forwardRef<
   const widgetStyle = asCellStyle((params: any) => {
     if (params.data?.isGroup || params.data?.isTotal) return totalCellStyle();
     if (isBranchRow(params)) return { backgroundColor: GRID_COLORS.readonly };
-    return { backgroundColor: rowBgOf(params, GRID_COLORS.editable) };
+    return { backgroundColor: GRID_COLORS.editable };
   });
 
   // 手入力可能セル（数値・右寄せ）。データ行は白（editable）、
@@ -991,7 +1083,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     return isCellChanged(params)
       ? changedCellStyle({ textAlign: 'right' as const })
       : {
-          backgroundColor: rowBgOf(params, GRID_COLORS.editable),
+          backgroundColor: GRID_COLORS.editable,
           textAlign: 'right' as const,
         };
   });
@@ -1011,7 +1103,7 @@ export const PaymentNonProductExpensePane = forwardRef<
       return isCellChanged(params)
         ? changedCellStyle({ textAlign: 'right' as const })
         : {
-            backgroundColor: rowBgOf(params, GRID_COLORS.editable),
+            backgroundColor: GRID_COLORS.editable,
             textAlign: 'right' as const,
           };
     };
@@ -1047,7 +1139,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     if (isCellChanged(params)) return changedCellStyle();
     if (isPlanAppliedCell(params))
       return { backgroundColor: GRID_COLORS.appliedBg };
-    return { backgroundColor: rowBgOf(params, GRID_COLORS.editable) };
+    return { backgroundColor: GRID_COLORS.editable };
   });
 
   // 税区分のセル背景。管理区分に紐づく税区分がある明細（1B3）は入力できないため灰にする（→ C79）。
@@ -1056,7 +1148,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     !params.data?.isGroup &&
     !params.data?.isTotal &&
     linkedTaxClassOf(params.data?.mgmtClass)
-      ? { backgroundColor: rowBgOf(params, GRID_COLORS.readonly) }
+      ? { backgroundColor: GRID_COLORS.readonly }
       : inputTextStyle(params)
   );
 
@@ -1065,7 +1157,7 @@ export const PaymentNonProductExpensePane = forwardRef<
   const metaBrandCellStyle = asCellStyle((params: any) => {
     if (params.data?.isGroup || params.data?.isTotal) return groupStyle(params);
     if (!isBranchRow(params) && hasSummaryProduct(params.data))
-      return { backgroundColor: rowBgOf(params, GRID_COLORS.readonly) };
+      return { backgroundColor: GRID_COLORS.readonly };
     return inputTextStyle(params);
   });
 
@@ -1084,7 +1176,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     if (isCellChanged(params)) return changedCellStyle();
     if (isPlanAppliedCell(params))
       return { backgroundColor: GRID_COLORS.appliedBg };
-    return { backgroundColor: rowBgOf(params, GRID_COLORS.editable) };
+    return { backgroundColor: GRID_COLORS.editable };
   });
 
   // 商流・組織列（一次店〜担当者）のセルスタイル。
@@ -1094,13 +1186,13 @@ export const PaymentNonProductExpensePane = forwardRef<
     if (params.data?.isGroup || params.data?.isTotal) return groupStyle(params);
     if (!isSplitDestRow(params)) {
       return {
-        backgroundColor: rowBgOf(params, GRID_COLORS.readonly),
+        backgroundColor: GRID_COLORS.readonly,
         color: GRID_COLORS.inheritedText,
       };
     }
     return isCellChanged(params)
       ? changedCellStyle()
-      : { backgroundColor: rowBgOf(params, GRID_COLORS.editable) };
+      : { backgroundColor: GRID_COLORS.editable };
   });
 
   // 商流・組織列（一次店〜担当者）の値取得。
@@ -1177,38 +1269,11 @@ export const PaymentNonProductExpensePane = forwardRef<
   const billAmountCellStyle = (params: any) =>
     isBillAmountEditable(params) ? inputCellStyle(params) : rightStyle(params);
 
-  // 枝番行（分割先・計画選択）の主要列（卸からの請求名称〜請求書ページ）は、親行の値を
-  // グレー文字で表示する。親行は「当該行の上方向で最も近い、No. が枝番プレフィックスに一致する
-  // 非枝番行」とみなす（未承認NET/その他で No. が重複し得るため位置ベースで特定する）。
-  const findBranchParentData = (params: any): ExpenseRow | undefined => {
-    const lineNo = String(params.data?.lineNo ?? '');
-    const dash = lineNo.lastIndexOf('-');
-    if (dash < 0) return undefined;
-    const parentLineNo = lineNo.slice(0, dash);
-    const api = params.api;
-    const idx = params.node?.rowIndex;
-    if (!api || idx == null) return undefined;
-    for (let i = idx - 1; i >= 0; i--) {
-      const d = api.getDisplayedRowAtIndex(i)?.data as ExpenseRow | undefined;
-      if (
-        d &&
-        !d.isGroup &&
-        !d.isTotal &&
-        !isBranchData(d) &&
-        String(d.lineNo) === parentLineNo
-      ) {
-        return d;
-      }
-    }
-    return undefined;
-  };
-
-  // 主要列の値取得：枝番行は親行の値を、通常行は自身の field 値を返す。
-  const branchParentValueGetter =
-    (field: keyof ExpenseRow) => (params: any) => {
-      if (!isBranchRow(params)) return params.data?.[field];
-      return findBranchParentData(params)?.[field] ?? '';
-    };
+  // 枝番行（分割先）の主要列（卸からの請求名称〜請求書ページ）は親行と同じ値のため、
+  // 枝番行には出さず空欄にする（親行と違いが出る列だけを枝番行に出す → UI/UX UX-168。
+  // 分割の親子は No. 列の帯・「└」と上下の線で示す）。通常行は自身の field 値を返す。
+  const branchParentValueGetter = (field: keyof ExpenseRow) => (params: any) =>
+    isBranchRow(params) ? '' : params.data?.[field];
 
   // 管理区分〜摘要2（社外用）列の値取得。分割の枝番行は分割先ごとの値を自身で持つため
   // 親行を再掲せず自身の値を返す（それ以外は branchParentValueGetter と同じ）。
@@ -1242,7 +1307,7 @@ export const PaymentNonProductExpensePane = forwardRef<
       {
         // 分割の枝番行の折りたたみボタン。
         // No. 列の左（チェックボックス列の右）に置き、親行にのみ表示する。
-        // 幅はボタン（w-5＝1.25rem）とセル左右の余白が収まる最小限にとどめる。
+        // 幅は見出しの「折り畳み」のボタンが収まる共通の幅（EXPAND_COLLAPSE_COLUMN_WIDTH）。
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
@@ -1252,9 +1317,9 @@ export const PaymentNonProductExpensePane = forwardRef<
         filter: false,
         resizable: false,
         editable: false,
-        width: 32,
-        minWidth: 32,
-        maxWidth: 32,
+        width: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        minWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        maxWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
         suppressAutoSize: true,
         cellRenderer: BranchCollapseCellRenderer,
         cellStyle: widgetStyle,
@@ -1264,13 +1329,23 @@ export const PaymentNonProductExpensePane = forwardRef<
         field: 'lineNo',
         ...GRID_NUMBER_FILTER,
         width: 80,
+        // 初めの幅は中身に合わせて詰める（枝番は閉じている）ため、開いたときの「└1-1」が切れない最小幅（UX-168）
+        minWidth: 72,
         // 左端の列にコピー・明細追加の帯を重ねる（_copySource を持たない行は何も付かない）。
         // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
         cellClass: 'cell-left',
+        // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
+        cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
         cellStyle: (p: any) => ({
           ...groupStyle(p),
           ...copySourceLeftBorder(p.data?._copySource),
         }),
+        // 追加口から「拡売費処理」で移してきた明細は、番号の右にアイコンを出す
+        // （行の色〔薄い紫〕はやめた。Figma 支払詳細(追加口請求書有) #67・UI/UX UX-183）
+        ...movedNoColumnProps(
+          (data) => isTransferredRow({ data }),
+          MOVED_FROM_ENTRY_LABEL
+        ),
       },
       {
         // データ元：当該明細の作成元（請求EDI／AIC入力／手入力）。
@@ -1369,7 +1444,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           return p.data?.billAmount;
         },
         // 円の金額のため整数で表示する（小数は出さない）。
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellStyle: billAmountCellStyle,
         editable: isBillAmountEditable,
         // 数値入力ボックス（整数）。小数を入れても四捨五入して整数で保持する。
@@ -1385,7 +1460,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...GRID_NUMBER_FILTER,
         width: 96,
         valueGetter: branchBlankValueGetter('payAmount'),
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellStyle: inputCellStyle,
         editable: editableExceptSummary,
         // 数値入力ボックス（整数）。小数を入れても四捨五入して整数で保持する。
@@ -1429,7 +1504,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           if (p.data?.isGroup || p.data?.isTotal) return '';
           return (toNum(p.data?.payAmount) ?? 0) - splitBranchTotal(p.data);
         },
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellStyle: branchAmountCellStyle(isSplitDestRow),
         editable: (p: any) => isSplitDestRow(p),
         valueSetter: (p: any) => {
@@ -1452,7 +1527,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           return d ? billPayDiffOf(d) : '';
         },
         // 円の金額のため整数で表示する（小数は出さない）。
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellStyle: rightStyle,
         editable: false,
       },
@@ -1583,9 +1658,8 @@ export const PaymentNonProductExpensePane = forwardRef<
         field: 'mgmtClass',
         width: 104,
         valueGetter: splitOwnValueGetter('mgmtClass'),
-        valueFormatter: planLinkedOr(
-          'planMgmtClassCode',
-          managementClassCodeOf
+        valueFormatter: withNegativeMark(
+          planLinkedOr('planMgmtClassCode', managementClassCodeOf)
         ),
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
@@ -1670,7 +1744,9 @@ export const PaymentNonProductExpensePane = forwardRef<
         field: 'measureClass',
         width: 88,
         valueGetter: splitOwnValueGetter('measureClass'),
-        valueFormatter: planLinkedOr('planMeasureClassCode', campaignClassCode),
+        valueFormatter: withNegativeMark(
+          planLinkedOr('planMeasureClassCode', campaignClassCode)
+        ),
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
@@ -1740,7 +1816,9 @@ export const PaymentNonProductExpensePane = forwardRef<
         field: 'measureCode',
         width: 152,
         valueGetter: splitOwnValueGetter('measureCode'),
-        valueFormatter: planLinkedOr('planMeasureCodeName', campaignCodeNameOf),
+        valueFormatter: withNegativeMark(
+          planLinkedOr('planMeasureCodeName', campaignCodeNameOf)
+        ),
         cellStyle: splitEditableTextStyle,
         editable: editableExceptPlanBranch,
         cellEditor: SingleComboboxCellEditor,
@@ -1884,14 +1962,11 @@ export const PaymentNonProductExpensePane = forwardRef<
     // 当該明細を拡売費一覧から外し、追加口一覧へ移す。
     // 枝番行（分割先）を持つ親行は、内訳の枝番行も併せて外す。
     const parentKey = branchParentKeyOf(data);
-    setRows((prev) =>
-      prev.filter(
-        (r) =>
-          r !== data &&
-          !(isBranchData(r) && branchParentKeyOfBranch(r) === parentKey)
-      )
-    );
-    onRevertToAddition?.(data);
+    const isOwnBranch = (r: ExpenseRow) =>
+      isBranchData(r) && branchParentKeyOfBranch(r) === parentKey;
+    const branches = rowsRef.current.filter(isOwnBranch);
+    setRows((prev) => prev.filter((r) => r !== data && !isOwnBranch(r)));
+    onRevertToAddition?.(data, branches);
   };
 
   // 操作メニュー「削除」：当該行を一覧から削除する（明細行・分割の枝番行のいずれも）。
@@ -2015,11 +2090,36 @@ export const PaymentNonProductExpensePane = forwardRef<
     setExpandedBranches((prev) => new Set([...prev, branchParentKeyOf(data)]));
   };
 
+  // 拡売費計画引用の下ペインが開いているか（ヘッダーは context を作り直さないため ref で読む）。
+  const planSelectionActiveRef = useRef(isPlanSelectionActive);
+  // 下ペインの開閉に合わせてチェックできる行を切り替える（公式 rowSelection.isRowSelectable）。
+  // 合計行・グループ合計行は明細ではないため、開いている間もチェックできない。
+  const planTargetRowSelection = useMemo(
+    () => ({
+      ...PLAN_TARGET_ROW_SELECTION,
+      isRowSelectable: (node: IRowNode) =>
+        isPlanSelectionActive && isPlanTargetSelectable(node),
+    }),
+    [isPlanSelectionActive]
+  );
+  useEffect(() => {
+    planSelectionActiveRef.current = isPlanSelectionActive;
+    // 閉じたらチェックを外す（非活性の列にチェックが残り、次の引用で意図せず反映されないように）。
+    if (!isPlanSelectionActive) gridApiRef.current?.deselectAll();
+    gridApiRef.current?.refreshHeader();
+    // 列の色（selectionColumnDef の cellStyle）は描画済みのセルへ自動では当たらないため描き直す。
+    gridApiRef.current?.refreshCells({
+      columns: ['ag-Grid-SelectionColumn'],
+      force: true,
+    });
+  }, [isPlanSelectionActive]);
+
   // チェックボックス列ヘッダーの「計画選択」アイコンの対象行。
   // 表示中（未承認NET／その他の絞り込み後）の明細行のみを対象にする。
   const displayedPlanTargetNodes = (): IRowNode[] => {
     const api = gridApiRef.current;
-    if (!api) return [];
+    // 拡売費計画引用の下ペインが閉じている間は対象なし（ヘッダーのアイコンも非活性）。
+    if (!api || !planSelectionActiveRef.current) return [];
     const nodes: IRowNode[] = [];
     for (let i = 0; i < api.getDisplayedRowCount(); i += 1) {
       const node = api.getDisplayedRowAtIndex(i);
@@ -2132,7 +2232,13 @@ export const PaymentNonProductExpensePane = forwardRef<
 
   return (
     <CollapsibleCard
-      title={<h2 className={CARD_TITLE_CLASS}>拡売費</h2>}
+      title={
+        // 分割の枝番行が1行でもあれば「分割あり」（追加口と同じ部品。Figma #13・UI/UX UX-156）
+        <span className="flex items-center gap-2">
+          <h2 className={CARD_TITLE_CLASS}>拡売費</h2>
+          <SplitPresenceBadge hasSplit={rows.some(isBranchData)} />
+        </span>
+      }
       open={isCardOpen}
       onOpenChange={setIsCardOpen}
       contentClassName="p-4"
@@ -2143,10 +2249,8 @@ export const PaymentNonProductExpensePane = forwardRef<
           <SegmentToggle
             ariaLabel="拡売費の表示"
             className="shrink-0"
-            options={[
-              { value: 'net', label: '未承認NET' },
-              { value: 'other', label: 'その他' },
-            ]}
+            // 切替に明細の件数を出す（Figma #94・UI/UX UX-165）
+            options={expenseGroupOptions(rows)}
             value={activeExpenseGroup}
             onChange={setActiveExpenseGroup}
           />
@@ -2178,20 +2282,15 @@ export const PaymentNonProductExpensePane = forwardRef<
           {/* 支払詳細(追加口請求書有／追加口請求書無)は、合計サマリーバーの代わりに合計表を出す
               （Excel「拡売費カード」B13:K16）。 */}
           {hasBreakdownTable ? (
-            <PaymentAmountBreakdownTable
+            // 開閉式（既定は閉じる）。閉じているときも請求・支払・差額の合計は出す（Figma #98・UX-171）
+            <CollapsibleBreakdownTable
               className="min-w-0 max-w-full"
               ariaLabel="拡売費の合計"
-              items={[
-                {
-                  label: '合計',
-                  breakdown: summary.breakdown,
-                  isBillUnavailable: variant === 'without-invoice',
-                },
-              ]}
-              // 支払詳細(追加口請求書無)は、マイナスを「-」符号で表示する（括弧では分かりにくいため）。
-              negativeFormat={
-                variant === 'without-invoice' ? 'minus' : 'parentheses'
-              }
+              item={{
+                label: '合計',
+                breakdown: summary.breakdown,
+                isBillUnavailable: variant === 'without-invoice',
+              }}
               // データ元別の列は、請求書有＝請求EDI・AIC入力・手入力、
               // 請求書無＝AIC入力・手入力（→ constants/dataSource.ts）。
               // 請求書無は請求を扱わないため、請求・差額の行は「-」とする。
@@ -2339,7 +2438,14 @@ export const PaymentNonProductExpensePane = forwardRef<
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
             getContextMenuItems={gridFilterContextMenuItems}
-            onRowDataUpdated={reveal.onRowDataUpdated}
+            onRowDataUpdated={(e) => {
+              // 枝番の増減で変わる分割のまとまりの線を付け直す（UX-168）。光らせより先に描き直す
+              redrawSplitRows<ExpenseRow>(
+                e.api,
+                (d) => !!d && (isSplitDestData(d) || hasBranchRow(d))
+              );
+              reveal.onRowDataUpdated(e);
+            }}
             onCellValueChanged={handleCellValueChanged}
             onModelUpdated={(p) => {
               // セル編集中は再集計しない。applyExpenseFormulas 内の
@@ -2357,23 +2463,36 @@ export const PaymentNonProductExpensePane = forwardRef<
             tooltipShowMode="standard"
             // 折りたたみ機能列の左に選択チェックボックス列を置く。
             // 販売計画選択（下ペイン）の「選択」で項目を設定する対象を、この列で選ぶ。
-            rowSelection={PLAN_TARGET_ROW_SELECTION}
-            // 合計行・グループ合計行は明細ではないためチェックできないようにする。
-            isRowSelectable={isPlanTargetSelectable}
+            // 拡売費計画引用の下ペインが開いている間だけチェックできる（閉じている間は灰色）。
+            rowSelection={planTargetRowSelection}
             // チェックの増減に合わせてヘッダーの「計画選択」アイコンの操作内容
             //（全てチェック／全て解除）を描き替える。
             onSelectionChanged={() => gridApiRef.current?.refreshHeader()}
             selectionColumnDef={{
-              // 幅はチェックボックス（1rem）とセル左右の余白が収まる最小限にとどめる。
-              width: 29,
-              maxWidth: 29,
+              // 幅は見出しの「全選択」「全解除」のボタンが収まる最小限（UX-159）。
+              width: PLAN_TARGET_COLUMN_WIDTH,
+              maxWidth: PLAN_TARGET_COLUMN_WIDTH,
               resizable: false,
               suppressMovable: true,
               suppressHeaderMenuButton: true,
               // ヘッダーは「計画選択」アイコン（押下で全チェック／全解除）に差し替える。
               headerComponent: PlanTargetSelectAllHeader,
+              // 拡売費計画引用の下ペインが開いている間は、チェックが要ることに気付けるよう
+              // 列全体（見出しを含む）を引用ペインの反映項目と同じ薄い青にする（UX-158）。
+              // セルは開閉のたびに描き直すため、関数で今の開閉を読む（閉じたら色を消す）。
+              cellStyle: () =>
+                planSelectionActiveRef.current
+                  ? PLAN_TARGET_ACTIVE_STYLE
+                  : PLAN_TARGET_INACTIVE_STYLE,
+              headerStyle: withGridHeaderStyle(
+                isPlanSelectionActive
+                  ? PLAN_TARGET_ACTIVE_STYLE
+                  : PLAN_TARGET_INACTIVE_STYLE
+              ),
             }}
             context={gridContext}
+            // 開いている分割のまとまりの上下に太い線（親行の上・最後の枝番行の下。UX-168）
+            rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
             isExternalFilterPresent={isExternalFilterPresent}
             doesExternalFilterPass={doesExternalFilterPass}
             // 列は見出しをドラッグして入れ替えられる（計画・支払の明細で同じ → 02 §7「列の入れ替え」・UX-086）

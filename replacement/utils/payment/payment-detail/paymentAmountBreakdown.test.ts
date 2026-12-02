@@ -81,15 +81,9 @@ describe('sumAmountBreakdowns', () => {
 });
 
 describe('formatBreakdownAmount', () => {
-  it('Excel の表示形式に合わせる（0は「-」、マイナスは括弧）', () => {
+  it('0は「-」、マイナスは ▲（全画面共通の表記）', () => {
     expect(formatBreakdownAmount(6099263)).toBe('6,099,263');
     expect(formatBreakdownAmount(0)).toBe('-');
-    expect(formatBreakdownAmount(-10537)).toBe('(10,537)');
-  });
-
-  it('負の値を「-」符号で表示できる（0は「-」のまま）', () => {
-    expect(formatBreakdownAmount(-10537, 'minus')).toBe('-10,537');
-    expect(formatBreakdownAmount(6099263, 'minus')).toBe('6,099,263');
-    expect(formatBreakdownAmount(0, 'minus')).toBe('-');
+    expect(formatBreakdownAmount(-10537)).toBe('▲10,537');
   });
 });

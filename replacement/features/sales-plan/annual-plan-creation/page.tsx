@@ -36,6 +36,7 @@ import {
   type FormulaDefs,
   useGridColumnState,
   asCellStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { makeDetailTooltip } from '@/utils/sales-plan/common/formulaCellHelpers';
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -656,7 +657,7 @@ export default function AnnualPlanCreation() {
         cellEditorParams: {
           comboOptions: toComboOptions(CATEGORY_LABELS_ANNUAL),
         },
-        valueFormatter: withPrevYearDash(),
+        valueFormatter: withNegativeMark(withPrevYearDash()),
       },
       {
         headerName: '販促区分',
@@ -692,10 +693,12 @@ export default function AnnualPlanCreation() {
           ),
         }),
         // 特殊商品は販促区分リストが無いため '-' を表示
-        valueFormatter: withPrevYearDash((params: any) =>
-          params.data?.productCategory === '特殊商品'
-            ? PROMOTION_NONE_LABEL
-            : (params.value ?? '')
+        valueFormatter: withNegativeMark(
+          withPrevYearDash((params: any) =>
+            params.data?.productCategory === '特殊商品'
+              ? PROMOTION_NONE_LABEL
+              : (params.value ?? '')
+          )
         ),
       },
       {
@@ -724,8 +727,10 @@ export default function AnnualPlanCreation() {
         width: 56,
         rowSpan: giftSetRowSpan,
         type: 'numericColumn',
-        valueFormatter: withPrevYearDash((params) =>
-          params.value == null ? '' : String(params.value)
+        valueFormatter: withNegativeMark(
+          withPrevYearDash((params) =>
+            params.value == null ? '' : String(params.value)
+          )
         ),
         cellStyle: asCellStyle((params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
@@ -753,8 +758,10 @@ export default function AnnualPlanCreation() {
         width: 56,
         rowSpan: giftSetRowSpan,
         type: 'numericColumn',
-        valueFormatter: withPrevYearDash((params) =>
-          params.value == null ? '' : String(params.value)
+        valueFormatter: withNegativeMark(
+          withPrevYearDash((params) =>
+            params.value == null ? '' : String(params.value)
+          )
         ),
         cellStyle: asCellStyle((params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
@@ -782,10 +789,12 @@ export default function AnnualPlanCreation() {
         width: 64,
         rowSpan: giftSetRowSpan,
         type: 'numericColumn',
-        valueFormatter: withPrevYearDash((params) =>
-          params.value !== null && params.value !== undefined
-            ? `${params.value.toFixed(2)}%`
-            : ''
+        valueFormatter: withNegativeMark(
+          withPrevYearDash((params) =>
+            params.value !== null && params.value !== undefined
+              ? `${params.value.toFixed(2)}%`
+              : ''
+          )
         ),
         cellStyle: asCellStyle((params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
@@ -814,10 +823,12 @@ export default function AnnualPlanCreation() {
         width: 64,
         rowSpan: giftSetRowSpan,
         type: 'numericColumn',
-        valueFormatter: withPrevYearDash((params) =>
-          params.value !== null && params.value !== undefined
-            ? params.value.toFixed(2)
-            : ''
+        valueFormatter: withNegativeMark(
+          withPrevYearDash((params) =>
+            params.value !== null && params.value !== undefined
+              ? params.value.toFixed(2)
+              : ''
+          )
         ),
         cellStyle: asCellStyle((params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
@@ -844,7 +855,7 @@ export default function AnnualPlanCreation() {
         field: 'marginRate',
         width: 80,
         rowSpan: giftSetRowSpan,
-        valueFormatter: withPrevYearDash(),
+        valueFormatter: withNegativeMark(withPrevYearDash()),
         cellStyle: asCellStyle((params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
           if (isTotalRow) {
@@ -879,10 +890,11 @@ export default function AnnualPlanCreation() {
             width: 64,
             type: 'numericColumn',
             // ギフトの上旬・下旬の実績反映月は空欄（月の実績は中旬の行に表示する）
-            valueFormatter: (params: any) =>
+            valueFormatter: withNegativeMark((params: any) =>
               isGiftEmptyCell(params.data, field)
                 ? ''
-                : formatCaseCount(params.value),
+                : formatCaseCount(params.value)
+            ),
             cellStyle: (params: any) => {
               const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
               if (isTotalRow) {
@@ -925,7 +937,9 @@ export default function AnnualPlanCreation() {
         field: 'total',
         width: 80,
         type: 'numericColumn',
-        valueFormatter: (params) => formatCaseCount(params.value),
+        valueFormatter: withNegativeMark((params) =>
+          formatCaseCount(params.value)
+        ),
         cellStyle: (params) => {
           const isTotalRow = params.data.metaBrand === GRAND_TOTAL_LABEL;
           if (isTotalRow) {

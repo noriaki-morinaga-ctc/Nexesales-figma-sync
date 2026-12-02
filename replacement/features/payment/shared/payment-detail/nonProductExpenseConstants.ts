@@ -17,6 +17,10 @@ import type {
   ExpensePaneVariant,
   ExpenseSummary,
 } from '@/types/paymentDetail';
+import {
+  MOVED_FROM_ENTRY_LABEL,
+  movedRowLegendItem,
+} from '@/features/payment/shared/payment-detail/MovedRowNoCell';
 
 // 管理区分／管理区分名称列の選択肢（共通マスタのみ）。
 // 未承認NETの区分を持たない画面（請求書無・商流販売店紐づけなし）で使う。
@@ -128,13 +132,12 @@ export const MATCH_TYPE_COMBO_OPTIONS = MATCH_PAYMENT_TYPE_OPTIONS.map((v) => ({
 }));
 
 // 拡売費一覧のセルの色の凡例。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
-// 「追加口から移した明細」（薄い紫）は、追加口と拡売費の間で明細を移す操作
+// 「追加口から移した明細」（No. 列のアイコン。行の色ではなく印で示す → UI/UX UX-183）は、追加口と拡売費の間で明細を移す操作
 //（追加口の「拡売費処理」／拡売費の「追加口処理」）を持つ画面でのみ使う。
-// 請求書無ではその操作自体が無く、紫になる明細も生じないため凡例に出さない。
-export const TRANSFERRED_LEGEND_ITEM: CellColorLegendItem = {
-  color: GRID_COLORS.transferredBg,
-  label: '追加口から移した明細',
-};
+// 請求書無ではその操作自体が無く、印の付く明細も生じないため凡例に出さない。
+export const TRANSFERRED_LEGEND_ITEM: CellColorLegendItem = movedRowLegendItem(
+  MOVED_FROM_ENTRY_LABEL
+);
 
 export const EXPENSE_COLOR_LEGEND: CellColorLegendItem[] = [
   { color: GRID_COLORS.appliedBg, label: '拡売費計画引用で入れた項目' },

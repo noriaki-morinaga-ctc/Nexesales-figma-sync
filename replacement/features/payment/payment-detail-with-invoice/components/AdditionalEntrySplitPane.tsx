@@ -49,6 +49,7 @@ import {
   GRID_EMPTY_TEXT,
   useGridColumnState,
   withGridHeaderStyle,
+  withNegativeMark,
 } from '@/components/grid';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { CellColorLegendItem } from '@/components/grid';
@@ -255,6 +256,12 @@ const SPLIT_COLOR_LEGEND: CellColorLegendItem[] = [
   },
 ];
 
+// ステップ2の操作の説明（ペインの見出しの行の「説明」ツールチップに出す。UX-164）
+export const additionalEntrySplitGuide = (readOnly: boolean): string =>
+  readOnly
+    ? '申請後のため、分割の内容は変更できません。'
+    : '商流販売店ごとにケースとバラを入力してください。Excel の列をそのまま貼り付けられます（小数は四捨五入して整数にします）。分割しない明細は 0 のままにしてください。金額は「（ケース × 入数 ＋ バラ）× 追加口バラ単価」で自動算出し、自部署負担分には残りが自動で入ります。';
+
 export const AdditionalEntrySplitPane = forwardRef<
   AdditionalEntrySplitPaneHandle,
   AdditionalEntrySplitPaneProps
@@ -421,7 +428,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           field: 'capacity',
           ...GRID_NUMBER_TEXT_FILTER,
           width: 56,
-          valueFormatter: fmtNum,
+          valueFormatter: withNegativeMark(fmtNum),
           cellStyle: readonlyStyle,
         },
         {
@@ -430,7 +437,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           ...GRID_NUMBER_TEXT_FILTER,
           width: 80,
           valueGetter: totalOr('payCases', (r) => toNum(r.payCases)),
-          valueFormatter: fmtNum,
+          valueFormatter: withNegativeMark(fmtNum),
           cellStyle: readonlyStyle,
         },
         {
@@ -439,7 +446,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           ...GRID_NUMBER_TEXT_FILTER,
           width: 72,
           valueGetter: totalOr('payLoose', (r) => toNum(r.payLoose)),
-          valueFormatter: fmtNum,
+          valueFormatter: withNegativeMark(fmtNum),
           cellStyle: readonlyStyle,
         },
         {
@@ -447,7 +454,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           field: 'addUnit',
           ...GRID_NUMBER_TEXT_FILTER,
           width: 104,
-          valueFormatter: fmtNum,
+          valueFormatter: withNegativeMark(fmtNum),
           cellStyle: readonlyStyle,
         },
         {
@@ -456,7 +463,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           ...GRID_NUMBER_TEXT_FILTER,
           width: 96,
           valueGetter: totalOr('addAmount', (r) => toNum(r.addAmount)),
-          valueFormatter: fmtNum,
+          valueFormatter: withNegativeMark(fmtNum),
           cellStyle: readonlyStyle,
         },
       ];
@@ -526,7 +533,7 @@ export const AdditionalEntrySplitPane = forwardRef<
               SELF_COL.cases,
               (r) => selfShareOfRow(r).cases
             ),
-            valueFormatter: fmtNum,
+            valueFormatter: withNegativeMark(fmtNum),
             cellStyle: selfStyle,
           },
           {
@@ -538,7 +545,7 @@ export const AdditionalEntrySplitPane = forwardRef<
               SELF_COL.loose,
               (r) => selfShareOfRow(r).loose
             ),
-            valueFormatter: fmtNum,
+            valueFormatter: withNegativeMark(fmtNum),
             cellStyle: selfStyle,
           },
           {
@@ -550,7 +557,7 @@ export const AdditionalEntrySplitPane = forwardRef<
             valueGetter: totalOr(SELF_COL.amount, (r) =>
               calcSelfShareAmount(r, allocationsOfRows([r]))
             ),
-            valueFormatter: fmtNum,
+            valueFormatter: withNegativeMark(fmtNum),
             cellStyle: selfStyle,
           },
         ]
@@ -576,7 +583,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           p.data.alloc[d.id][kind] = next;
           return true;
         },
-        valueFormatter: fmtNum,
+        valueFormatter: withNegativeMark(fmtNum),
         cellStyle: inputStyle,
       });
       const destGroups: ColGroupDef<SplitRow>[] = destinations.map((d) =>
@@ -600,7 +607,7 @@ export const AdditionalEntrySplitPane = forwardRef<
                   r.addUnit
                 )
               ),
-              valueFormatter: fmtNum,
+              valueFormatter: withNegativeMark(fmtNum),
               cellStyle: readonlyStyle,
             },
           ]
@@ -640,11 +647,7 @@ export const AdditionalEntrySplitPane = forwardRef<
   );
   return (
     <div className="flex h-full flex-col">
-      <p className="px-4 pb-1 text-sm text-gray-700">
-        {readOnly
-          ? '申請後のため、分割の内容は変更できません。'
-          : '商流販売店ごとにケースとバラを入力してください。Excel の列をそのまま貼り付けられます（小数は四捨五入して整数にします）。分割しない明細は 0 のままにしてください。金額は「（ケース × 入数 ＋ バラ）× 追加口バラ単価」で自動算出し、自部署負担分には残りが自動で入ります。'}
-      </p>
+      {/* 操作の説明は本文の行にせず、ペインの見出しの行の「説明」に出す（additionalEntrySplitGuide。UX-164） */}
       <div className="flex justify-end px-4 pb-1">
         <CellColorLegend items={SPLIT_COLOR_LEGEND} />
       </div>

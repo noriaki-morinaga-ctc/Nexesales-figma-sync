@@ -30,6 +30,10 @@ import {
   RowActions,
   rowActionsColumnWidths,
   cellHoverCopyHandlers,
+  withNegativeMark,
+  splitNoCellClassRules,
+  splitGroupRowClassRules,
+  redrawSplitRows,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { MATCH_PAYMENT_TYPE_OPTIONS } from '@/constants/matchPaymentType';
@@ -149,6 +153,22 @@ const PlanSelectCellRenderer = (props: ICellRendererParams) => {
     </div>
   );
 };
+
+// 分割のまとまり（UI/UX UX-168）：行番の帯と「└」、分割の上下の線。この表は開閉が無いため線は常に出す。
+// 枝番行は行番が「親番号-子番号」、親行は同じ親番号の枝番行を持つ行。
+const isQuoteBranchRow = (d?: ExpenseRow) =>
+  !!d && !d.isGroup && !d.isTotal && String(d.lineNo ?? '').includes('-');
+const SPLIT_NO_CELL_CLASS_RULES = splitNoCellClassRules<ExpenseRow>((d, p) => {
+  if (!d || d.isGroup || d.isTotal || isQuoteBranchRow(d)) return false;
+  const prefix = `${d.lineNo}-`;
+  let hasChild = false;
+  p.api.forEachNode((n) => {
+    if (String(n.data?.lineNo ?? '').startsWith(prefix)) hasChild = true;
+  });
+  return hasChild;
+}, isQuoteBranchRow);
+const SPLIT_GROUP_ROW_CLASS_RULES =
+  splitGroupRowClassRules<ExpenseRow>(isQuoteBranchRow);
 
 // 費用分割ボタンセル（ボタン非表示行はテキスト値〔※分割先情報 等〕を表示）
 const CostSplitCellRenderer = (props: ICellRendererParams) => {
@@ -657,7 +677,7 @@ export function QuoteNonProductExpensePane({
         field: 'billAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: rightStyle,
         editable: false,
       },
@@ -667,6 +687,8 @@ export function QuoteNonProductExpensePane({
         width: 56,
         // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
         cellClass: 'cell-center',
+        // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」（UX-168）
+        cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
         cellStyle: (p: any) => ({ ...groupStyle(p) }),
       },
       {
@@ -702,7 +724,7 @@ export function QuoteNonProductExpensePane({
         field: 'payAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellStyle: inputCellStyle,
         editable: editableExceptSummary,
       },
@@ -716,7 +738,7 @@ export function QuoteNonProductExpensePane({
         width: 104,
         valueGetter: (p: any) =>
           billPayDiffOf(p.data as ExpenseRow | undefined),
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: rightStyle,
         editable: false,
       },
@@ -739,7 +761,7 @@ export function QuoteNonProductExpensePane({
         field: 'planAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: rightStyle,
       },
       {
@@ -838,7 +860,7 @@ export function QuoteNonProductExpensePane({
         field: 'accountAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 104,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: inputCellStyle,
         editable: editableExceptSummary,
       },
@@ -847,7 +869,7 @@ export function QuoteNonProductExpensePane({
         field: 'planDiff',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 88,
-        valueFormatter: numFmt,
+        valueFormatter: withNegativeMark(numFmt),
         cellStyle: rightStyle,
       },
       {
@@ -1115,7 +1137,16 @@ export function QuoteNonProductExpensePane({
         `}</style>
         <AgGridReact
           {...expenseGridColumnStateProps}
-          onRowDataUpdated={reveal.onRowDataUpdated}
+          onRowDataUpdated={(e) => {
+            // 枝番の増減で変わる分割のまとまりの線を付け直す（UX-168）。光らせより先に描き直す
+            redrawSplitRows<ExpenseRow>(
+              e.api,
+              (d) => !!d && !d.isGroup && !d.isTotal
+            );
+            reveal.onRowDataUpdated(e);
+          }}
+          // 分割のまとまりの上下に太い線（親行の上・最後の枝番行の下。UX-168）
+          rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
           rowData={rows}
           getRowId={getRowId}
           columnDefs={columnDefs}

@@ -312,6 +312,12 @@ export function useRevealNewRows(
           finish();
         };
 
+        // 0. 横は左端（固定列を除く先頭の列）へ戻す。右へスクロールしたまま行を足しても、No. の列から
+        //    新しい行が見えるようにする（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-154）。
+        const firstCenterColumn = api.getDisplayedCenterColumns()[0];
+        if (firstCenterColumn)
+          api.ensureColumnVisible(firstCenterColumn, 'start');
+
         // 1. グリッド内部のスクロール。
         // 'top'：新規行を先頭（見出し行の直下）へ送る。
         // 'nearest'：見えていれば動かさず、隠れていれば最小限スクロールする（AG Grid の ensureIndexVisible の既定と同じ）。

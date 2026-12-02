@@ -27,6 +27,7 @@ import {
   readSavedColumnState,
   gridHeaderStyle,
   rateOverTextColor,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   computeMonth,
@@ -129,7 +130,7 @@ interface PromotionCostsAggregationData {
   expandKey?: string; // 親行の識別キー（予算 / 前年実績）
   childOf?: string; // 子行（額 / 率）が属する親の expandKey
   displayLabel?: string; // サブ項目セルの表示名（額 / 率 など）。未指定時は subItem を表示
-  isDiffRow?: boolean; // 差（計画実績−予算/前年実績金額）の行。マイナスは△＋赤で表示する
+  isDiffRow?: boolean; // 差（計画実績−予算/前年実績金額）の行。マイナスは▲＋赤で表示する
   isGroupHeaderRow?: boolean; // 親ラベル行（データなし＝セルは空欄・計算対象外）
   // 種類別の項目階層（年間集計と同じ折りたたみ表示）。区分計（51000／52000）の下に口明細をぶら下げる。
   itemParent?: string; // 親項目の groupName（口明細 → 区分計）
@@ -593,7 +594,7 @@ export function PromotionCostTotalTab({
           expandKey: '予算',
           displayLabel: '予算',
         },
-        // 差（子行）。既存の予算比の手前に配置し、負値は△＋赤（フォーマッタ/配色側）。
+        // 差（子行）。既存の予算比の手前に配置し、負値は▲＋赤（フォーマッタ/配色側）。
         {
           category: '',
           description: '',
@@ -811,9 +812,9 @@ export function PromotionCostTotalTab({
       : displayUnit === '千円'
         ? Math.round(num / 1000)
         : Math.round(num);
-    // 差行の負値は「△1,000」表記（絶対値＋△）。色付けは cellStyle 側で行う。
+    // 差行の負値は「▲1,000」表記（絶対値＋▲）。色付けは cellStyle 側で行う。
     if (isDiffRow && num < 0) {
-      return `△${Math.round(Math.abs(displayValue)).toLocaleString('ja-JP')}`;
+      return `▲${Math.round(Math.abs(displayValue)).toLocaleString('ja-JP')}`;
     }
     // 金額は円・千円とも整数表示（3桁区切り）。
     return Math.round(displayValue).toLocaleString('ja-JP');
@@ -1421,8 +1422,9 @@ export function PromotionCostTotalTab({
         colId: 'selectedMonthSingle',
         width: 80,
         valueGetter: makeMonthValueGetter(MONTH_KEYS[selectedMonthNum - 1]),
-        valueFormatter: (p) =>
-          formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+        valueFormatter: withNegativeMark((p) =>
+          formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+        ),
         cellClassRules,
         cellStyle: (p) =>
           getDataCellStyle(p, false, 'month', MONTH_KEYS[selectedMonthNum - 1]),
@@ -1434,12 +1436,13 @@ export function PromotionCostTotalTab({
         width: 96,
         hide: !columnVisibility.cumulative,
         valueGetter: makeRangeValueGetter(cumulativeMonths),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatNumber(
             params.value,
             params.data?.isPercentage,
             params.data?.isDiffRow
-          ),
+          )
+        ),
         cellClassRules,
         // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
         cellClass: 'cell-right',
@@ -1469,12 +1472,13 @@ export function PromotionCostTotalTab({
         width: 96,
         hide: !columnVisibility.annual,
         valueGetter: makeRangeValueGetter(annualMonths),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatNumber(
             params.value,
             params.data?.isPercentage,
             params.data?.isDiffRow
-          ),
+          )
+        ),
         cellClassRules,
         cellStyle: (params) => getDataCellStyle(params, true, 'annual'),
       },
@@ -1485,12 +1489,13 @@ export function PromotionCostTotalTab({
         width: 92,
         hide: !columnVisibility.firstHalf,
         valueGetter: makeRangeValueGetter(firstHalfMonths),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatNumber(
             params.value,
             params.data?.isPercentage,
             params.data?.isDiffRow
-          ),
+          )
+        ),
         cellClassRules,
         cellStyle: (params) => getDataCellStyle(params, false, 'firstHalf'),
       },
@@ -1501,12 +1506,13 @@ export function PromotionCostTotalTab({
         width: 92,
         hide: !columnVisibility.secondHalf,
         valueGetter: makeRangeValueGetter(secondHalfMonths),
-        valueFormatter: (params) =>
+        valueFormatter: withNegativeMark((params) =>
           formatNumber(
             params.value,
             params.data?.isPercentage,
             params.data?.isDiffRow
-          ),
+          )
+        ),
         cellClassRules,
         cellStyle: (params) => getDataCellStyle(params, false, 'secondHalf'),
       },
@@ -1529,7 +1535,7 @@ export function PromotionCostTotalTab({
             width: 88,
             columnGroupShow: 'closed',
             valueGetter: () => null,
-            valueFormatter: () => '',
+            valueFormatter: withNegativeMark(() => ''),
             cellStyle: (p) => getDataCellStyle(p, true, 'yearTotal'),
           } as ColDef,
           {
@@ -1539,8 +1545,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.jan,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('jan'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'jan'),
           },
@@ -1551,8 +1558,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.feb,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('feb'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'feb'),
           },
@@ -1563,8 +1571,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.mar,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('mar'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'mar'),
           },
@@ -1575,8 +1584,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.apr,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('apr'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'apr'),
           },
@@ -1587,8 +1597,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.may,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('may'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'may'),
           },
@@ -1599,8 +1610,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.jun,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('jun'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'jun'),
           },
@@ -1611,8 +1623,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.jul,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('jul'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'jul'),
           },
@@ -1623,8 +1636,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.aug,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('aug'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'aug'),
           },
@@ -1635,8 +1649,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.sep,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('sep'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'sep'),
           },
@@ -1647,8 +1662,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.oct,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('oct'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'oct'),
           },
@@ -1659,8 +1675,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.nov,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('nov'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'nov'),
           },
@@ -1671,8 +1688,9 @@ export function PromotionCostTotalTab({
             hide: !columnVisibility.dec,
             columnGroupShow: 'open',
             valueGetter: makeMonthValueGetter('dec'),
-            valueFormatter: (p) =>
-              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow),
+            valueFormatter: withNegativeMark((p) =>
+              formatNumber(p.value, p.data?.isPercentage, p.data?.isDiffRow)
+            ),
             cellClassRules,
             cellStyle: (p) => getDataCellStyle(p, false, 'month', 'dec'),
           },

@@ -1,4 +1,5 @@
-// 支払詳細(自販機)：固定フッター（一覧へ戻る・次の伝票へ・支払無し・コメント・差戻し／承認／検印／引戻し／申請／保存）。
+// 支払詳細(自販機)：固定フッター（一覧へ戻る・次の伝票へ・コメント｜支払無し・差戻し／承認／検印／取戻し／申請／保存）。
+// 並びは UI/UX UX-167（フッター案1）：コメントは左のまとまりのボタン、支払無しは操作ボタンの先頭。
 // data-screen-footer は下ペインがこのバーの上へドックするための目印。
 
 import {
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 
 import type { ConfirmAction } from '@/features/payment/payment-detail-vending/paymentDetailVending.types';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import {
   NO_PAYMENT_TITLE,
@@ -21,19 +22,19 @@ import {
 } from '@/utils/payment/payment-detail/paymentFooterActions';
 
 interface PaymentDetailFooterProps {
-  // 承認・差戻し等のコメント
+  // 承認・差戻し等のコメント（入力は右ペインの上。入力があればボタンに印を出す）
   commentInput: string;
-  // コメントの入力
-  onCommentInputChange: (value: string) => void;
-  // コメント履歴（右ペイン）を開く（コメント欄の右の「履歴」ボタン。UI/UX UX-107）
+  // コメント（入力欄と履歴の右ペイン）を開く・閉じる（UI/UX UX-167）
   onOpenHistory: () => void;
+  // コメントの右ペインを開いているか
+  isHistoryOpen: boolean;
   // 支払無し（当月は支払が発生しない伝票）
   isNoPayment: boolean;
   // 支払無しの切替
   onToggleNoPayment: () => void;
   // 一覧へ戻る（確認ダイアログを開く）
   onBack: () => void;
-  // 申請／引戻し／承認／検印／差戻しの確認を開く
+  // 申請／取戻し／承認／検印／差戻しの確認を開く
   onConfirmAction: (action: Exclude<ConfirmAction, null>) => void;
   // 保存
   onSave: () => void;
@@ -45,8 +46,8 @@ interface PaymentDetailFooterProps {
 
 export function PaymentDetailFooter({
   commentInput,
-  onCommentInputChange,
   onOpenHistory,
+  isHistoryOpen,
   isNoPayment,
   onToggleNoPayment,
   onBack,
@@ -73,33 +74,28 @@ export function PaymentDetailFooter({
           {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
                 入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
           <NextSlipButton onClick={onNextSlip} />
+          {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+          <FooterCommentButton
+            hasDraft={commentInput.trim() !== ''}
+            isOpen={isHistoryOpen}
+            onClick={onOpenHistory}
+          />
         </div>
 
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-          {/* 支払無しとコメント欄の間は全角4文字分（4rem）あける */}
-          <div className="flex min-w-0 flex-1 items-center gap-16">
-            {/* 支払無し：当月は支払が発生しない伝票にする。理由は支払情報の備考へ書く
-                  （→ 20260724_第23回_共通 決定事項8）。 */}
-            <button
-              type="button"
-              onClick={onToggleNoPayment}
-              disabled={!actions.noPayment}
-              className="btn-action-base btn-action-outline"
-              aria-label={isNoPayment ? '支払無しを解除' : '支払無しにする'}
-              title={NO_PAYMENT_TITLE.note}
-            >
-              <Ban className="h-4 w-4" />
-              {isNoPayment ? '支払無しを解除' : '支払無し'}
-            </button>
-            {/* コメント欄（差戻し理由など） */}
-            <FooterCommentField
-              id="approval-comment"
-              value={commentInput}
-              onChange={onCommentInputChange}
-              disabled={!actions.comment}
-              onOpenHistory={onOpenHistory}
-            />
-          </div>
+          {/* 支払無し：当月は支払が発生しない伝票にする。理由は支払情報の備考へ書く
+                （→ 20260724_第23回_共通 決定事項8）。置き場所は操作ボタンの先頭（UI/UX UX-167） */}
+          <button
+            type="button"
+            onClick={onToggleNoPayment}
+            disabled={!actions.noPayment}
+            className="btn-action-base btn-action-outline"
+            aria-label={isNoPayment ? '支払無しを解除' : '支払無しにする'}
+            title={NO_PAYMENT_TITLE.note}
+          >
+            <Ban className="h-4 w-4" />
+            {isNoPayment ? '支払無しを解除' : '支払無し'}
+          </button>
           <button
             className="btn-action-base btn-action-red"
             onClick={() => onConfirmAction('reject')}
@@ -131,10 +127,10 @@ export function PaymentDetailFooter({
             className="btn-action-base btn-action-outline-blue"
             onClick={() => onConfirmAction('withdraw')}
             disabled={!actions.retrieve}
-            aria-label="引戻し"
+            aria-label="取戻し"
           >
             <CornerUpLeft className="h-4 w-4" />
-            引戻し
+            取戻し
           </button>
           <button
             className="btn-action-base btn-action-green"

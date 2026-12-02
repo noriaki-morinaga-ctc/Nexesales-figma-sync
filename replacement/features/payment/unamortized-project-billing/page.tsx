@@ -44,7 +44,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // フッターの支払確認ダイアログで扱うアクション種別（支払詳細(自販機)と同一＋取消）
 type ConfirmAction =
@@ -74,10 +76,10 @@ const CONFIRM_MESSAGE_MAP: Record<
     buttonClass: 'bg-green-500 hover:bg-green-600',
   },
   withdraw: {
-    title: '引戻しの確認',
-    description: '請求データを引戻しします。よろしいですか？',
-    toast: '引戻しが完了しました。',
-    button: '引戻し',
+    title: '取戻しの確認',
+    description: '請求データを取戻しします。よろしいですか？',
+    toast: '取戻しが完了しました。',
+    button: '取戻し',
     buttonClass:
       'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   },
@@ -845,7 +847,7 @@ export default function UnamortizedProjectBilling() {
             {/* フッターエリア（固定・支払詳細(自販機)と同一） */}
             <div className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-[75rem]">
               <div className="flex flex-wrap gap-3 justify-between">
-                <div>
+                <div className="flex flex-wrap gap-3">
                   <button
                     className="btn-action-base btn-action-outline"
                     onClick={() => setIsBackDialogOpen(true)}
@@ -854,18 +856,15 @@ export default function UnamortizedProjectBilling() {
                     <ArrowLeft className="h-4 w-4" />
                     一覧へ戻る
                   </button>
+                  {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+                  <FooterCommentButton
+                    hasDraft={commentInput.trim() !== ''}
+                    isOpen={showCommentHistoryPane}
+                    onClick={() => setShowCommentHistoryPane((prev) => !prev)}
+                  />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-                  {/* コメント欄（差戻しボタンの左・販売・経費計画申請承認を参考） */}
-                  <FooterCommentField
-                    id="approval-comment"
-                    value={commentInput}
-                    onChange={setCommentInput}
-                    onOpenHistory={() =>
-                      setShowCommentHistoryPane((prev) => !prev)
-                    }
-                  />
                   {/* 解約取消 */}
                   <button
                     className="btn-action-base btn-action-red"
@@ -894,10 +893,10 @@ export default function UnamortizedProjectBilling() {
                   <button
                     className="btn-action-base btn-action-outline-blue"
                     onClick={() => setConfirmAction('withdraw')}
-                    aria-label="引戻し"
+                    aria-label="取戻し"
                   >
                     <CornerUpLeft className="h-4 w-4" />
-                    引戻し
+                    取戻し
                   </button>
                   <button
                     className="btn-action-base btn-action-green"
@@ -930,6 +929,13 @@ export default function UnamortizedProjectBilling() {
         description=""
       >
         <div className="space-y-3">
+          {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
+          <CommentDraftField
+            userName={CURRENT_USER_NAME}
+            id="approval-comment"
+            value={commentInput}
+            onChange={setCommentInput}
+          />
           {COMMENT_HISTORY_DATA.map((item, index) => (
             <div
               key={index}
@@ -984,7 +990,7 @@ export default function UnamortizedProjectBilling() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 支払確認ダイアログ（申請／引戻し／承認／差戻し共通・支払詳細(自販機)と同一） */}
+      {/* 支払確認ダイアログ（申請／取戻し／承認／差戻し共通・支払詳細(自販機)と同一） */}
       <AlertDialog
         open={confirmAction !== null}
         onOpenChange={(open) => {

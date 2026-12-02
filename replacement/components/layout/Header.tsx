@@ -49,7 +49,7 @@ export const MENU_ITEMS = [
       },
       {
         id: 'plan-detail-vending',
-        label: '計画詳細',
+        label: '計画詳細(自販機)',
       },
       {
         id: 'annual-plan-creation',
@@ -137,7 +137,7 @@ export const MENU_ITEMS = [
     children: [
       {
         id: 'distribution-retailer-master',
-        label: '商流販売店マスタ',
+        label: '商流販売店関連マスタ',
       },
       {
         id: 'managed-product-list',
@@ -226,6 +226,14 @@ export const MENU_ITEMS = [
       {
         id: 'new-product-bulk-change-master',
         label: '新商品一括変更マスタ',
+      },
+      {
+        id: 'actual-cost-management-master',
+        label: '実原価管理マスタ',
+      },
+      {
+        id: 'distribution-retailer-conversion-master',
+        label: '商流販売店変換マスタ',
       },
     ],
   },

@@ -32,6 +32,7 @@ import {
   GRID_EMPTY_TEXT,
   RowActions,
   rowActionsColumnWidths,
+  withNegativeMark,
 } from '@/components/grid';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
@@ -73,11 +74,13 @@ import { toast } from 'sonner';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { insertRowsAfter } from '@/utils/common/addedRowOrder';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
 import {
   COMBO_CELL_EDITOR_POPUP,
   fixedListCellEditor,
 } from '@/components/ui/combo-cell-editor-col-def';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // 確認ダイアログで扱うアクション種別（支払申請承認に準拠）
 type ConfirmAction =
@@ -449,7 +452,7 @@ export default function LocationContractFeeList() {
 
   // 戻る確認ダイアログ
   const [isBackDialogOpen, setIsBackDialogOpen] = useState(false);
-  // 申請／引戻し／承認の確認ダイアログ
+  // 申請／取戻し／承認の確認ダイアログ
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   // フッターのコメント入力値（自販機販売計画表のフッターに準拠）
   const [commentInput, setCommentInput] = useState('');
@@ -654,7 +657,7 @@ export default function LocationContractFeeList() {
     navigate('payment-list');
   }, [navigate]);
 
-  // 申請／引戻し／承認の確認ダイアログのメッセージ
+  // 申請／取戻し／承認の確認ダイアログのメッセージ
   const confirmMessageMap: Record<
     Exclude<ConfirmAction, null>,
     {
@@ -687,11 +690,11 @@ export default function LocationContractFeeList() {
       buttonClass: 'bg-red-500 hover:bg-red-600',
     },
     withdrawPlan: {
-      title: '引戻しの確認',
+      title: '取戻しの確認',
       description:
-        '申請したロケ契約料（償却）データを引き戻します。よろしいですか？',
-      toast: 'データを引き戻しました。',
-      button: '引戻し',
+        '申請したロケ契約料（償却）データを取り戻します。よろしいですか？',
+      toast: 'データを取り戻しました。',
+      button: '取戻し',
       buttonClass:
         'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
     },
@@ -734,7 +737,9 @@ export default function LocationContractFeeList() {
           headerName: '管理区分',
           colId: 'managementCategoryCode',
           field: 'managementCategory',
-          valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: true,
           cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
@@ -749,7 +754,9 @@ export default function LocationContractFeeList() {
           headerName: '管理区分名称',
           colId: 'managementCategoryName',
           field: 'managementCategory',
-          valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: false,
           cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
         },
@@ -757,7 +764,9 @@ export default function LocationContractFeeList() {
           headerName: '管理コード',
           colId: 'managementCodeCode',
           field: 'managementCode',
-          valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: true,
           cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
@@ -772,7 +781,9 @@ export default function LocationContractFeeList() {
           headerName: '管理コード名称',
           colId: 'managementCodeName',
           field: 'managementCode',
-          valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: false,
           cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
         },
@@ -781,7 +792,7 @@ export default function LocationContractFeeList() {
           field: 'amount',
           ...GRID_NUMBER_TEXT_FILTER,
           // 金額はカンマ区切りで表示する（標準準拠）。
-          valueFormatter: formatAmountCell,
+          valueFormatter: withNegativeMark(formatAmountCell),
           // 分割済（分割元）・分割先の金額は編集不可にする
           editable: (params) =>
             !isReadOnlyRow(params.data) && !isSplitDoneRow(params.data),
@@ -827,7 +838,7 @@ export default function LocationContractFeeList() {
           cellEditor: DateMonthYearCellEditor,
           cellEditorPopup: true,
           // 日付は yyyy/MM/dd 形式で表示する（標準準拠）。
-          valueFormatter: formatDateCell,
+          valueFormatter: withNegativeMark(formatDateCell),
           cellStyle: { backgroundColor: EDITABLE_CELL_BG, textAlign: 'right' },
         },
         {
@@ -837,7 +848,7 @@ export default function LocationContractFeeList() {
           cellEditor: DateMonthYearCellEditor,
           cellEditorPopup: true,
           // 日付は yyyy/MM/dd 形式で表示する（標準準拠）。
-          valueFormatter: formatDateCell,
+          valueFormatter: withNegativeMark(formatDateCell),
           cellStyle: { backgroundColor: EDITABLE_CELL_BG, textAlign: 'right' },
         },
         {
@@ -847,14 +858,16 @@ export default function LocationContractFeeList() {
           cellEditor: DateMonthYearCellEditor,
           cellEditorPopup: true,
           // 日付は yyyy/MM/dd 形式で表示する（標準準拠）。
-          valueFormatter: formatDateCell,
+          valueFormatter: withNegativeMark(formatDateCell),
           cellStyle: { backgroundColor: EDITABLE_CELL_BG, textAlign: 'right' },
         },
         {
           headerName: '施策区分',
           colId: 'measureCategoryCode',
           field: 'measureCategory',
-          valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: true,
           cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
@@ -869,7 +882,9 @@ export default function LocationContractFeeList() {
           headerName: '施策区分名称',
           colId: 'measureCategoryName',
           field: 'measureCategory',
-          valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: false,
           cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
         },
@@ -877,7 +892,9 @@ export default function LocationContractFeeList() {
           headerName: '施策コード',
           colId: 'measureCodeCode',
           field: 'measureCode',
-          valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: true,
           cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
@@ -892,7 +909,9 @@ export default function LocationContractFeeList() {
           headerName: '施策コード名称',
           colId: 'measureCodeName',
           field: 'measureCode',
-          valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: false,
           cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
         },
@@ -900,7 +919,9 @@ export default function LocationContractFeeList() {
           headerName: 'CRMコード',
           colId: 'crmCodeCode',
           field: 'crmCode',
-          valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+          valueFormatter: withNegativeMark(
+            (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+          ),
           editable: true,
           cellEditor: SingleComboboxCellEditor,
           cellEditorParams: {
@@ -1226,6 +1247,13 @@ export default function LocationContractFeeList() {
           description=""
         >
           <div className="space-y-3">
+            {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
+            <CommentDraftField
+              userName={CURRENT_USER_NAME}
+              id="location-contract-comment"
+              value={commentInput}
+              onChange={setCommentInput}
+            />
             {COMMENT_HISTORY.map((item, index) => (
               <div
                 key={index}
@@ -1606,7 +1634,7 @@ export default function LocationContractFeeList() {
       {/* 固定フッター（計画詳細画面に準拠：高さ h-9 の btn-action-base。ルートで min-w-[75rem] 済みのため mt-4/min-w は付けない） */}
       <div className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10">
         <div className="flex flex-wrap gap-3 justify-between">
-          <div>
+          <div className="flex flex-wrap gap-3">
             {/* 一覧へ戻る（取消し系・白地グレー枠） */}
             <button
               className="btn-action-base btn-action-outline"
@@ -1616,14 +1644,14 @@ export default function LocationContractFeeList() {
               <ArrowLeft className="h-4 w-4" />
               一覧へ戻る
             </button>
+            {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
+            <FooterCommentButton
+              hasDraft={commentInput.trim() !== ''}
+              isOpen={showCommentHistoryPane}
+              onClick={() => setShowCommentHistoryPane((prev) => !prev)}
+            />
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-            <FooterCommentField
-              id="location-contract-comment"
-              value={commentInput}
-              onChange={setCommentInput}
-              onOpenHistory={() => setShowCommentHistoryPane(true)}
-            />
             {/* 差戻し（データ削除系・塗り赤） */}
             <button
               className="btn-action-base btn-action-red"
@@ -1642,14 +1670,14 @@ export default function LocationContractFeeList() {
               <Check className="h-4 w-4" />
               承認
             </button>
-            {/* 引戻し（承認ワークフロー系・塗り緑） */}
+            {/* 取戻し（承認ワークフロー系・塗り緑） */}
             <button
               className="btn-action-base btn-action-outline-blue"
               onClick={() => setConfirmAction('withdrawPlan')}
-              aria-label="引戻し"
+              aria-label="取戻し"
             >
               <CornerUpLeft className="h-4 w-4" />
-              引戻し
+              取戻し
             </button>
             {/* 申請（承認ワークフロー系・塗り緑） */}
             <button
@@ -1705,7 +1733,7 @@ export default function LocationContractFeeList() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 申請／引戻し／承認の確認ダイアログ（共通） */}
+      {/* 申請／取戻し／承認の確認ダイアログ（共通） */}
       <AlertDialog
         open={confirmAction !== null}
         onOpenChange={(open) => {

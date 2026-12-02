@@ -11,6 +11,7 @@ import {
   useGridColumnState,
   GRID_MONTH_TEXT_FILTER,
   COPY_ROW_COLUMN,
+  withNegativeMark,
 } from '@/components/grid';
 import { addMonths } from '@/utils/common/yearMonth';
 import type { NonProductExpenseData } from './NonProductExpensePane';
@@ -356,9 +357,11 @@ export function ReferenceTable({
       field: `${prefix}PlannedAmount`,
       width: 96,
       // 金額は整数表示だが、小数を持つ値が来ても3桁以上出さないよう小数点以下2桁で丸める。
-      valueFormatter: (params) =>
-        params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
-        '',
+      valueFormatter: withNegativeMark(
+        (params) =>
+          params.value?.toLocaleString('ja-JP', { maximumFractionDigits: 2 }) ||
+          ''
+      ),
       cellClass: 'cell-right',
     },
     {

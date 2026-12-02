@@ -22,11 +22,14 @@ import { Badge } from '@/components/ui/badge';
 import type { EdiMatchStatus, ProductData } from '@/types/salesPlanRetail';
 
 import {
+  EDI_BREAKDOWN_DESCRIPTION,
+  EDI_BREAKDOWN_LABEL,
   EDI_MARKER_LABELS,
   EDI_STATUS_DESCRIPTIONS,
   ediPriceDiffText,
   formatEdiPrice,
   isAddedByEdiRow,
+  isEdiBreakdownRow,
   isEdiPriceDifferent,
 } from './utilsEdiMatching';
 
@@ -51,7 +54,12 @@ const EDI_MARKER_BADGE_CLASS: Record<EdiMatchStatus, string> = {
   auto3: 'border-green-600 bg-white text-green-700',
   manual: 'border-violet-600 bg-white text-violet-700',
   added: 'border-red-600 bg-white text-red-700',
+  // 閾値＝オレンジ（計画納価の色塗りのアラートと同じ系統。補足8-6 図4-2〜4-4）
+  threshold: 'border-amber-600 bg-white text-amber-700',
 };
+
+// 内訳行のバッジ：グレー（表示だけの行。補足8-6 図4-3）
+const EDI_BREAKDOWN_BADGE_CLASS = 'border-gray-400 bg-white text-gray-600';
 
 const hasValue = (value: unknown): boolean => String(value ?? '').trim() !== '';
 
@@ -63,10 +71,10 @@ export const buildEdiMarkerColumn = (
 ): ColDef<ProductData> => ({
   headerName: 'EDI',
   colId: 'ediMarker',
-  // 手動の行はバッジと取消ボタンが並ぶ。localStorage に保存済みの狭い幅が復元されても
-  // 取消ボタンが見切れないよう、minWidth も同じ値にする。
-  width: 88,
-  minWidth: 88,
+  // 手動の行はバッジと取消ボタンが並ぶ。内訳の開閉の印（▶）の場所も全行で空く（バッジの左端をそろえるため）。
+  // localStorage に保存済みの狭い幅が復元されても取消ボタンが見切れないよう、minWidth も同じ値にする。
+  width: 120,
+  minWidth: 120,
   cellClass: 'cell-center',
   sortable: false,
   headerTooltip:
@@ -83,11 +91,13 @@ export const buildEdiMarkerColumn = (
   // 文言をセルの値にしてフィルタ・コピー・出力でも使えるようにする
   valueGetter: (params: ValueGetterParams<ProductData>) => {
     if (params.node?.rowPinned) return '';
+    if (isEdiBreakdownRow(params.data)) return EDI_BREAKDOWN_LABEL;
     const status = params.data?.ediMatchStatus;
     return status ? EDI_MARKER_LABELS[status] : '';
   },
   tooltipValueGetter: (params: ITooltipParams<ProductData>) => {
     if (params.node?.rowPinned || !params.data) return undefined;
+    if (isEdiBreakdownRow(params.data)) return EDI_BREAKDOWN_DESCRIPTION;
     if (isAddedByEdiRow(params.data)) {
       return (params.context as EdiMatchGridContext).addedRowHintOf(
         params.data
@@ -100,41 +110,67 @@ export const buildEdiMarkerColumn = (
     ...(baseCellStyle(params) || {}),
     ...copySourceLeftBorder(params.data?._copySource),
   }),
-  cellRenderer: (params: ICellRendererParams<ProductData>) => {
-    const row = params.data;
-    if (!row || params.node.rowPinned) return null;
-    const status = row.ediMatchStatus;
-    if (!status) return null;
-    const badge = (
-      <Badge variant="outline" className={EDI_MARKER_BADGE_CLASS[status]}>
-        {EDI_MARKER_LABELS[status]}
-      </Badge>
-    );
-    // 取消は保存するまで（保存前に突合した行だけ取消を出す）
-    if (status !== 'manual' || !row._ediMatchUnsaved) return badge;
-    return (
-      <span className="inline-flex items-center gap-1">
-        {badge}
-        <button
-          type="button"
-          onClick={() =>
-            (params.context as EdiMatchGridContext).onRequestCancelEdiMatch(row)
-          }
-          className="p-1 rounded transition-colors text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-          aria-label={`${row.summaryProduct}の突合を取消`}
-          title="突合を取消"
-        >
-          <Undo2 className="w-4 h-4" />
-        </button>
-      </span>
-    );
+  // 閾値内で反映した実販EDIの内訳行の開閉（公式の agGroupCellRenderer。treeData の子を持つ
+  // 閾値の行にだけ ▶／▼ が出る → 補足8-6 図4-3）。showRowGroup で開閉を受け持つ列にする
+  // （付けないと印が出ない）。バッジ・取消は innerRenderer で今までどおり出す。件数「(2)」は出さない。
+  showRowGroup: true,
+  cellRenderer: 'agGroupCellRenderer',
+  cellRendererParams: {
+    suppressCount: true,
+    innerRenderer: EdiMarkerCell,
   },
 });
 
+// 行頭マーカーのセルの中身：突合の状態のバッジ（内訳行は「内訳」）と、保存前に手動で突合した行の取消
+function EdiMarkerCell(params: ICellRendererParams<ProductData>) {
+  const row = params.data;
+  if (!row || params.node.rowPinned) return null;
+  if (isEdiBreakdownRow(row)) {
+    return (
+      <Badge variant="outline" className={EDI_BREAKDOWN_BADGE_CLASS}>
+        {EDI_BREAKDOWN_LABEL}
+      </Badge>
+    );
+  }
+  const status = row.ediMatchStatus;
+  if (!status) return null;
+  const badge = (
+    <Badge variant="outline" className={EDI_MARKER_BADGE_CLASS[status]}>
+      {EDI_MARKER_LABELS[status]}
+    </Badge>
+  );
+  // 取消は保存するまで（保存前に突合した行だけ取消を出す）
+  if (status !== 'manual' || !row._ediMatchUnsaved) return badge;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {badge}
+      <button
+        type="button"
+        onClick={() =>
+          (params.context as EdiMatchGridContext).onRequestCancelEdiMatch(row)
+        }
+        className="p-1 rounded transition-colors text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        aria-label={`${row.summaryProduct}の突合を取消`}
+        title="突合を取消"
+      >
+        <Undo2 className="w-4 h-4" />
+      </button>
+    </span>
+  );
+}
+
 // 突合できていないEDI納価のセルか（計画納価が空欄のまま実販EDIを反映した行＝追加の行など）。
 // 赤の塗りと、行ホバー中の文字の色（cell-edi-mismatch）で共通に使う。
+// 内訳行は計画納価を持たない表示だけの行のため除く（補足8-6 ④）。
 export const isEdiPriceMismatch = (row: ProductData | undefined): boolean =>
-  hasValue(row?.ediPrice) && !hasValue(row?.planPrice);
+  !isEdiBreakdownRow(row) &&
+  hasValue(row?.ediPrice) &&
+  !hasValue(row?.planPrice);
+
+// EDI納価のセルを赤の塗りにするか：計画納価と結び付いていない行（上）と、閾値内で反映した行
+// （計画納価と違うEDI納価を平均で出すため、補足8-6 図4-2〜4-4 のとおり赤で気づかせる）。
+export const isEdiPriceRedFill = (row: ProductData | undefined): boolean =>
+  isEdiPriceMismatch(row) || row?.ediMatchStatus === 'threshold';
 
 // EDI反映のセル（補足8-7 図1-1・1-2）：
 // ・計画納価が空欄のまま実販EDIを反映した行（追加の行）は、赤の塗りで計画納価と結び付いていないことを知らせる
@@ -146,7 +182,7 @@ export const ediPriceCellStyle =
     if (!base) return base;
     const row = params.data;
     if (!hasValue(row?.ediPrice)) return base;
-    if (isEdiPriceMismatch(row)) {
+    if (isEdiPriceRedFill(row)) {
       return {
         ...base,
         backgroundColor: GRID_COLORS.ediMismatchBg,

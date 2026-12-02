@@ -4,16 +4,16 @@ import type React from 'react';
 import { ReceiptText } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
-import { RequiredBadge } from '@/components/ui/required-badge';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
-import {
-  FORM_LABEL_CLASS,
-  FORM_ROW_DIVIDER_CLASS,
-} from '@/styles/commonStyles';
-import { valueOrEmpty } from '@/components/ui/empty-value';
+import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { joinCodeName } from '@/utils/common/nameCode';
 import { PAYMENT_DETAIL_STATUS } from '@/features/payment/payment-detail-unlinked/constants';
+import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 interface PaymentDetailPaneProps {
   // ヘッダの「根拠資料格納」ボタン押下時のハンドラ（拡売費ヘッダから移動）
@@ -73,22 +73,6 @@ export function PaymentDetailPane({
   // 計上年月（YYYY/MM 文字列。基本情報から移動・MonthYearPicker で選択）
   const [postingMonth, setPostingMonth] = useState(isNewRound ? '' : '2025/10');
 
-  // 参照専用項目（申請組織・申請者・申請日）の共通描画。
-  // 基本情報エリアと同じ体裁に揃える。
-  const renderLabelField = (label: string, value: React.ReactNode) => (
-    <div className="flex items-center gap-2">
-      <label
-        className={`${FORM_LABEL_CLASS} whitespace-nowrap w-36 text-right`}
-      >
-        {label}
-      </label>
-      <span className="h-8 flex items-center text-sm text-gray-900">
-        {/* 値が無いときはグレーの「-」（→ 05 値が空の項目・UX-068） */}
-        {valueOrEmpty(value)}
-      </span>
-    </div>
-  );
-
   return (
     // 支払情報エリア（支払詳細(その他)と同じ折り畳みカード）
     <CollapsibleCard
@@ -116,112 +100,96 @@ export function PaymentDetailPane({
       }
     >
       <div className="p-4">
-        {/* 1行目: 支払先 / ステータス（支払回数はカード上部へ移動） */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 支払先（単一選択・コード/名称で検索・2列分結合） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label
-              htmlFor="payment-destination"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              支払先
-              <RequiredBadge />
-            </label>
-            <div className="w-64">
-              <SingleCombobox
-                id="payment-destination"
-                ariaRequired
-                options={PAYMENT_DESTINATION_OPTIONS}
-                value={paymentDestination}
-                onChange={setPaymentDestination}
-                placeholder="コード または 名称で検索..."
-              />
-            </div>
-          </div>
-          {/* ステータス（支払先の右へ移動。コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107） */}
-          <div className="flex items-center gap-2 col-span-2">
-            <label className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right">
-              ステータス
-            </label>
-            <span className="h-8 flex items-center text-sm text-gray-900">
-              {PAYMENT_DETAIL_STATUS}
-            </span>
-          </div>
-        </div>
-
-        {/* 2行目: 発生日 / 計上年月 / 拡売費支払予定日 / 申請日 */}
-        <div className={`grid grid-cols-4 gap-3 ${FORM_ROW_DIVIDER_CLASS}`}>
-          {/* 発生日（カレンダー付） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="occurrence-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 text-right"
-            >
-              発生日
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="occurrence-date"
-                value={occurrenceDate}
-                onChange={setOccurrenceDate}
-                clearable
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {/* 計上年月（基本情報から移動・MonthYearPicker・必須） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="posting-month"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 flex items-center justify-end shrink-0"
-            >
-              計上年月
-              <RequiredBadge />
-            </label>
-            <div className="w-[9.375rem]">
-              <MonthYearPicker
-                id="posting-month"
-                value={postingMonth}
-                onChange={setPostingMonth}
-                required
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {/* 拡売費支払予定日（カレンダー付） */}
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="payment-schedule-date"
-              className="text-sm text-blue-900 whitespace-nowrap font-bold w-36 flex items-center justify-end shrink-0"
-            >
-              拡売費支払予定日
-              <RequiredBadge />
-            </label>
-            <div className="w-[9.375rem]">
-              <DateMonthYearPicker
-                id="payment-schedule-date"
-                value={paymentScheduleDate}
-                onChange={setPaymentScheduleDate}
-                required
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {renderLabelField('申請日', APPLICATION_DATE)}
-        </div>
-
-        {/* 3行目: 申請事業場 / 申請部署 / 申請末端組織 / 申請者（基本情報から移動）。
+        {/* 支払情報の項目（計画詳細と同じ5列で2行。Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
+            1行目: 支払先 / ステータス / 発生日 / 計上年月 / 拡売費支払予定日
+            2行目: 申請日 / 申請事業場 / 申請部署 / 申請末端組織 / 申請者（基本情報から移動）。
             申請部署はログインユーザーの部署が入り、申請したタイミングで確定する
             （→ 20260804_第26回 決定事項7・18）。 */}
-        <div className="grid grid-cols-4 gap-3">
-          {renderLabelField('申請事業場', APPLICANT_OFFICE)}
-          {renderLabelField('申請部署', APPLICANT_DEPT)}
-          {renderLabelField('申請末端組織', APPLICANT_TERMINAL_ORG)}
-          {renderLabelField('申請者', APPLICANT)}
-        </div>
+        <PaymentInfoFields
+          rows={[
+            [
+              {
+                // 支払先（単一選択・コード/名称で検索）
+                label: '支払先',
+                htmlFor: 'payment-destination',
+                required: true,
+                value: (
+                  <SingleCombobox
+                    id="payment-destination"
+                    className="w-full"
+                    ariaRequired
+                    options={PAYMENT_DESTINATION_OPTIONS}
+                    value={paymentDestination}
+                    onChange={setPaymentDestination}
+                    placeholder="コード または 名称で検索..."
+                  />
+                ),
+              },
+              // ステータス（コメント履歴はフッターのコメント欄の「履歴」から開く。UI/UX UX-107）
+              {
+                label: 'ステータス',
+                // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
+                value: (
+                  <StatusLabel
+                    status={PAYMENT_DETAIL_STATUS}
+                    config={PAYMENT_STATUS_ICONS}
+                  />
+                ),
+              },
+              {
+                // 発生日（カレンダー付）
+                label: '発生日',
+                htmlFor: 'occurrence-date',
+                value: (
+                  <DateMonthYearPicker
+                    id="occurrence-date"
+                    value={occurrenceDate}
+                    onChange={setOccurrenceDate}
+                    clearable
+                    className="w-full"
+                  />
+                ),
+              },
+              {
+                // 計上年月（基本情報から移動・MonthYearPicker・必須）
+                label: '計上年月',
+                htmlFor: 'posting-month',
+                required: true,
+                value: (
+                  <MonthYearPicker
+                    id="posting-month"
+                    value={postingMonth}
+                    onChange={setPostingMonth}
+                    required
+                    className="w-full"
+                  />
+                ),
+              },
+              {
+                // 拡売費支払予定日（カレンダー付）
+                label: '拡売費支払予定日',
+                htmlFor: 'payment-schedule-date',
+                required: true,
+                value: (
+                  <DateMonthYearPicker
+                    id="payment-schedule-date"
+                    value={paymentScheduleDate}
+                    onChange={setPaymentScheduleDate}
+                    required
+                    className="w-full"
+                  />
+                ),
+              },
+            ],
+            [
+              { label: '申請日', value: APPLICATION_DATE },
+              { label: '申請事業場', value: APPLICANT_OFFICE },
+              { label: '申請部署', value: APPLICANT_DEPT },
+              { label: '申請末端組織', value: APPLICANT_TERMINAL_ORG },
+              { label: '申請者', value: APPLICANT },
+            ],
+          ]}
+        />
       </div>
     </CollapsibleCard>
   );

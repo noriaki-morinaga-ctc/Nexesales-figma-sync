@@ -366,17 +366,26 @@ export function MultiCombobox({
                       <span className="mt-0.5">
                         <CheckMark state={selected ? "on" : "off"} />
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-gray-900">{opt.label}</span>
+                      {/* 名称は折り返さず「…」で省略し、マウスを乗せると全文を出す（UX-124・UX-166） */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="truncate text-gray-900"
+                            title={opt.label}
+                          >
+                            {opt.label}
+                          </span>
                           {opt.badge && (
-                            <span className="rounded bg-green-100 px-2 text-xs">
+                            <span className="shrink-0 rounded bg-green-100 px-2 text-xs">
                               {opt.badge}
                             </span>
                           )}
                         </div>
                         {hasSecondaryLine && opt.code && (
-                          <div className="text-xs text-gray-500">
+                          <div
+                            className="truncate text-xs text-gray-500"
+                            title={opt.code}
+                          >
                             {opt.code}
                           </div>
                         )}

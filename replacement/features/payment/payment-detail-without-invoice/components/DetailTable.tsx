@@ -36,6 +36,7 @@ import {
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   cellHoverCopyHandlers,
+  withNegativeMark,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { WITHOUT_INVOICE_DATA_SOURCE_COLUMNS } from '@/constants/dataSource';
@@ -43,7 +44,7 @@ import { createWithoutInvoiceEntryRows } from '@/mocks/payment/payment-detail-wi
 import { toEntryNumber as toNum } from '@/utils/payment/payment-detail/additionalEntryRules';
 import { computeWithoutInvoiceEntryBreakdown as computeEntryBreakdown } from '@/utils/payment/payment-detail/paymentBreakdownItems';
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
-import { PaymentAmountBreakdownTable } from '@/features/payment/shared/payment-detail/PaymentAmountBreakdownTable';
+import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-detail/CollapsibleBreakdownTable';
 import {
   useResizableHeight,
   ResizeHandle,
@@ -160,8 +161,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       }
     );
 
-    // カードの開閉状態（既定は展開。支払詳細(追加口請求書有)の追加口カードと同様）。
-    const [isCardOpen, setIsCardOpen] = useState(true);
+    // カードの開閉状態。追加口の明細が無い（支払対象が拡売費だけの）支払回は閉じて開く
+    // （支払詳細(追加口請求書有)の追加口カードと同じ。Figma 支払詳細(追加口請求書有) #3・UI/UX UX-181）。
+    const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
 
     // グリッドの縦幅（リサイズハンドルのドラッグで手動調整可能）。
     const GRID_MIN_HEIGHT = 240; // 縮めすぎ防止の下限
@@ -232,7 +234,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           field: 'capacity',
           ...GRID_NUMBER_TEXT_FILTER,
           width: 56,
-          valueFormatter: numFmt,
+          valueFormatter: withNegativeMark(numFmt),
           cellStyle: rightStyle,
         },
         {
@@ -244,7 +246,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'seihan',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 104,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -252,7 +254,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'planNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 72,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
           ],
@@ -267,7 +269,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addNet',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 128,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -275,7 +277,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payCases',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 64,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -283,7 +285,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payLoose',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 56,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -291,7 +293,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addUnit',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 112,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -299,7 +301,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'addAmount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 88,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
             {
@@ -307,7 +309,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               field: 'payAmount',
               ...GRID_NUMBER_TEXT_FILTER,
               width: 88,
-              valueFormatter: numFmt,
+              valueFormatter: withNegativeMark(numFmt),
               cellStyle: rightStyle,
             },
           ],
@@ -369,18 +371,16 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       >
         {/* 合計表（請求／支払／差額 × 合計・税率別・データ元別。請求書有の追加口カードと同じ形）。
               請求書を受領しないため請求・差額の行は「-」とする。 */}
-        <PaymentAmountBreakdownTable
+        {/* 開閉式（既定は閉じる）。閉じているときも支払の合計は出す（Figma #98・UX-171） */}
+        <CollapsibleBreakdownTable
           className="mb-4"
           ariaLabel="追加口の合計"
-          items={[
-            {
-              label: '合計',
-              breakdown,
-              isBillUnavailable: true,
-            },
-          ]}
+          item={{
+            label: '合計',
+            breakdown,
+            isBillUnavailable: true,
+          }}
           dataSourceColumns={WITHOUT_INVOICE_DATA_SOURCE_COLUMNS}
-          negativeFormat="minus"
         />
 
         {/* AG Grid（縦幅はリサイズハンドルで可変。JS動的値のため inline style 許容） */}

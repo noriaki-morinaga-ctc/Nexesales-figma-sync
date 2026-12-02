@@ -12,6 +12,7 @@ import {
   GRID_NUMBER_TEXT_FILTER,
   GRID_MONTH_TEXT_FILTER,
   COPY_ROW_COLUMN,
+  withNegativeMark,
 } from '@/components/grid';
 import {
   PLAN_DETAIL_DIGITS,
@@ -58,12 +59,13 @@ export function SimulationReferenceTable({
     ...GRID_NUMBER_TEXT_FILTER,
     width: m.width,
     cellClass: 'ag-cell-right',
-    valueFormatter:
+    valueFormatter: withNegativeMark(
       m.decimals === undefined
         ? formatEmptyAsDash
         : m.isPercent
           ? planRateFormatter(m.decimals)
-          : planAmountFormatter(m.decimals),
+          : planAmountFormatter(m.decimals)
+    ),
   });
 
   const columnDefs: (ColDef<ProductData> | ColGroupDef<ProductData>)[] =
@@ -101,10 +103,11 @@ export function SimulationReferenceTable({
           field: 'promotion',
           width: 144,
           cellClass: 'ag-cell-left',
-          valueFormatter: (params) =>
+          valueFormatter: withNegativeMark((params) =>
             params.data?.productCategory === '特殊商品'
               ? PROMOTION_NONE_LABEL
-              : formatEmptyAsDash(params),
+              : formatEmptyAsDash(params)
+          ),
         },
         {
           headerName: 'メタブランド',
@@ -184,7 +187,9 @@ export function SimulationReferenceTable({
           width: 80,
           cellClass: 'ag-cell-right',
           // 値入率＝小数第1位（％）
-          valueFormatter: planRateFormatter(PLAN_DETAIL_DIGITS.rate),
+          valueFormatter: withNegativeMark(
+            planRateFormatter(PLAN_DETAIL_DIGITS.rate)
+          ),
         },
         {
           headerName: '管理利益額',
@@ -193,7 +198,9 @@ export function SimulationReferenceTable({
           width: 96,
           cellClass: 'ag-cell-right',
           // 管理利益額＝整数
-          valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+          valueFormatter: withNegativeMark(
+            planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+          ),
         },
         {
           headerName: '管理利益率',
@@ -209,7 +216,9 @@ export function SimulationReferenceTable({
           width: 96,
           cellClass: 'ag-cell-right',
           // 売上高＝整数
-          valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+          valueFormatter: withNegativeMark(
+            planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+          ),
         },
         {
           headerName: '社外売上高',
@@ -218,7 +227,9 @@ export function SimulationReferenceTable({
           width: 96,
           cellClass: 'ag-cell-right',
           // 社外売上高＝整数
-          valueFormatter: planAmountFormatter(PLAN_DETAIL_DIGITS.amount),
+          valueFormatter: withNegativeMark(
+            planAmountFormatter(PLAN_DETAIL_DIGITS.amount)
+          ),
         },
         // 拡売費①②は表示しない（コピー実行時に空欄＝「ー」で取り込むため）
       ],

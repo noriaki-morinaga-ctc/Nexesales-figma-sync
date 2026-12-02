@@ -26,6 +26,8 @@ import {
   ChevronDown,
   Undo2,
 } from 'lucide-react';
+import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandCollapseHeaderDef';
+import { ExpandCollapseButton } from '@/components/shared/common/ExpandCollapseButton';
 
 import {
   GRID_DEFAULT_COL_DEF,
@@ -46,6 +48,10 @@ import {
   RowActions,
   rowActionsColumnWidths,
   cellHoverCopyHandlers,
+  withNegativeMark,
+  splitNoCellClassRules,
+  splitGroupRowClassRules,
+  redrawSplitRows,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
@@ -272,6 +278,16 @@ const RowMenuCellRenderer = (props: ICellRendererParams) => {
 // 枝番行（振替先行）の判定と、枝番行の No.「親No.-枝番」から親行の No. を取り出す関数。
 // 折りたたみ・コピーの採番で使う（支払詳細(追加口請求書有) の拡売費一覧と同方式）。
 const isBranchData = (row?: ExpenseRow) => row?.costSplit === '分割先';
+
+// 分割のまとまり（UI/UX UX-168）：No. 列の帯と「└」、開いているまとまりの上下の線。
+// 親行は「枝番を持つか」を表のコンテキスト（hasBranch〔No. で判定〕）で見る。
+const SPLIT_NO_CELL_CLASS_RULES = splitNoCellClassRules<ExpenseRow>(
+  (d, p) =>
+    !!d && !d.isGroup && !d.isTotal && !!p.context?.hasBranch?.(d.lineNo),
+  isBranchData
+);
+const SPLIT_GROUP_ROW_CLASS_RULES =
+  splitGroupRowClassRules<ExpenseRow>(isBranchData);
 const parentLineNoOfRow = (row: ExpenseRow): string | null => {
   const lineNo = String(row.lineNo ?? '');
   const dash = lineNo.lastIndexOf('-');
@@ -380,9 +396,8 @@ const branchInsertAt = (
   return insertAt;
 };
 
-// 折りたたみ機能列のヘッダー。枝番行（振替先行）であることを示す振替のアイコンを置き、
+// 折りたたみ機能列のヘッダー。「全展開」「折り畳み」のボタン（ExpandCollapseButton。UI/UX UX-159）を置き、
 // 押下で枝番行を一括開閉する（全て展開中なら全て折りたたみ、それ以外は全て展開）。
-// セル側の折りたたみボタンと同じ幅（w-5）にして縦位置を揃える。
 // 枝番行が1件もないときは非活性（灰）にする。
 const TransferBranchCollapseHeader = (props: IHeaderParams) => {
   // ヘッダーは生成時の params を保持し続けるため、params.context では古い関数を
@@ -392,23 +407,16 @@ const TransferBranchCollapseHeader = (props: IHeaderParams) => {
   const enabled = hasAnyBranch();
   const expanded = enabled && isAllBranchExpanded();
   const action = `振替先の枝番行を全て${expanded ? '折りたたむ' : '展開'}`;
+  // アイコンだけのボタンにせず「全展開」「折り畳み」の文字を出す（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）
   return (
     <div className="flex h-full w-full items-center justify-start">
-      <button
-        type="button"
+      <ExpandCollapseButton
+        isCompact
+        isExpanded={expanded}
         disabled={!enabled}
-        onClick={() => onToggleAllCollapse()}
-        className={`flex h-5 w-5 items-center justify-center rounded focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-          enabled
-            ? 'text-blue-600 hover:bg-gray-200'
-            : 'cursor-not-allowed text-gray-400'
-        }`}
-        aria-expanded={expanded}
-        aria-label={enabled ? action : '振替先の枝番行なし'}
+        onToggle={() => onToggleAllCollapse()}
         title={enabled ? action : '振替先の枝番行なし'}
-      >
-        <ArrowLeftRight className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };
@@ -1086,6 +1094,8 @@ export const NonProductExpensePane = forwardRef<
     });
     // ヘッダーのアイコン（一括開閉）も現在の開閉状態に合わせて描き替える。
     gridApiRef.current?.refreshHeader();
+    // 分割のまとまりの上下の線（親行の上・最後の枝番行の下）を開閉に合わせて付け直す（UX-168）
+    gridApiRef.current?.redrawRows();
   }, [expandedBranches]);
 
   // 枝番行の増減（振替処理・コピー・削除）に合わせて、
@@ -1474,7 +1484,7 @@ export const NonProductExpensePane = forwardRef<
         field: 'payAmount',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 96,
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellClass: RIGHT_CELL_CLASS,
         cellStyle: groupStyle,
       },
@@ -1682,8 +1692,9 @@ export const NonProductExpensePane = forwardRef<
         colId: 'measureClassCode',
         width: 88,
         valueGetter: (p: any) => p.data?.measureClass ?? '',
-        valueFormatter: (p: any) =>
-          campaignClassCode(p.value) || GRID_EMPTY_TEXT,
+        valueFormatter: withNegativeMark(
+          (p: any) => campaignClassCode(p.value) || GRID_EMPTY_TEXT
+        ),
         valueSetter: (p: any) => {
           setMeasureClass(p.data, String(p.newValue ?? ''));
           return true;
@@ -1800,9 +1811,9 @@ export const NonProductExpensePane = forwardRef<
         filter: false,
         resizable: false,
         editable: false,
-        width: 32,
-        minWidth: 32,
-        maxWidth: 32,
+        width: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        minWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
+        maxWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
         suppressAutoSize: true,
         cellRenderer: TransferBranchCollapseCellRenderer,
         cellStyle: widgetStyle,
@@ -1812,6 +1823,8 @@ export const NonProductExpensePane = forwardRef<
         field: 'lineNo',
         width: 56,
         cellClass: 'cell-left',
+        // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
+        cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
         cellStyle: groupStyle,
       },
       ...inheritedCols,
@@ -1833,7 +1846,7 @@ export const NonProductExpensePane = forwardRef<
           if (p.data?.isGroup || p.data?.isTotal) return '';
           return (toNum(p.data?.payAmount) ?? 0) - branchShareTotal(p.data);
         },
-        valueFormatter: intFmt,
+        valueFormatter: withNegativeMark(intFmt),
         cellClass: RIGHT_CELL_CLASS,
         cellStyle: branchCellStyle(isSplitDestRow),
         editable: isSplitDestRow,
@@ -2122,12 +2135,24 @@ export const NonProductExpensePane = forwardRef<
             isExternalFilterPresent={isExternalFilterPresent}
             doesExternalFilterPass={doesExternalFilterPass}
             context={gridContext}
+            // 開いている分割のまとまりの上下に太い線（親行の上・最後の枝番行の下。UX-168）
+            rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
             suppressMovableColumns={true}
             ensureDomOrder={true}
             // 列幅・並び順・ソートの永続化（→ 02 §7）。列幅は設計値を優先するため
             // 初回の自動フィット（autoSize）は行わない。
             {...gridColumnStateProps}
-            onRowDataUpdated={reveal.onRowDataUpdated}
+            onRowDataUpdated={(e) => {
+              // 枝番の増減で変わる分割のまとまりの線を付け直す（UX-168）。光らせより先に描き直す
+              redrawSplitRows<ExpenseRow>(
+                e.api,
+                (d) =>
+                  !!d &&
+                  (isBranchData(d) ||
+                    (!d.isGroup && !d.isTotal && hasBranchRow(d.lineNo)))
+              );
+              reveal.onRowDataUpdated(e);
+            }}
             statusBar={GRID_STATUS_BAR}
             {...GRID_BASE_PROPS}
           />

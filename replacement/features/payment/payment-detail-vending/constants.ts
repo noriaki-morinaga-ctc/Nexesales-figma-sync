@@ -1,10 +1,14 @@
 // 支払詳細(自販機)：画面の定数（確認の文言・列の ID・管理項目のマスタ・選択肢・セルの色・列の定義など）
 import { ColDef } from 'ag-grid-community';
+import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandCollapseHeaderDef';
 import {
   GRID_EMPTY_TEXT,
   GRID_COLORS,
   suppressEditNavKeys,
   type CellColorLegendItem,
+  withNegativeMark,
+  splitNoCellClassRules,
+  splitGroupRowClassRules,
 } from '@/components/grid';
 import { COST_BEARING_DEPT_MASTER } from '@/constants/costBearingDeptMaster';
 import { type SingleComboboxOption } from '@/components/ui/single-combobox';
@@ -12,6 +16,7 @@ import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-e
 import { DateMonthYearCellEditor } from '@/components/ui/date-month-year-cell-editor';
 import type {
   ConfirmAction,
+  ExpenseItemData,
   NavigationTarget,
 } from './paymentDetailVending.types';
 import {
@@ -54,10 +59,10 @@ export const CONFIRM_MESSAGE_MAP: Record<
     buttonClass: 'bg-green-500 hover:bg-green-600',
   },
   withdraw: {
-    title: '引戻しの確認',
-    description: '支払データを引戻しします。よろしいですか？',
-    toast: '引戻しが完了しました。',
-    button: '引戻し',
+    title: '取戻しの確認',
+    description: '支払データを取戻しします。よろしいですか？',
+    toast: '取戻しが完了しました。',
+    button: '取戻し',
     buttonClass:
       'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   },
@@ -499,8 +504,10 @@ export const COST_BEARING_DEPT_COMBO_OPTIONS =
 export const SALES_REP_COMBO_OPTIONS =
   SALES_REP_OPTIONS.map(toStoreComboOption);
 
-// 支払回数プルダウンの初期の選択肢（既存の回）。
-export const PAYMENT_ROUND_OPTIONS = ['1'];
+// 支払回数プルダウンの初期の選択肢（既存の回）。2〜9回目はサンプルの回（SAMPLE_ROUND_SETTINGS）。
+export const PAYMENT_ROUND_OPTIONS = Array.from({ length: 9 }, (_, i) =>
+  String(i + 1)
+);
 
 // セル背景は共通配色 GRID_COLORS に集約する（hex 直書きしない・→ 02 §10.1）。
 export const EDITABLE_CELL_BG = GRID_COLORS.editable; // 編集可：白
@@ -539,8 +546,9 @@ export const SPLIT_SOURCE_INFO_EXTRA_COLUMN_DEFS: ColDef[] = [
     colId: 'splitSourceOffice',
     field: 'splitSourceOffice',
     editable: false,
-    valueFormatter: (params) =>
-      nameWithoutCode(params.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (params) => nameWithoutCode(params.value) || GRID_EMPTY_TEXT
+    ),
     cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
   },
 ];
@@ -557,8 +565,18 @@ export const ID_COLUMN_DEF: ColDef = {
   minWidth: 56,
   suppressAutoSize: true,
   cellRenderer: IdCellRenderer,
+  // 分割のまとまり：左端の帯（分割元＝濃い青・分割先＝薄い青）と、分割先の「└」の字下げ（UX-168）
+  cellClassRules: splitNoCellClassRules<ExpenseItemData>(
+    (d) => d?.splitRole === 'source',
+    (d) => d?.splitRole === 'dest'
+  ),
   cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
 };
+
+// 開いている分割のまとまりの上下に太い線（分割元の上・最後の分割先の下。UX-168）。
+// 経費明細グリッドの rowClassRules に渡す。開閉のあとは api.redrawRows() で付け直す。
+export const SPLIT_GROUP_ROW_CLASS_RULES =
+  splitGroupRowClassRules<ExpenseItemData>((d) => d?.splitRole === 'dest');
 
 // 分割の開閉の列（No. の左。経費明細グリッドだけ）。手売りの支払詳細の拡売費の表と同じ形（→ UI/UX UX-088）。
 export const SPLIT_COLLAPSE_COLUMN_DEF: ColDef = {
@@ -572,9 +590,9 @@ export const SPLIT_COLLAPSE_COLUMN_DEF: ColDef = {
   resizable: false,
   editable: false,
   suppressMovable: true,
-  width: 32,
-  minWidth: 32,
-  maxWidth: 32,
+  width: EXPAND_COLLAPSE_COLUMN_WIDTH,
+  minWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
+  maxWidth: EXPAND_COLLAPSE_COLUMN_WIDTH,
   suppressAutoSize: true,
   cellRenderer: SplitCollapseCellRenderer,
   cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
@@ -646,7 +664,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '管理コード',
     colId: 'amortMgmtCodeCode',
     field: 'amortMgmtCode',
-    valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {
@@ -661,7 +681,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '管理コード名称',
     colId: 'amortMgmtCodeName',
     field: 'amortMgmtCode',
-    valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {
@@ -676,7 +698,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '施策区分',
     colId: 'amortMeasureCategoryCode',
     field: 'amortMeasureCategory',
-    valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {
@@ -692,7 +716,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '施策区分名称',
     colId: 'amortMeasureCategoryName',
     field: 'amortMeasureCategory',
-    valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {
@@ -708,7 +734,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '施策コード',
     colId: 'amortMeasureCodeCode',
     field: 'amortMeasureCode',
-    valueFormatter: (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryCode(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {
@@ -724,7 +752,9 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     headerName: '施策コード名称',
     colId: 'amortMeasureCodeName',
     field: 'amortMeasureCode',
-    valueFormatter: (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT,
+    valueFormatter: withNegativeMark(
+      (p) => splitCategoryName(p.value) || GRID_EMPTY_TEXT
+    ),
     editable: true,
     cellEditor: SingleComboboxCellEditor,
     cellEditorParams: {

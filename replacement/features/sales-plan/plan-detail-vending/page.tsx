@@ -82,6 +82,7 @@ import { FormulaGuideToggle } from '@/components/shared/common/FormulaGuideToggl
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // 値の全角「－」（比較対象なし等の目印として値に持つ）は、表示だけ半角「-」にそろえる
 // （画面設計標準 3.11。グレーは defaultColDef の cellClassRules 'cell-empty'）。
@@ -2447,11 +2448,11 @@ export default function PlanDetailVending() {
         </div>
       </div>
 
-      {/* 固定フッター（一覧へ戻る・コメント・差戻し／承認／引戻し／申請／保存） */}
+      {/* 固定フッター（一覧へ戻る・コメント・差戻し／承認／取戻し／申請／保存） */}
       <PlanDetailFooter
         commentInput={commentInput}
-        onCommentInputChange={setCommentInput}
         onOpenHistory={() => setIsCommentPanelOpen((v) => !v)}
+        isHistoryOpen={isCommentPanelOpen}
         onBack={() => setIsBackConfirmShown(true)}
       />
 
@@ -2460,6 +2461,12 @@ export default function PlanDetailVending() {
         open={isCommentPanelOpen}
         onClose={() => setIsCommentPanelOpen(false)}
         items={commentHistory}
+        draft={{
+          userName: CURRENT_USER_NAME,
+          id: 'approval-comment',
+          value: commentInput,
+          onChange: setCommentInput,
+        }}
       />
 
       {/* 戻る（画面移動）の確認: 入力中データの破棄を確認する */}

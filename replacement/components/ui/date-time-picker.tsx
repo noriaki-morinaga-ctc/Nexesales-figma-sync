@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { CALENDAR_WEEKDAYS, calendarWeekdayClass } from './date-month-year-picker';
 
 // ===== 年月日＋時分のピッカー（共通UI。クリックで自前パネル：カレンダー日付＋「時」「分」セレクト） =====
 // ネイティブ datetime-local の時刻ドロップダウンは中身のラベルを変えられず時分と分からないため、
@@ -15,7 +16,8 @@ const HH_LIST = Array.from({ length: 24 }, (_, i) =>
 );
 // 分は 15 分刻み（00/15/30/45）
 const MM_LIST = ['00', '15', '30', '45'];
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+// 曜日の見出しと色は年月日の部品と共通（UI/UX UX-151）
+const WEEKDAYS = CALENDAR_WEEKDAYS;
 // 日時マスクのテンプレート。数字が入る位置は英字（Y/M/D/H/m）、区切りは固定記号。全16文字。
 const DT_TEMPLATE = 'YYYY/MM/DD HH:mm';
 
@@ -457,13 +459,7 @@ export function DateTimePicker({
                 {WEEKDAYS.map((w, i) => (
                   <div
                     key={w}
-                    className={`w-8 text-center text-xs ${
-                      i === 0
-                        ? 'text-red-500'
-                        : i === 6
-                          ? 'text-blue-500'
-                          : 'text-gray-500'
-                    }`}
+                    className={`w-8 text-center text-xs ${calendarWeekdayClass(i)}`}
                   >
                     {w}
                   </div>

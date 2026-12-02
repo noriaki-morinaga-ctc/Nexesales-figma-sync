@@ -31,9 +31,12 @@ import {
   useGridColumnState,
   useChangedCells,
   withComparableCellValues,
+  withNegativeMark,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { FooterCommentField } from '@/components/shared/common/FooterCommentField';
+import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
+import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // AG Gridヘッダー用：必須列はヘッダー名の後ろに必須バッジ（RequiredBadge）を表示する。
 // 全ヘッダーで書式を統一する（左寄せ・折り返し表示で文字が見切れないようにする）。
@@ -120,6 +123,8 @@ export default function UnamortizedProjectBillingList() {
   const [isOpen, setIsOpen] = useState(true);
   // フッターのコメント入力値（自販機販売計画表のフッターに準拠）
   const [commentInput, setCommentInput] = useState('');
+  // コメントの右ペイン（入力欄だけ。この一覧には履歴が無い → UI/UX UX-167）
+  const [isCommentPaneShown, setIsCommentPaneShown] = useState(false);
   const [isSalesPlanOpen, setIsSalesPlanOpen] = useState(true);
 
   // 列の状態（幅・並び・表示）の保存（→ 02 §7「列状態の永続化」）。借方・貸方は同じ列定義でも別に保存する
@@ -246,8 +251,10 @@ export default function UnamortizedProjectBillingList() {
         },
         cellClass: isRight ? 'cell-right' : 'cell-left',
         // 金額はカンマ区切り、日付は yyyy/MM/dd 表示に整形する。
-        ...(isAmount ? { valueFormatter: formatAmountCell } : {}),
-        ...(isDate ? { valueFormatter: formatDateCell } : {}),
+        ...(isAmount
+          ? { valueFormatter: withNegativeMark(formatAmountCell) }
+          : {}),
+        ...(isDate ? { valueFormatter: withNegativeMark(formatDateCell) } : {}),
       };
     });
   }, []);
@@ -359,8 +366,12 @@ export default function UnamortizedProjectBillingList() {
         },
         cellClass: isRight ? 'cell-right' : 'cell-left',
         // 金額・数量・単価はカンマ区切り、日付は yyyy/MM/dd 表示に整形する。
-        ...(col.numeric ? { valueFormatter: formatAmountCell } : {}),
-        ...(col.date ? { valueFormatter: formatDateCell } : {}),
+        ...(col.numeric
+          ? { valueFormatter: withNegativeMark(formatAmountCell) }
+          : {}),
+        ...(col.date
+          ? { valueFormatter: withNegativeMark(formatDateCell) }
+          : {}),
       };
     });
   }, []);
@@ -742,7 +753,7 @@ export default function UnamortizedProjectBillingList() {
         className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
       >
         <div className="flex flex-wrap gap-3 justify-between">
-          <div>
+          <div className="flex flex-wrap gap-3">
             <button
               className="btn-action-base btn-action-outline"
               aria-label="戻る"
@@ -750,13 +761,14 @@ export default function UnamortizedProjectBillingList() {
               <X className="h-4 w-4" />
               戻る
             </button>
+            {/* コメント：入力欄の右ペインを開く（UI/UX UX-167） */}
+            <FooterCommentButton
+              hasDraft={commentInput.trim() !== ''}
+              isOpen={isCommentPaneShown}
+              onClick={() => setIsCommentPaneShown((prev) => !prev)}
+            />
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-            <FooterCommentField
-              id="billing-unbilled-comment"
-              value={commentInput}
-              onChange={setCommentInput}
-            />
             <button
               className="btn-action-base btn-action-red"
               aria-label="差戻し"
@@ -773,10 +785,10 @@ export default function UnamortizedProjectBillingList() {
             </button>
             <button
               className="btn-action-base btn-action-outline-blue"
-              aria-label="引戻し"
+              aria-label="取戻し"
             >
               <CornerUpLeft className="h-4 w-4" />
-              引戻し
+              取戻し
             </button>
             <button
               className="btn-action-base btn-action-green"
@@ -863,6 +875,20 @@ export default function UnamortizedProjectBillingList() {
           ))}
         </div>
       </BottomPane>
+
+      {/* 右ペイン：コメント（入力欄だけ。履歴は無い） */}
+      <CommentHistoryPane
+        open={isCommentPaneShown}
+        onClose={() => setIsCommentPaneShown(false)}
+        title="コメント"
+        items={[]}
+        draft={{
+          userName: CURRENT_USER_NAME,
+          id: 'billing-unbilled-comment',
+          value: commentInput,
+          onChange: setCommentInput,
+        }}
+      />
     </div>
   );
 }

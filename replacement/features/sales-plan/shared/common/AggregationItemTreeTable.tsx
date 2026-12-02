@@ -18,8 +18,6 @@ import type {
   GridApi,
 } from 'ag-grid-community';
 import {
-  Plus,
-  Minus,
   Calendar,
   TrendingUp,
   CalendarRange,
@@ -40,7 +38,9 @@ import {
   useGridColumnState,
 } from '@/components/grid';
 import { formulaTooltip } from '@/components/grid/gridCommon';
-import { ExpandCollapseButton } from './ExpandCollapseButton';
+import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
+import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
+import { useGridExpandAll } from '@/components/shared/common/useGridExpandAll';
 import type { AggregationView } from '@/types/aggregation';
 import {
   flattenAggregationTree,
@@ -299,6 +299,14 @@ export function AggregationItemTreeTable({
   const expandApiRef = useRef<GridApi | null>(null);
   // 「全展開」「折り畳み」のボタンへ渡すグリッド API（表示の切り替えに使うため state で持つ）
   const [expandApi, setExpandApi] = useState<GridApi | null>(null);
+  const expandAll = useGridExpandAll(expandApi);
+  // 表の左上（項目の列の見出し）の「全展開」「折り畳み」（UI/UX UX-148）。シミュレーションは行の一括開閉、
+  // それ以外は補助項目の表示切替（補助項目が無い表では出さない）
+  const expandHeaderStore = useExpandCollapseHeaderStore(
+    isSimulationView
+      ? { isExpanded: expandAll.isExpanded, onToggle: expandAll.onToggle }
+      : { isExpanded: allShown, onToggle: toggleAll, isHidden: !hasOptional }
+  );
   // 復元中の setExpanded で保存が走らないようにするフラグ。
   const restoringExpandRef = useRef(false);
   const expandStorageKey = expandStateKey
@@ -508,17 +516,20 @@ export function AggregationItemTreeTable({
       ...(opts.collapse ? { columnGroupShow: 'open' as const } : {}),
     });
     return [
-      {
-        headerName: '項目',
-        field: 'label',
-        colId: 'label',
-        width: 192,
-        // 中身は左寄せ（年間集計の項目の列と同じ ag-cell-left → 02 §6 セルの寄せ）。背景は薄い灰青
-        //（年間集計・拡売費集計の項目の列と同じ。UX-133）。ヘッダ色・罫線は共通テーマに準拠。
-        cellClass: 'ag-cell-left',
-        cellStyle: { backgroundColor: GRID_COLORS.aggItemBackground },
-        cellRenderer: AggregationTreeCell,
-      },
+      withExpandCollapseHeader<ColDef>(
+        {
+          headerName: '項目',
+          field: 'label',
+          colId: 'label',
+          width: 192,
+          // 中身は左寄せ（年間集計の項目の列と同じ ag-cell-left → 02 §6 セルの寄せ）。背景は薄い灰青
+          //（年間集計・拡売費集計の項目の列と同じ。UX-133）。ヘッダ色・罫線は共通テーマに準拠。
+          cellClass: 'ag-cell-left',
+          cellStyle: { backgroundColor: GRID_COLORS.aggItemBackground },
+          cellRenderer: AggregationTreeCell,
+        },
+        expandHeaderStore
+      ),
       valCol('計画/実績', 'plan'),
       {
         headerName: '予算',
@@ -539,7 +550,7 @@ export function AggregationItemTreeTable({
         ],
       },
     ];
-  }, [isSimulationView]);
+  }, [isSimulationView, expandHeaderStore]);
 
   const defaultColDef = useMemo(
     () => ({
@@ -608,30 +619,6 @@ ${note}`
               </button>
             );
           })}
-        </div>
-      )}
-      {/* シミュレーションは「全展開」「折り畳み」の切り替えボタンを左端に置く（年間計画集計と合わせる） */}
-      {isSimulationView && (
-        <div className="mb-2 flex justify-start">
-          <ExpandCollapseButton api={expandApi} />
-        </div>
-      )}
-      {/* 補助項目トグル（期間タブの下に配置） */}
-      {!isSimulationView && hasOptional && (
-        <div className="mb-2 flex justify-end">
-          <button
-            type="button"
-            onClick={toggleAll}
-            className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 hover:bg-gray-50"
-            aria-label={allShown ? '補助項目を隠す' : '補助項目を表示'}
-          >
-            {allShown ? (
-              <Minus className="h-4 w-4" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            {allShown ? '補助項目を隠す' : '補助項目を表示'}
-          </button>
         </div>
       )}
       <div style={{ height }} className="w-full">
