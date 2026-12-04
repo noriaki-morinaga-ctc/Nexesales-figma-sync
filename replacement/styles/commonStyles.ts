@@ -102,11 +102,13 @@ export const BASIC_INFO_WIDE_CELL_CLASS = 'col-span-2';
 export const SCREEN_TITLE_CLASS = 'text-lg font-bold text-gray-900';
 // カード（白地の箱）：白・角丸・枠 card-border・影 shadow-card（UI/UX分科会 決定事項21＝宮澤案。UX-031）。
 // 開閉するカードは CollapsibleCard（この定数を使う）。開閉しないカードを画面で組むときもこれを使う。
-// 支払詳細の選んでいる支払回の内容（支払情報から明細の終わりまで）を囲む枠。上の支払回数のタブ
-// （PaymentRoundBar）の選んでいる回とつながり、その回の内容が1つのまとまりだと分かるようにする
-// （UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案。左上はタブが付くため角を丸めない）。
+// 支払詳細の選んでいる支払回の内容（支払情報から明細の終わりまで）を囲む枠。上の支払回数のタブの
+// 白い帯（PaymentRoundBar）が枠の上の辺になり、その回の内容が1つのまとまりだと分かるようにする
+// （UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案）。
+// 線はカードと同じ細い灰色、背景は画面と同じ（青い線・薄い青の背景はやめた。UI/UX UX-187。Figma #19）。
+// 上の辺は帯の下の線を使うため付けない（border-t-0）。
 export const PAYMENT_ROUND_FRAME_CLASS =
-  'rounded-lg rounded-tl-none border-2 border-blue-600 bg-blue-50 p-3';
+  'rounded-b-lg border border-t-0 border-card-border p-3';
 export const CARD_CLASS =
   'bg-white rounded-lg border border-card-border shadow-card';
 // カード／セクションタイトル：1rem(16px) 太字 紺（brand-navy-900。UX-031）

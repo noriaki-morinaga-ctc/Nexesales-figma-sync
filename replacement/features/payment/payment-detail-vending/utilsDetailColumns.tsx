@@ -1,4 +1,4 @@
-// 支払詳細(自販機)：支払明細情報（経費明細・ロケ契約料前払金・他部門から分割/振替）のグリッドの列の定義。
+// 支払詳細(自販機)：支払明細情報（経費明細・ロケ契約料前払金）と、支払情報サマリの分割（IN）・振替（IN）のグリッドの列の定義。
 // 画面は useMemo（依存配列はこれまでどおり）からこの関数を呼ぶ。
 
 import { ColDef, ICellEditorParams } from 'ag-grid-community';
@@ -18,11 +18,15 @@ import {
 
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 
-import type { ExpenseItemData } from './paymentDetailVending.types';
+import type {
+  ExpenseItemData,
+  SplitFromOtherKind,
+} from './paymentDetailVending.types';
 import {
   SPLIT_INFO_COL_IDS,
   SPLIT_SOURCE_INFO_COL_IDS,
   SPLIT_FROM_OTHER_HEADER_OVERRIDES,
+  SPLIT_FROM_OTHER_HEADER_SUFFIXES,
   SPLIT_SOURCE_INFO_HIDDEN_COL_IDS,
   MANAGEMENT_CATEGORY_COMBO_OPTIONS,
   COMBO_CELL_EDITOR_PARAMS,
@@ -676,13 +680,26 @@ export const buildPrepaymentColumnDefs = (columnDefs: ColDef[]): ColDef[] => {
   ];
 };
 
-// 「他部門から分割/振替された経費明細」タブの列定義。経費明細の列を流用しつつ、
+// 支払情報サマリの「分割（IN）」「振替（IN）」タブの列定義（kind＝分割・振替。UI/UX UX-185）。経費明細の列を流用しつつ、
 // ・右端アクション列と請求書番号は非表示、参照専用のため全列を入力不可（グレー背景）
-// ・分割セット固有列は部署・営業担当者のみ残し、当タブ専用の支払No・支払回数・
-//   事業場を加えて第一階層「分割/振替元」でまとめ、グリッド右端に配置する
+// ・分割セット固有列は部署・営業担当者のみ残し、当タブ専用の日付・支払No・支払回数・
+//   事業場を加えて第一階層「分割元」「振替元」でまとめ、グリッド右端に配置する
 // ・分割案内はグループ対象外の単独列として摘要２の右に置く
-// ・項目名が異なる列は SPLIT_FROM_OTHER_HEADER_OVERRIDES で改称する
-export const buildSplitFromOtherColumnDefs = (columnDefs: ColDef[]) => {
+// ・項目名が異なる列は SPLIT_FROM_OTHER_HEADER_SUFFIXES（「分割金額」「振替日」など kind で変わる列）と
+//   SPLIT_FROM_OTHER_HEADER_OVERRIDES（kind で変わらない列）で改称する
+const splitFromOtherHeaderName = (
+  col: ColDef,
+  kind: SplitFromOtherKind
+): string | undefined => {
+  const key = col.colId ?? col.field ?? '';
+  const suffix = SPLIT_FROM_OTHER_HEADER_SUFFIXES[key];
+  return suffix ? `${kind}${suffix}` : SPLIT_FROM_OTHER_HEADER_OVERRIDES[key];
+};
+
+export const buildSplitFromOtherColumnDefs = (
+  columnDefs: ColDef[],
+  kind: SplitFromOtherKind
+) => {
   const excludedFields = ['actions', 'invoiceNumber'];
   const baseCols: ColDef[] = columnDefs
     .filter(
@@ -691,9 +708,8 @@ export const buildSplitFromOtherColumnDefs = (columnDefs: ColDef[]) => {
         !SPLIT_SOURCE_INFO_HIDDEN_COL_IDS.includes(col.colId ?? '')
     )
     .map((col) => {
-      const overriddenHeader =
-        SPLIT_FROM_OTHER_HEADER_OVERRIDES[col.colId ?? col.field ?? ''];
-      // 費用負担部署列は経費明細では自部門固定を表示するが、当タブでは分割/振替元の
+      const overriddenHeader = splitFromOtherHeaderName(col, kind);
+      // 費用負担部署列は経費明細では自部門固定を表示するが、当タブでは分割（振替）元の
       // 部署を表示するため、行の値をそのまま読む valueGetter に差し替える。
       const overriddenValueGetter =
         col.colId === 'splitDestDept'
@@ -714,11 +730,14 @@ export const buildSplitFromOtherColumnDefs = (columnDefs: ColDef[]) => {
         .filter((col) => col.colId !== 'splitDestGuide')
         .flatMap((col) => (col.field === 'note2' ? [col, guideCol] : [col]))
     : baseCols;
-  // 分割/振替元グループの子列順は groupColumnsByIds に渡す配列の並びで決まるため、
+  // 分割（振替）元グループの子列順は groupColumnsByIds に渡す配列の並びで決まるため、
   // SPLIT_SOURCE_INFO_COL_IDS の順に並べ替える（当タブ専用列も候補に含める）。
   const sourceInfoPool = [
     ...orderedCols,
-    ...SPLIT_SOURCE_INFO_EXTRA_COLUMN_DEFS,
+    ...SPLIT_SOURCE_INFO_EXTRA_COLUMN_DEFS.map((col) => {
+      const overriddenHeader = splitFromOtherHeaderName(col, kind);
+      return overriddenHeader ? { ...col, headerName: overriddenHeader } : col;
+    }),
   ];
   const sourceInfoCols = SPLIT_SOURCE_INFO_COL_IDS.map((colId) =>
     sourceInfoPool.find((col) => col.colId === colId)
@@ -745,6 +764,6 @@ export const buildSplitFromOtherColumnDefs = (columnDefs: ColDef[]) => {
   return groupColumnsByIds(
     withHeaderTooltips([noCol, ...finalCols]),
     SPLIT_SOURCE_INFO_COL_IDS,
-    '分割/振替元'
+    `${kind}元`
   );
 };

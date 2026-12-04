@@ -33,6 +33,7 @@ import {
   storeInputAvailability,
   type NoLinkPattern,
 } from '@/features/payment/payment-detail-unlinked/utils';
+import { SplitTransferMarks } from '@/features/payment/shared/payment-detail/PaymentStatusIcons';
 
 interface SearchPaneProps {
   onImport: () => void;
@@ -45,9 +46,13 @@ export const TARGET_MONTH = '2025年10月';
 // 参照専用の項目値（モック）。他の支払詳細画面と表記を揃える。
 // 支払引用追加（QuoteSelectionPane）の引用元の支払Noにも使うため export する。
 export const PAYMENT_STATEMENT_NO = 'C2400NTO5'; // 支払No
-// 申請側の組織（申請事業場・申請部署・申請末端組織・申請者）・申請日・分割・振替有無は
+// 申請側の組織（申請事業場・申請部署・申請末端組織・申請者）・申請日は
 // 支払回ごとの情報のため、支払情報エリア（PaymentDetailPane）へ移動した
 // （支払詳細(追加口請求書有)と同じ持ち方）。
+// 分割・振替有無（支払詳細(追加口請求書有)の基本情報と同じ項目）。
+// 本支払は拡売費に分割先の明細があるため分割済み。振替は発生していない。
+const IS_SPLIT = true;
+const IS_TRANSFER = false;
 
 // ラジオの選択肢（②③④）。
 const PATTERN_OPTIONS: { value: NoLinkPattern; id: string }[] = [
@@ -256,7 +261,7 @@ export function SearchPane(_props: SearchPaneProps) {
           </div>
         </div>
 
-        {/* 4行目: 対象年月 / 支払No。作成単位・商流販売店・組織が決まると計画が定まるため、
+        {/* 4行目: 対象年月 / 支払No / 分割・振替有無。作成単位・商流販売店・組織が決まると計画が定まるため、
               選択の流れに合わせて最後に配置する（レビュー指摘 2026/7/22）。
               計画書No は本画面で使わないため項目自体を置かない
               （→ 本コメントスレッド返信 渡邊 2026-08-04）。 */}
@@ -275,7 +280,13 @@ export function SearchPane(_props: SearchPaneProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2"></div>
+          {/* 分割・振替有無（支払詳細(追加口請求書有)と同じアイコン＋文字の表示 → UX-176） */}
+          <div className="flex items-center gap-2">
+            <label className={SEARCH_LABEL_CLASS}>分割・振替有無</label>
+            <div className={`flex-1 ${DISPLAY_VALUE_CLASS} px-2`}>
+              <SplitTransferMarks isSplit={IS_SPLIT} isTransfer={IS_TRANSFER} />
+            </div>
+          </div>
         </div>
       </div>
     </CollapsibleCard>

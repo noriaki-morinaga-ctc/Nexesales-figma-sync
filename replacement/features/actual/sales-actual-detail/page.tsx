@@ -15,6 +15,7 @@ import {
   GRID_DEFAULT_COL_DEF,
   formatEmptyAsDash,
   useGridColumnState,
+  useFitColumnsToGridWidth,
   GRID_NO_FILTER_COLUMN_TYPES,
   useChangedCells,
   withComparableCellValues,
@@ -402,11 +403,14 @@ export default function SalesActualDetail() {
   // 列状態（列幅・並び順・ソート・固定・表示）の localStorage 永続化（共通フック）。
   // 保存済み状態が無い初回のみ内容フィット（autoSizeStrategy）する。
   // 数式ガイドの refreshCells 用に onGridReady で API を保持する。
+  // 表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma 支払詳細(追加口請求書有) #17 → 02 §7）
+  const summaryFit = useFitColumnsToGridWidth();
   const gridColumnStateProps = useGridColumnState(
     'actualResultsRegistration.salesPlan.columnState.v1',
     {
       onGridReady: (params: any) => {
         gridApiRef.current = params.api;
+        summaryFit.onGridReady(params);
       },
     }
   );
@@ -1532,7 +1536,8 @@ export default function SalesActualDetail() {
             }
           >
             <div className="p-4">
-              <div className="sales-plan-grid overflow-x-auto w-full">
+              {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
+              <div className="sales-plan-grid w-full overflow-x-auto">
                 <style>{`
                     /* ヘッダー・データ行は共通テーマ(GRID_THEME / themeBalham)本来の
                        表示（背景・文字色・行/列罫線・縞模様・選択色・行ホバー色）を

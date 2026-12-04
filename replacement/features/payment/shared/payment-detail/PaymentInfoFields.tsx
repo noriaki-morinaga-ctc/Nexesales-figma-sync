@@ -3,8 +3,7 @@
 // 項目を2行に収める（Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
 // 「拡売費支払予定日」など 5.625rem に収まらない項目名があるため、項目名の列をその列で一番長い
 // 項目名の幅に合わせる並び（FIT_*。→ 05「ラベルが幅に収まらない画面」）にする。
-// 1列目の項目名だけは幅を PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS に固定し、上の支払回数の行
-// （PaymentRoundBar）の「支払回数」と縦にそろえる。
+// 1列目の項目名だけは幅を PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS に固定する。
 import type { ReactNode } from 'react';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { valueOrEmpty } from '@/components/ui/empty-value';
@@ -17,8 +16,8 @@ import {
   FORM_ROW_DIVIDER_CLASS,
 } from '@/styles/commonStyles';
 
-// 1列目の項目名の幅（支払回数の行の「支払回数」の項目名も同じ幅にして縦にそろえる）
-export const PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS = 'w-28';
+// 1列目の項目名の幅（支払先・請求方法など。支払回ごとに項目が変わっても1列目の幅を変えない）
+const PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS = 'w-28';
 // 行の残りいっぱいに広げる項目（項目名1トラック＋値9トラック。値には col-span-9 を付ける）
 const FULL_WIDTH_CELL_CLASS =
   'col-span-full grid grid-cols-subgrid items-center';

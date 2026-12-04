@@ -100,6 +100,7 @@ export {
   useFormulaSourceHighlight,
   useLinkedCellUndo,
 } from './gridHooks';
+export { useFitColumnsToGridWidth } from './useFitColumnsToGridWidth';
 export type {
   UseChangedCells,
   FormulaDef,

@@ -27,6 +27,7 @@ import {
   isEmptyCellDisplay,
   GRID_EMPTY_TEXT,
   useGridColumnState,
+  useFitColumnsToGridWidth,
   readSavedColumnState,
   saveGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
@@ -356,13 +357,17 @@ export default function PlanDetailVending() {
   // 列状態（列幅・列の表示/非表示）の保存／復元（共通フック）。
   // 初回表示のみ既定の列設定（全社設定）を onFirstDataRendered で適用するため、
   // フック側の自動列幅調整（autoSizeStrategy）は使わない。
+  // 販売計画・経費計画の表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma 支払詳細(追加口請求書有) #17 → 02 §7）。
+  // 既定のレイアウトと同じく、値に合わせて自動調整する（見出しは折り返す → skipHeader）
+  const salesPlanFit = useFitColumnsToGridWidth({ skipHeader: true });
+  const expensePlanFit = useFitColumnsToGridWidth({ skipHeader: true });
   const salesPlanColumnStateProps = useGridColumnState(
     SALES_PLAN_COLUMN_STATE_KEY,
-    { autoSize: false }
+    { autoSize: false, onGridReady: salesPlanFit.onGridReady }
   );
   const expensePlanColumnStateProps = useGridColumnState(
     EXPENSE_PLAN_COLUMN_STATE_KEY,
-    { autoSize: false }
+    { autoSize: false, onGridReady: expensePlanFit.onGridReady }
   );
 
   // 既定（全社設定）の列レイアウトを適用して保存する。
@@ -2214,7 +2219,8 @@ export default function PlanDetailVending() {
                   </div>
                 </div>
               </div>
-              <div className="sales-plan-grid" style={{ width: '100%' }}>
+              {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
+              <div className="sales-plan-grid w-full">
                 <style>{`
                   ${gridOverrideStyles('sales-plan-grid')}
                   /* ── 販売計画固有ルール ── */
@@ -2345,6 +2351,7 @@ export default function PlanDetailVending() {
               {/* 経費計画グリッド。行数が固定（経費項目＋データ種の区切り行）のため、
                   AG Grid 公式の domLayout="autoHeight" でグリッドの内容高さに合わせ、
                   カード下部に余白が出ないようにする（高さは指定しない）。 */}
+              {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
               <div className="expense-plan-grid w-full">
                 <style>{`
                   ${gridOverrideStyles('expense-plan-grid')}

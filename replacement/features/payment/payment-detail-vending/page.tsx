@@ -1,6 +1,6 @@
 // 支払詳細(自販機)：支払データの明細確認・編集と申請/承認操作を行う画面。
 // 構成は上から 基本情報カード → 管理項目別合計値 → 支払明細情報カード
-// （経費明細／ロケ契約料前払金の2グリッドをトグル切替）→ 他部門から分割/振替された経費明細。
+// （経費明細／ロケ契約料前払金の2グリッドをトグル切替）。支払情報サマリは 詳細｜分割（IN）｜振替（IN） を切り替える。
 // 明細行の分割ボタンで分割先行を追加し、経費明細グリッド上で直接編集する
 // （分割先行は No. 列の開閉ボタンで折り畳める）。
 import React, {
@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import {
   useGridColumnState,
+  useFitColumnsToGridWidth,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
   GRID_BASE_PROPS,
@@ -77,6 +78,7 @@ import type {
   ExpenseItemData,
   ExpenseSummaryData,
   PaymentRoundData,
+  SummaryView,
 } from './paymentDetailVending.types';
 import {
   CONFIRM_MESSAGE_MAP,
@@ -115,6 +117,7 @@ import {
   QUOTED_PAYMENT_SCHEDULE_DATE,
   QUOTE_SOURCE_BY_ROUND,
   SPLIT_FROM_OTHER_INITIAL_DATA,
+  TRANSFER_FROM_OTHER_INITIAL_DATA,
   INITIAL_ROUND,
 } from '@/mocks/payment/payment-detail-vending/paymentDetail';
 
@@ -282,11 +285,9 @@ export default function PaymentDetailVending() {
   const [isPaymentSanctionOpen, setIsPaymentSanctionOpen] = useState(true);
   const [isPaymentDetailOpen, setIsPaymentDetailOpen] = useState(true);
 
-  // 支払情報サマリカード内の表示切替（トグル）。
-  // 'summary'＝管理項目別合計値グリッド／'split-from-other'＝他部門から分割/振替された経費明細
-  const [summaryView, setSummaryView] = useState<
-    'summary' | 'split-from-other'
-  >('summary');
+  // 支払情報サマリカード内の表示切替（トグル）。手売りと同じ 詳細｜分割（IN）｜振替（IN）（UI/UX UX-185）。
+  // 詳細＝管理項目別合計値グリッド／分割・振替＝他部門から分割・振替を受けた経費明細
+  const [summaryView, setSummaryView] = useState<SummaryView>('詳細');
 
   // 管理項目別合計値グリッドの金額単位（円／千円）。金額列のみ千円換算する。
   // 金額の桁が大きいため既定は千円（支払詳細(追加口請求書有)の支払情報サマリと同じ）。
@@ -316,7 +317,7 @@ export default function PaymentDetailVending() {
     []
   );
 
-  // 支払情報サマリカード本体（タブ内グリッド）の高さ（px）。
+  // 支払情報サマリの分割（IN）・振替（IN）の表の高さ（px）。詳細（管理項目別合計値）は行の数に合わせる（UI/UX UX-188）。
   const summaryResize = useResizableHeight({
     defaultHeight: SUMMARY_CARD_DEFAULT_HEIGHT,
     minHeight: SUMMARY_CARD_MIN_HEIGHT,
@@ -1090,9 +1091,13 @@ export default function PaymentDetailVending() {
     })
   );
 
-  // 他部門から分割/振替された経費の合計金額
+  // 分割（IN）・振替（IN）の経費の合計金額
   const splitFromOtherSummaryItems = useMemo(
     () => buildTotalSummaryItems(SPLIT_FROM_OTHER_INITIAL_DATA),
+    []
+  );
+  const transferFromOtherSummaryItems = useMemo(
+    () => buildTotalSummaryItems(TRANSFER_FROM_OTHER_INITIAL_DATA),
     []
   );
 
@@ -1112,8 +1117,11 @@ export default function PaymentDetailVending() {
     []
   );
 
+  // 管理項目別合計値の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
+  const summaryFit = useFitColumnsToGridWidth();
   const summaryGridColumnStateProps = useGridColumnState(
-    'paymentApproval.expenseSummary.columnState.v2'
+    'paymentApproval.expenseSummary.columnState.v2',
+    { onGridReady: summaryFit.onGridReady }
   );
 
   // 経費明細グリッド：分割先固有列も本体列と同じ階層に並べる（2階層化しない）。
@@ -1184,21 +1192,41 @@ export default function PaymentDetailVending() {
     [summaryColumnDefs]
   );
 
-  // 「他部門から分割/振替された経費明細」タブの列定義。経費明細の列を流用しつつ、
-  // ・右端アクション列と請求書番号は非表示、参照専用のため全列を入力不可（グレー背景）
-  // ・分割セット固有列は部署・営業担当者のみ残し、当タブ専用の支払No・支払回数・
-  //   事業場を加えて第一階層「分割/振替元」でまとめ、グリッド右端に配置する
-  // ・分割案内はグループ対象外の単独列として摘要２の右に置く
-  // ・項目名が異なる列は SPLIT_FROM_OTHER_HEADER_OVERRIDES で改称する
+  // 「分割（IN）」「振替（IN）」タブの列定義。経費明細の列を流用しつつ、
+  // 参照専用・分割（振替）元の列のまとまり・列名（分割金額／振替金額など）を整える（→ buildSplitFromOtherColumnDefs）
   const splitFromOtherColumnDefsWithTooltip = useMemo(
-    () => buildSplitFromOtherColumnDefs(columnDefs),
+    () => buildSplitFromOtherColumnDefs(columnDefs, '分割'),
+    [columnDefs]
+  );
+  const transferFromOtherColumnDefsWithTooltip = useMemo(
+    () => buildSplitFromOtherColumnDefs(columnDefs, '振替'),
     [columnDefs]
   );
 
   // 当グリッドも経費明細の columnDefs を流用するため、そちらの列変更でも版番号を上げる。
+  // 分割（IN）・振替（IN）は別グリッドのため保存先も分ける（→ 02 §7 列状態の永続化）。
   const splitFromOtherGridColumnStateProps = useGridColumnState(
     'paymentApproval.splitFromOther.columnState.v23'
   );
+  const transferFromOtherGridColumnStateProps = useGridColumnState(
+    'paymentApproval.transferFromOther.columnState.v1'
+  );
+
+  // 分割（IN）・振替（IN）のうち、表示中のほうの表の中身
+  const fromOtherView =
+    summaryView === '振替'
+      ? {
+          rowData: TRANSFER_FROM_OTHER_INITIAL_DATA,
+          columnDefs: transferFromOtherColumnDefsWithTooltip,
+          columnStateProps: transferFromOtherGridColumnStateProps,
+          summaryItems: transferFromOtherSummaryItems,
+        }
+      : {
+          rowData: SPLIT_FROM_OTHER_INITIAL_DATA,
+          columnDefs: splitFromOtherColumnDefsWithTooltip,
+          columnStateProps: splitFromOtherGridColumnStateProps,
+          summaryItems: splitFromOtherSummaryItems,
+        };
 
   // ===== 各グリッドへ渡す context（編集グリッドのため参照を固定・→ 02 §7.1） =====
 
@@ -1239,7 +1267,7 @@ export default function PaymentDetailVending() {
         <BasicInfoCard onSalesPlanNoClick={handleSalesPlanNoClick} />
       </div>
 
-      {/* 明細エリア（管理項目別合計値・支払明細情報・他部門から分割/振替された経費明細）。
+      {/* 明細エリア（支払情報サマリ〔管理項目別合計値・分割（IN）・振替（IN）〕・支払明細情報）。
           行ハイライト色は GRID_COLORS を CSS変数で注入し、<style> 内の hex 直書きを避ける（→ 02 §10.1） */}
       <div
         className="w-full px-6 pt-0 pb-2"
@@ -1296,7 +1324,7 @@ export default function PaymentDetailVending() {
           }
         `}</style>
 
-        {/* 支払情報サマリカード：管理項目別合計値／他部門から分割/振替された経費明細をトグル切替する。 */}
+        {/* 支払情報サマリカード：詳細（管理項目別合計値）／分割（IN）／振替（IN）をトグル切替する（手売りと同じ・UI/UX UX-185）。 */}
         <CollapsibleCard
           title="支払情報サマリ"
           open={isSummaryOpen}
@@ -1308,19 +1336,24 @@ export default function PaymentDetailVending() {
               <SegmentToggle
                 ariaLabel="支払情報サマリの表示"
                 className="w-fit"
+                // 分割（IN）・振替（IN）には受けた明細の件数を出す（Figma 支払詳細(追加口請求書有) #58 梶田案・UX-168）
                 options={[
-                  { value: 'summary', label: '管理項目別合計値' },
+                  { value: '詳細', label: '詳細' },
                   {
-                    value: 'split-from-other',
-                    label: '他部門から分割/振替された経費明細',
-                    // 件数（Figma 支払詳細(追加口請求書有) #58 梶田案・UX-168）
+                    value: '分割',
+                    label: '分割（IN）',
                     count: SPLIT_FROM_OTHER_INITIAL_DATA.length,
+                  },
+                  {
+                    value: '振替',
+                    label: '振替（IN）',
+                    count: TRANSFER_FROM_OTHER_INITIAL_DATA.length,
                   },
                 ]}
                 value={summaryView}
                 onChange={setSummaryView}
               />
-              {summaryView === 'summary' && (
+              {summaryView === '詳細' && (
                 <>
                   <HeaderDivider />
                   <span className="text-sm text-blue-900 whitespace-nowrap font-bold">
@@ -1341,19 +1374,16 @@ export default function PaymentDetailVending() {
           }
         >
           <div className="w-full p-3">
-            {summaryView === 'summary' ? (
+            {summaryView === '詳細' ? (
               // 表示切替の両分岐とも Fragment のため、key が無いと React が同じ位置の
-              // <AgGridReact> を作り直さずに使い回してしまう。他部門から分割/振替された
+              // <AgGridReact> を作り直さずに使い回してしまう。分割（IN）・振替（IN）の
               // 経費明細で有効な getRowId（data.id）が管理項目別合計値へ持ち込まれると、
               // 合計値の行は id を持たず全行が同じ行IDになり最後の合計行しか残らない。
-              // key を分けてグリッドごと作り直す。
+              // key を分けてグリッドごと作り直す（分割（IN）と振替（IN）も列と保存先が違うので key を分ける）。
               <React.Fragment key="summary">
-                {/* 管理項目別合計値グリッド。
-                    高さはリサイズハンドルで調整した値（JS動的値のため inline style） */}
-                <div
-                  className="expense-summary-grid w-full"
-                  style={{ height: summaryResize.height }}
-                >
+                {/* 管理項目別合計値グリッド。列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、
+                    高さは行の数に合わせる（domLayout="autoHeight"。UI/UX UX-188） */}
+                <div className="expense-summary-grid w-full">
                   {/* 規約例外（集計表）：表示項目（管理区分）ごとの行が決まっている集計表（支払情報サマリ）のため、件数表示（statusBar）は付けない */}
                   <AgGridReact
                     className="grid-summary-table"
@@ -1374,6 +1404,7 @@ export default function PaymentDetailVending() {
                         isExpenseSectionRow(params.data),
                     }}
                     suppressMovableColumns={true}
+                    domLayout="autoHeight"
                     // 列状態（列幅）の保存／復元（共通フック）
                     {...summaryGridColumnStateProps}
                     // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
@@ -1382,7 +1413,7 @@ export default function PaymentDetailVending() {
                 </div>
               </React.Fragment>
             ) : (
-              <React.Fragment key="split-from-other">
+              <React.Fragment key={summaryView}>
                 {/* 合計金額サマリーバー（支払明細情報カードのサマリーバーとスタイルを揃える） */}
                 <div className="flex items-center gap-2 pb-2">
                   <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
@@ -1390,7 +1421,7 @@ export default function PaymentDetailVending() {
                       合計金額
                     </span>
                     <div className="flex items-stretch divide-x divide-gray-200">
-                      {splitFromOtherSummaryItems.map((item) => (
+                      {fromOtherView.summaryItems.map((item) => (
                         <div
                           key={item.label}
                           className="flex w-40 flex-col items-end px-3"
@@ -1417,14 +1448,14 @@ export default function PaymentDetailVending() {
                   style={{ height: summaryResize.height }}
                 >
                   <AgGridReact
-                    rowData={SPLIT_FROM_OTHER_INITIAL_DATA}
-                    columnDefs={splitFromOtherColumnDefsWithTooltip}
+                    rowData={fromOtherView.rowData}
+                    columnDefs={fromOtherView.columnDefs}
                     defaultColDef={GRID_DEFAULT_COL_DEF}
                     // 先頭の「No.」は列定義の番号の列で出す（→ buildSplitFromOtherColumnDefs）
                     getRowId={getRowId}
                     statusBar={GRID_STATUS_BAR}
                     // 列状態（列幅・並び順・ソート）の保存／復元（共通フック）
-                    {...splitFromOtherGridColumnStateProps}
+                    {...fromOtherView.columnStateProps}
                     // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
                     {...GRID_BASE_PROPS}
                   />
@@ -1433,11 +1464,14 @@ export default function PaymentDetailVending() {
             )}
           </div>
 
-          {/* リサイズハンドル：上下ドラッグでカード本体（表示中グリッド）の高さを調整する。
-              計画詳細(NET固定)＝ PlanAggregationPane と同じ共通部品を使う */}
-          <div className="relative h-2">
-            <ResizeHandle onMouseDown={summaryResize.handleMouseDown} />
-          </div>
+          {/* リサイズハンドル：上下ドラッグで分割（IN）・振替（IN）の表の高さを調整する。
+              計画詳細(NET固定)＝ PlanAggregationPane と同じ共通部品を使う。
+              詳細（管理項目別合計値）は行の数に高さを合わせるため付けない（UI/UX UX-188） */}
+          {summaryView !== '詳細' && (
+            <div className="relative h-2">
+              <ResizeHandle onMouseDown={summaryResize.handleMouseDown} />
+            </div>
+          )}
         </CollapsibleCard>
 
         {/* 支払明細エリア（支払情報サマリカードの下） */}

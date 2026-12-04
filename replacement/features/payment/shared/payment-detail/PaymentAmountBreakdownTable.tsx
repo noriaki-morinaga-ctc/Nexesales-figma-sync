@@ -153,7 +153,8 @@ export function PaymentAmountBreakdownTable({
   return (
     // 表が横に長い場合は、表だけを横スクロールさせる（Table のコンテナが overflow-x-auto）。
     <div className={className}>
-      <Table aria-label={ariaLabel} className="w-auto border-collapse">
+      {/* 表は置き場所の幅いっぱいに広げ、右に空きを作らない（UI/UX UX-188。Figma 支払詳細(追加口請求書有) #17） */}
+      <Table aria-label={ariaLabel} className="w-full border-collapse">
         {/* 列の区切り線（合計の左＝実線・右＝二重線、データ元別の左＝実線） */}
         <colgroup>
           <col />

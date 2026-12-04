@@ -75,10 +75,12 @@ export function BillingBasicInfoPane({
     );
 
   return (
+    // shrink-0：下の請求明細カード（fillParent・下限あり）に押されて、画面が低いときに縮んで項目が切れないようにする（→ 05）
     <CollapsibleCard
       title="基本情報"
       open={isBasicInfoOpen}
       onOpenChange={setIsBasicInfoOpen}
+      className="shrink-0"
     >
       <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目：データ種別 / 受付日時 / 入力状況（単独の項目）

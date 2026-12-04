@@ -781,7 +781,7 @@ export const SALES_REP_OPTIONS = [
   '5172735:キリン一郎',
 ];
 
-// 「他部門から分割/振替された経費」タブの初期データ（列構成は経費明細グリッドの列を流用する）。
+// 「分割（IN）」タブ（他部門から分割された経費明細）の初期データ（列構成は経費明細グリッドの列を流用する）。
 export const SPLIT_FROM_OTHER_INITIAL_DATA: ExpenseItemData[] = [
   {
     id: 'o1',
@@ -810,6 +810,15 @@ export const SPLIT_FROM_OTHER_INITIAL_DATA: ExpenseItemData[] = [
     note2: '',
   },
 ];
+
+// 「振替（IN）」タブの初期データ。分割（IN）と同じ内容を写し、摘要を振替にする
+// （グリッドを別々に持つため行データも別にし、一方の変更が他方へ波及しないようにする → UI/UX UX-185）。
+export const TRANSFER_FROM_OTHER_INITIAL_DATA: ExpenseItemData[] =
+  SPLIT_FROM_OTHER_INITIAL_DATA.map((row, index) => ({
+    ...row,
+    id: `t${index + 1}`,
+    note1: row.note1.replace('より分割', 'より振替'),
+  }));
 
 // 支払回数=1（初期表示）の内容。各 state の初期値と、回を戻したときの復元元に使う。
 export const INITIAL_ROUND: PaymentRoundData = {

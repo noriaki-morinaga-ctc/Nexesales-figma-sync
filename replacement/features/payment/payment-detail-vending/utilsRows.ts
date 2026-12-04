@@ -24,8 +24,8 @@ export const isSplitDestRow = (data?: { splitRole?: string }): boolean =>
   data?.splitRole === 'dest';
 
 // ===== 列グループ（2階層ヘッダー）の定義 =====
-// 経費明細グリッドは1階層。2階層化するのは「他部門から分割/振替された経費明細」タブの
-// 分割/振替元グループと、ロケ契約料前払金グリッドの償却情報／償却仕訳情報グループ。
+// 経費明細グリッドは1階層。2階層化するのは支払情報サマリの分割（IN）・振替（IN）タブの
+// 分割元・振替元グループと、ロケ契約料前払金グリッドの償却情報／償却仕訳情報グループ。
 
 // 指定 colId の列を headerName のグループ配下へまとめ、ヘッダーを2階層化する汎用ヘルパー。
 // 対象列は連続配置のため、最初の対象列の位置にグループを差し込み個々の列は取り除く。
@@ -122,7 +122,7 @@ export const sumExclTaxAmount = (data: ExpenseItemData[]): number =>
   data.reduce((sum, item) => sum + parseNumber(item.amount), 0);
 
 // 合計金額サマリーバーの表示項目（税抜合計＋税区分別の税抜金額合計）を生成する。
-// 支払明細情報カード／他部門から分割/振替された経費のサマリーバーで共用する。
+// 支払明細情報カード／分割（IN）・振替（IN）のサマリーバーで共用する。
 export const buildTotalSummaryItems = (data: ExpenseItemData[]) => {
   const exclTax = sumExclTaxAmount(data);
   const base10 = data

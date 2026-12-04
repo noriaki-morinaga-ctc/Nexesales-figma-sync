@@ -20,6 +20,7 @@ import {
   GRID_BASE_PROPS,
   gridFilterContextMenuItems,
   useGridColumnState,
+  useFitColumnsToGridWidth,
   GRID_NUMBER_TEXT_FILTER,
 } from '@/components/grid';
 import {
@@ -471,10 +472,11 @@ export function AggregationPane({
     onToggle: () => setIsFoldedShown((prev) => !prev),
   });
 
-  // カード本体（サマリ表）の縦幅。追加口一覧と同様にリサイズハンドルのドラッグで
+  // 分割（IN）・振替（IN）の一覧の縦幅。追加口一覧と同様にリサイズハンドルのドラッグで
   // 手動調整可能。JS動的値のため inline style を許容する。
+  // 詳細（サマリ表）は行の数に高さを合わせる（domLayout="autoHeight"）ため、この高さを使わない（UI/UX UX-188）。
   const GRID_MIN_HEIGHT = 200; // 縮めすぎ防止の下限
-  // 既定は「補助項目を隠した状態の8項目＋ヘッダー」が縦スクロールなしで収まる高さ。
+  // 既定の高さは、以前サマリ表（補助項目を隠した8項目＋ヘッダー）に合わせていた値のまま。
   const gridResize = useResizableHeight({
     defaultHeight: 350,
     minHeight: GRID_MIN_HEIGHT,
@@ -486,8 +488,11 @@ export function AggregationPane({
   // v2→v3：表示項目を行・情報の種類を列に置く構成へ組み替えた（→ ★支払画面集計修正）。
   // v3→v4：項目名「拡売費（NET未承認以外）」が収まるよう表示項目の列幅を広げた。
   // v4→v5：表示項目の見出しに「全展開」「折り畳み」を置くため、表示項目の列幅を広げた（UX-148）。
+  // サマリ表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
+  const summaryFit = useFitColumnsToGridWidth();
   const gridColumnStateProps = useGridColumnState(
-    '支払詳細B.支払情報サマリ.columnState.v5'
+    '支払詳細B.支払情報サマリ.columnState.v5',
+    { onGridReady: summaryFit.onGridReady }
   );
 
   // 表示単位を反映した全項目の値（補助項目を隠していても計算式の実値行に使うため全行分持つ）。
@@ -691,10 +696,8 @@ export function AggregationPane({
           </div>
         ) : (
           <div className="p-4">
-            <div
-              className="jbr-actual-bill-grid"
-              style={{ height: gridHeight, width: '100%' }}
-            >
+            {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
+            <div className="jbr-actual-bill-grid w-full">
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）、見出しの寄せは
                     grid.css の共通指定（左寄せ）に委譲。
                     項目名列の左寄せは共通クラス（ag-cell-left-pinned）に委譲する。 */}
@@ -710,20 +713,23 @@ export function AggregationPane({
                 getContextMenuItems={gridFilterContextMenuItems}
                 suppressMovableColumns={true}
                 ensureDomOrder={true}
+                domLayout="autoHeight"
                 {...GRID_BASE_PROPS}
                 {...gridColumnStateProps}
               />
             </div>
           </div>
         )}
-        {/* リサイズハンドル：上下ドラッグでカード本体の縦幅を手動調整する（追加口一覧と同様）。
-              詳細＝サマリ表／グラフ、分割・振替＝他部門一覧の各グリッドを可変にする。 */}
-        <div className="relative h-2">
-          <ResizeHandle
-            onMouseDown={gridResize.handleMouseDown}
-            ariaLabel="支払情報サマリの高さを変更"
-          />
-        </div>
+        {/* リサイズハンドル：上下ドラッグで分割（IN）・振替（IN）の一覧の縦幅を手動調整する（追加口一覧と同様）。
+              詳細（サマリ表）は行の数に高さを合わせるため付けない（UI/UX UX-188）。 */}
+        {summaryTab !== '詳細' && (
+          <div className="relative h-2">
+            <ResizeHandle
+              onMouseDown={gridResize.handleMouseDown}
+              ariaLabel="支払情報サマリの高さを変更"
+            />
+          </div>
+        )}
       </>
     </CollapsibleCard>
   );

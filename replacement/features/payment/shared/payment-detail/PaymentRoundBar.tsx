@@ -1,22 +1,21 @@
 // 支払詳細の「支払回数」の行（回ごとのタブ・支払回数追加・支払引用追加）。
 // 手売り（追加口請求書有・追加口請求書無・商流販売店紐づけなし・見積・見積入力）と自販機で共通（UI/UX UX-113 → 02 §10.4）。
-// 「支払回数」の項目名は、下の支払情報カードの項目名（支払先）と縦にそろえる（px-4＝カードの本文の余白。
-// 項目名の幅は支払情報の1列目と同じ PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS → PaymentInfoFields・UI/UX UX-179）。
 //
 // 支払回数はタブで切り替える（UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案）。
 // ・タブには「N回目」とステータス、その下に請求方法と支払金額を出す（渡された分だけ）
-// ・選んでいる回のタブは、下の枠（PAYMENT_ROUND_FRAME_CLASS）とつながる形にする
-// ・末尾の点線のタブ「支払回数追加」で回を足す。切替・追加の確認は今までどおり呼び出し側（usePaymentRounds）
-// ・回が多いときは折り返さず横にスクロールし（折り返すと選んだタブが枠から離れるため）、選んだ回のタブを見える位置へ送る
+// ・タブの並びは白い帯で、下の枠（PAYMENT_ROUND_FRAME_CLASS）の上の辺になる。帯は枠の左端から始め、
+//   「支払回数」の項目名は出さない（読み上げ用の名前だけ持つ）（UI/UX UX-186。Figma #18）
+// ・タブは枠の無い文字で、選んでいる回は文字を濃く太くし、下に黄色の線（shadow-nav-active＝
+//   ヘッダーのメニューの選択中と同じ線）を引く（Microsoft Lists のタブの形。UI/UX UX-187。Figma #19）
+// ・末尾の点線のボタン「支払回数追加」で回を足す。切替・追加の確認は今までどおり呼び出し側（usePaymentRounds）
+// ・回が多いときは折り返さず横にスクロールし、選んだ回のタブを見える位置へ送る
 
 import { useEffect, useRef } from 'react';
 import { Plus, Copy } from 'lucide-react';
-import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 
 import { PAYMENT_INFO_TOP_ATTR } from './scrollToPaymentInfo';
 import type { InputActivityIgnoreHandlers } from '@/components/ui/use-input-activity';
 import type { PaymentRoundSummary } from '@/types/paymentDetail';
-import { PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS } from './PaymentInfoFields';
 
 interface PaymentRoundBarProps {
   // 支払回数の選択肢
@@ -43,13 +42,12 @@ const statusChipClass = (status: string): string => {
   return 'border-gray-300 bg-gray-100 text-gray-700';
 };
 
-// タブの形。タブの並びは下の枠の上の線に 0.125rem 重ね（-mb-0.5）、選んでいる回のタブは
-// 枠と同じ青・背景で線を覆ってつなげる。ほかのタブは mb-0.5 で浮かせ、枠の線を見せる。
+// タブの形（枠なしの文字。UI/UX UX-187）。選んでいる回は文字を濃く太くし、下端に黄色の線
+// （shadow-nav-active＝inset で下へ 0.125rem の brand-gold）を引く。ほかの回は灰色の文字で、乗せると薄い灰色の背景。
 const TAB_BASE_CLASS =
-  'flex shrink-0 flex-col items-start gap-1 rounded-t-xl border-2 border-b-0 px-3 pt-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none focus-visible:ring-inset';
-const TAB_ACTIVE_CLASS = 'border-blue-600 bg-blue-50 pb-2.5 text-gray-900';
-const TAB_INACTIVE_CLASS =
-  'mb-0.5 border-gray-300 bg-gray-50 pb-2 text-gray-700 hover:border-blue-300';
+  'flex shrink-0 flex-col items-start gap-1 px-3 pt-2 pb-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none focus-visible:ring-inset';
+const TAB_ACTIVE_CLASS = 'font-bold text-gray-900 shadow-nav-active';
+const TAB_INACTIVE_CLASS = 'font-medium text-gray-600 hover:bg-gray-50';
 
 export function PaymentRoundBar({
   roundOptions,
@@ -71,22 +69,17 @@ export function PaymentRoundBar({
   return (
     <div
       // scroll-mt-2：引用の後に画面の上へ送るとき（scrollToPaymentInfo）、上端に少し余白を残す
-      // pl-7.5：項目名を、下の枠（p-3＋線）の中のカードの「支払先」と縦にそろえる
-      className="flex scroll-mt-2 items-end gap-x-2 pt-2 pr-4 pl-7.5"
+      // 白い帯＝下の枠（PAYMENT_ROUND_FRAME_CLASS）の上の辺。枠と同じ灰色の線で、下の線が枠との境目になる
+      className="flex scroll-mt-2 items-stretch gap-x-2 rounded-t-lg border border-card-border bg-white pr-3"
       {...{ [PAYMENT_INFO_TOP_ATTR]: true }}
       {...inputIgnoreHandlers}
     >
-      <span
-        id="invoice-count-label"
-        className={`${FORM_LABEL_CLASS} mb-3 ${PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS} shrink-0 text-right whitespace-nowrap`}
-      >
-        支払回数
-      </span>
-      {/* 回ごとのタブ（選ぶと、確認のうえその回の保存内容へ表示を切り替える） */}
+      {/* 回ごとのタブ（選ぶと、確認のうえその回の保存内容へ表示を切り替える）。
+          項目名「支払回数」は画面に出さず、読み上げ用の名前にだけ持つ（UI/UX UX-186） */}
       <div
         role="tablist"
-        aria-labelledby="invoice-count-label"
-        className="relative z-10 -mb-0.5 flex min-w-0 items-end gap-1 overflow-x-auto"
+        aria-label="支払回数"
+        className="flex min-w-0 items-stretch overflow-x-auto"
       >
         {roundOptions.map((round) => {
           const isActive = round === invoiceCount;
@@ -104,7 +97,7 @@ export function PaymentRoundBar({
               className={`${TAB_BASE_CLASS} ${isActive ? TAB_ACTIVE_CLASS : TAB_INACTIVE_CLASS}`}
               onClick={() => onSelectRound(round)}
             >
-              <span className="flex items-center gap-1.5 text-sm font-bold">
+              <span className="flex items-center gap-1.5 text-sm">
                 {round}回目
                 {summary?.status && (
                   <span
@@ -115,7 +108,7 @@ export function PaymentRoundBar({
                 )}
               </span>
               {hasSecondLine && (
-                <span className="flex items-center gap-1 text-xs whitespace-nowrap text-gray-500">
+                <span className="flex items-center gap-1 text-xs font-normal whitespace-nowrap text-gray-500">
                   {summary?.billingMethods?.map((method) => (
                     <span
                       key={method}
@@ -135,10 +128,10 @@ export function PaymentRoundBar({
           );
         })}
       </div>
-      {/* 支払回数追加（タブの並びの末尾の点線のタブ） */}
+      {/* 支払回数追加（タブの並びの末尾の点線のボタン） */}
       <button
         type="button"
-        className="mb-2 ml-1 inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-blue-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
+        className="ml-1 inline-flex self-center shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-blue-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
         onClick={onAddRound}
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -148,7 +141,7 @@ export function PaymentRoundBar({
       {onQuotePaymentInfo && (
         <button
           type="button"
-          className="btn-toolbar-outline mb-2 ml-4 shrink-0"
+          className="btn-toolbar-outline ml-4 shrink-0 self-center"
           onClick={onQuotePaymentInfo}
           aria-label="支払引用追加"
         >

@@ -13,6 +13,14 @@ export type ConfirmAction =
 // 同じダイアログを使い回すため、遷移先の画面IDと確認文言をまとめて持つ。
 export type NavigationTarget = 'paymentList' | 'planDetail';
 
+// 支払情報サマリの表示の切替（詳細｜分割（IN）｜振替（IN）。手売りと同じ → UI/UX UX-185）。
+// 詳細＝管理項目別合計値／分割・振替＝他部門から分割・振替を受けた経費明細
+export type SummaryView = '詳細' | SplitFromOtherKind;
+
+// 受けた明細を出す側（分割（IN）・振替（IN））。値は列名の頭に付ける語
+// （分割金額・分割日・分割元／振替金額・振替日・振替元）にも使う。
+export type SplitFromOtherKind = '分割' | '振替';
+
 // 経費項目一覧の1明細を表す型
 export interface ExpenseItemData {
   id: string; // 内部識別子
@@ -35,10 +43,10 @@ export interface ExpenseItemData {
   // 販売店。分割先行は分割先の店、分割元・通常行は基本情報の値（入力不可）。
   splitDestName?: string;
   splitDestDept?: string; // 分割先の費用負担部署（分割先行のみ）
-  splitSourceDate?: string; // 分割/振替日（「他部門から分割/振替された経費明細」タブ専用）
-  splitSourcePaymentNo?: string; // 分割/振替元の支払No（「他部門から分割/振替された経費明細」タブ専用）
-  splitSourcePaymentRound?: string; // 分割/振替元の支払回数（「他部門から分割/振替された経費明細」タブ専用）
-  splitSourceOffice?: string; // 分割/振替元の事業場（「他部門から分割/振替された経費明細」タブ専用）
+  splitSourceDate?: string; // 分割（振替）日（支払情報サマリの分割（IN）・振替（IN）タブ専用）
+  splitSourcePaymentNo?: string; // 分割（振替）元の支払No（同上）
+  splitSourcePaymentRound?: string; // 分割（振替）元の支払回数（同上）
+  splitSourceOffice?: string; // 分割（振替）元の事業場（同上）
   splitAmount?: string; // 負担金額（分割先行のみ）。支払金額(amount)とは別枠で保持する
   // 分割先行が本体項目とは別枠で保持する値。明細グリッドでは本体と同じ列で入力し、
   // 行の役割に応じて保持先だけを切り替える（dualFieldValue／dualFieldSetter）。
@@ -70,7 +78,7 @@ export interface ExpenseSummaryData {
   expenseItem: string; // 管理区分名称（＝経費項目名。集計の突き合わせキーも兼ねる）
   amount: string; // 支払合計 (円)
   chargeTo: string; // 他部門へ (円)（費用負担部署が自部門以外の支払金額＋分割金額）
-  chargeFrom: string; // 他部門から (円)（他部門から分割/振替された金額）
+  chargeFrom: string; // 他部門から (円)（他部門から分割・振替を受けた金額＝分割（IN）・振替（IN）の合計）
   monthlyTotal: string; // 負担額合計 (円)（支払合計 − 他部門へ ＋ 他部門から）
   yearOverYear: string; // 前年比
   planAmount: string; // 計画金額

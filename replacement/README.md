@@ -1,34 +1,40 @@
-# Figma Make 取り込み用（main 2d1d162c 時点の src 一式）
+# Figma Make 取り込み用（main 45be48fb 時点の src 一式）
 
-前回の取り込み（main 895601d2）から 254 ファイルが変わりました（追加 94・削除 2・変更 159。移動 1 を含む）。
-削除したファイルがあるため、フォルダーごと完全置換してください。また、パッケージが 1 つ増えています。
+前回の取り込み（main 2d1d162c）から 21 ファイルが変わりました（追加 1・変更 20）。
+削除したファイルとパッケージの追加はありません。変わったファイルだけ置き換えてください。
 
 Figma Make への指示：
 
-1. 次のパッケージを追加してください（バージョンはこのとおり）。
-   - pdfjs-dist 4.10.38
+GitHub の Nexesales-figma-sync リポジトリ（main ブランチ）の replacement/ にある次の 21 ファイルで、
+src の同じ場所のファイルを置き換えてください（「追加」は新しく作ってください）。ほかのファイルは変えないでください。
+作業途中のエラーは無視してください。
 
-2. GitHub の Nexesales-figma-sync リポジトリ（main ブランチ）にある次のフォルダー・ファイルで、src の同じ名前のものを置き換えてください。
-   対象フォルダーは完全置換（中にあるファイルをすべて消してから入れ直す）し、作業途中のエラーは無視してください。
+| 種類 | 取り込み元 | 置き換え先 |
+|---|---|---|
+| 変更 | replacement/components/grid/index.ts | src/components/grid/index.ts |
+| 追加 | replacement/components/grid/useFitColumnsToGridWidth.ts | src/components/grid/useFitColumnsToGridWidth.ts |
+| 変更 | replacement/features/actual/sales-actual-detail/page.tsx | src/features/actual/sales-actual-detail/page.tsx |
+| 変更 | replacement/features/payment/payment-detail-unlinked/components/AggregationPane.tsx | src/features/payment/payment-detail-unlinked/components/AggregationPane.tsx |
+| 変更 | replacement/features/payment/payment-detail-unlinked/components/SearchPane.tsx | src/features/payment/payment-detail-unlinked/components/SearchPane.tsx |
+| 変更 | replacement/features/payment/payment-detail-vending/constants.ts | src/features/payment/payment-detail-vending/constants.ts |
+| 変更 | replacement/features/payment/payment-detail-vending/page.tsx | src/features/payment/payment-detail-vending/page.tsx |
+| 変更 | replacement/features/payment/payment-detail-vending/paymentDetailVending.types.ts | src/features/payment/payment-detail-vending/paymentDetailVending.types.ts |
+| 変更 | replacement/features/payment/payment-detail-vending/utilsDetailColumns.tsx | src/features/payment/payment-detail-vending/utilsDetailColumns.tsx |
+| 変更 | replacement/features/payment/payment-detail-vending/utilsRows.ts | src/features/payment/payment-detail-vending/utilsRows.ts |
+| 変更 | replacement/features/payment/payment-detail-vending/utilsSummary.tsx | src/features/payment/payment-detail-vending/utilsSummary.tsx |
+| 変更 | replacement/features/payment/payment-detail-with-invoice/components/AggregationPane.tsx | src/features/payment/payment-detail-with-invoice/components/AggregationPane.tsx |
+| 変更 | replacement/features/payment/payment-detail-without-invoice/components/AggregationPane.tsx | src/features/payment/payment-detail-without-invoice/components/AggregationPane.tsx |
+| 変更 | replacement/features/payment/shared/billing/BillingBasicInfoPane.tsx | src/features/payment/shared/billing/BillingBasicInfoPane.tsx |
+| 変更 | replacement/features/payment/shared/payment-detail/PaymentAmountBreakdownTable.tsx | src/features/payment/shared/payment-detail/PaymentAmountBreakdownTable.tsx |
+| 変更 | replacement/features/payment/shared/payment-detail/PaymentInfoFields.tsx | src/features/payment/shared/payment-detail/PaymentInfoFields.tsx |
+| 変更 | replacement/features/payment/shared/payment-detail/PaymentRoundBar.tsx | src/features/payment/shared/payment-detail/PaymentRoundBar.tsx |
+| 変更 | replacement/features/sales-plan/plan-detail-vending/page.tsx | src/features/sales-plan/plan-detail-vending/page.tsx |
+| 変更 | replacement/mocks/payment/payment-detail-vending/paymentDetail.ts | src/mocks/payment/payment-detail-vending/paymentDetail.ts |
+| 変更 | replacement/styles/commonStyles.ts | src/styles/commonStyles.ts |
+| 変更 | replacement/utils/common/orgCascade.ts | src/utils/common/orgCascade.ts |
 
-| replacement/ | 置き換え先 |
-|---|---|
-| app/ | src/app/ |
-| features/ | src/features/ |
-| components/ | src/components/ |
-| constants/ | src/constants/ |
-| types/ | src/types/ |
-| utils/ | src/utils/ |
-| mocks/ | src/mocks/ |
-| styles/ | src/styles/ |
-| main.tsx | src/main.tsx |
-
-※ 上の表にない src の中のもの（src/assets など Figma Make 側のファイル）は、消さずにそのまま残してください。
-※ src/app/App.tsx の AG Grid ライセンスキーは公開用に伏せています（AG_GRID_LICENSE_KEY）。
-   取り込み後、置き換える前の App.tsx にあった本物のキーに戻してください。
-※ 初期表示の画面（App.tsx の currentPage の初期値）は、GitHub 側の値で上書きせず、Figma Make 側の今の設定のままにしてください。
-※ src/styles/grid.css のプルダウンの ▼ は枠線（clip-path）で描く形です。文字の ▼ に戻さないでください。
-※ src/components/grid/gridSetup.ts の setupAgGrid() の中で applyGridColorVariables() を呼んでいます。この呼び出しを消さないでください。
+※ 今回は src/app/App.tsx を置き換えません。AG Grid ライセンスキーと初期表示の画面（currentPage の初期値）は Figma Make 側の今のままにしてください。
+※ src/components/grid/index.ts に useFitColumnsToGridWidth の export が1行増えています。新しく作る src/components/grid/useFitColumnsToGridWidth.ts と一緒に置き換えてください。
 ※ import は @/ の別名（@ = src）を使います。vite.config の alias（'@' → ./src）はそのまま残してください。
-※ src/features/payment/payment-detail-vending/usePdfPageImages.ts は PDF.js のワーカーを
-   'pdfjs-dist/build/pdf.worker.min.mjs?url' で読み込みます（Vite の ?url）。この書き方のまま残してください。
+
+（replacement/ には main 45be48fb 時点の src 一式が入っています。App.tsx のライセンスキーは公開用に伏せ字 AG_GRID_LICENSE_KEY です。）

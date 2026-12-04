@@ -128,8 +128,8 @@ export const SPLIT_INFO_COL_IDS = [
   'splitDestGuide',
 ];
 
-// 「他部門から分割/振替された経費明細」タブで第一階層「分割/振替元」にまとめる列の colId。
-// 当タブは自部門が分割先のため、分割セット固有列を分割元（他部門）の情報として表示する。
+// 「分割（IN）」「振替（IN）」タブで第一階層「分割元」「振替元」にまとめる列の colId。
+// 当タブは自部門が分割（振替）先のため、分割セット固有列を分割（振替）元＝他部門の情報として表示する。
 // グループ内はこの配列の並び順で表示する（columnDefs 上の並びと異なるため事前に並べ替える）。
 export const SPLIT_SOURCE_INFO_COL_IDS = [
   'splitSourceDate',
@@ -140,17 +140,24 @@ export const SPLIT_SOURCE_INFO_COL_IDS = [
   'splitDestManager',
 ];
 
-// 「他部門から分割/振替された経費明細」タブで支払明細グリッドと項目名が異なる列のヘッダー名。
-// キーは colId（colId を持たない列は field）。
+// 「分割（IN）」「振替（IN）」タブで支払明細グリッドと項目名が異なる列のヘッダー名（タブで変わる語の前の部分）。
+// キーは colId（colId を持たない列は field）。手売りの同じ表に合わせる（→ 02 §7 用語集・UI/UX UX-085・UX-185）。
+// ・支払金額 → 「分割金額」「振替金額」
+// ・分割（振替）元の日付 → 「分割日」「振替日」
+// 列名は「分割」「振替」の後ろにこの語を付けてできる（→ buildSplitFromOtherColumnDefs）。
+export const SPLIT_FROM_OTHER_HEADER_SUFFIXES: Record<string, string> = {
+  amount: '金額',
+  splitSourceDate: '日',
+};
+
+// 同上で、タブにかかわらず同じ列名にする列。
 export const SPLIT_FROM_OTHER_HEADER_OVERRIDES: Record<string, string> = {
-  // 手売りの「分割金額」「振替金額」に合わせる（当タブは分割・振替を1つの表で出すため → UI/UX UX-085）
-  amount: '分割・振替金額',
-  splitDestDept: '部署', // 分割/振替元の部署
+  splitDestDept: '部署', // 分割（振替）元の部署
 };
 
 // 当タブで非表示にする分割セット固有列（負担金額・販売店・三次店・一次店）。
-// 負担金額は当タブでは支払金額列を「分割・振替金額」へ改称して表示するため重複を避ける。
-// 分割案内は分割/振替元グループの対象外だが列としては残すため除外対象にしない。
+// 負担金額は当タブでは支払金額列を「分割金額」「振替金額」へ改称して表示するため重複を避ける。
+// 分割案内は分割（振替）元グループの対象外だが列としては残すため除外対象にしない。
 export const SPLIT_SOURCE_INFO_HIDDEN_COL_IDS = [
   'splitAmount',
   ...SPLIT_INFO_COL_IDS.filter(
@@ -476,8 +483,8 @@ export const SUMMARY_AGGREGATION_ACCOUNTS: Record<string, string[]> =
     { XKA: [PREPAID_AMORTIZATION_ACCOUNT] } as Record<string, string[]>
   );
 
-// 支払情報サマリカードの本体高さ（px）。リサイズハンドルのドラッグで手動調整する。
-// 既定値は管理項目別合計値グリッドが縦スクロールせずに収まる高さ、下限は縮めすぎ防止。
+// 支払情報サマリの分割（IN）・振替（IN）の表の高さ（px）。リサイズハンドルのドラッグで手動調整する。
+// 既定値は以前の管理項目別合計値に合わせた値のまま（詳細は行の数に合わせる。UI/UX UX-188）、下限は縮めすぎ防止。
 // 高さの拡縮は共通フック useResizableHeight（ui/resizable-panel）に統一しているため、
 // 単位も同フックに合わせて px とする（計画詳細(NET固定)＝ PlanAggregationPane と同じ）。
 export const SUMMARY_CARD_DEFAULT_HEIGHT = 512;
@@ -516,12 +523,13 @@ export const NON_EDITABLE_CELL_BG = GRID_COLORS.readonly; // 編集不可：灰
 
 export const INHERITED_TEXT_COLOR = GRID_COLORS.inheritedText; // 親の値の参照表示：薄いグレー
 
-// 「他部門から分割/振替された経費明細」タブ専用の列
-// （支払明細グリッドには無い分割/振替日・支払No・支払回数・事業場）。
+// 「分割（IN）」「振替（IN）」タブ専用の列
+// （支払明細グリッドには無い分割（振替）日・支払No・支払回数・事業場）。
 // 当タブは参照専用のため読み取り専用・灰背景にする。表示順は SPLIT_SOURCE_INFO_COL_IDS で決まる。
+// 日付の列名はタブに合わせて splitFromOtherHeaderOverrides で「分割日」「振替日」にする。
 export const SPLIT_SOURCE_INFO_EXTRA_COLUMN_DEFS: ColDef[] = [
   {
-    headerName: '分割/振替日',
+    headerName: '分割日',
     colId: 'splitSourceDate',
     field: 'splitSourceDate',
     editable: false,

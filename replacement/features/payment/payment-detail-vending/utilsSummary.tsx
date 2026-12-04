@@ -20,7 +20,10 @@ import {
   matchesSplitDestSummaryItem,
   isExpenseAggregateRow,
 } from './utilsMaster';
-import { SPLIT_FROM_OTHER_INITIAL_DATA } from '@/mocks/payment/payment-detail-vending/paymentDetail';
+import {
+  SPLIT_FROM_OTHER_INITIAL_DATA,
+  TRANSFER_FROM_OTHER_INITIAL_DATA,
+} from '@/mocks/payment/payment-detail-vending/paymentDetail';
 
 import {
   isExpenseAlertRow,
@@ -70,10 +73,13 @@ export const buildSummaryData = (
         ? sumPaymentToOtherDept(allRoundsPrepaymentData) +
           sumSplitToOtherDept(allRoundsPrepaymentData)
         : 0);
-    // 他部門から：他部門から分割/振替された経費明細の合計
-    const chargeFrom = SPLIT_FROM_OTHER_INITIAL_DATA.filter((d) =>
-      matchesSummaryItem(d, item)
-    ).reduce((sum, d) => sum + parseNumber(d.amount), 0);
+    // 他部門から：他部門から分割・振替を受けた経費明細（分割（IN）・振替（IN））の合計
+    const chargeFrom = [
+      ...SPLIT_FROM_OTHER_INITIAL_DATA,
+      ...TRANSFER_FROM_OTHER_INITIAL_DATA,
+    ]
+      .filter((d) => matchesSummaryItem(d, item))
+      .reduce((sum, d) => sum + parseNumber(d.amount), 0);
     const monthlyTotal = paymentTotal - chargeTo + chargeFrom; // 負担額合計
     const planAmount = paymentTotal * 1.1; // 計画金額はモック
     const planDifference = monthlyTotal - planAmount; // 計画差
