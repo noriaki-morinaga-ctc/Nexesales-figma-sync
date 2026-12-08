@@ -3,7 +3,11 @@
 
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 
-import { GRID_EMPTY_TEXT, GRID_COLORS } from '@/components/grid';
+import {
+  GRID_EMPTY_TEXT,
+  GRID_COLORS,
+  codeNameColumns,
+} from '@/components/grid';
 
 import type {
   ExpenseItemData,
@@ -293,14 +297,17 @@ export const buildSummaryColumnDefs = (
       },
       // ※ 差異理由は表示用集計のため state へは保持しない（入力値はグリッド内に留まる）。
     },
-    {
+    ...codeNameColumns('勘定科目コード', {
       headerName: '集計対象の勘定科目',
       field: 'aggregationAccount',
-      // 複数科目が紐づく管理区分（89H）は1行に収まらないため折り返し＋行高自動調整で全文表示する
+      // 複数科目が紐づく管理区分（89H）は1行に収まらないため折り返し＋行高自動調整で全文表示する。
+      // 列の自動調整（表の幅合わせ）で一番長い科目の並びの幅まで広げると表が横にはみ出すため、
+      // 自動調整から外して幅を決める（UX-210）
       width: 256,
+      suppressAutoSize: true,
       wrapText: true,
       autoHeight: true,
       cellClass: 'cell-left',
-    },
+    }),
   ];
 };

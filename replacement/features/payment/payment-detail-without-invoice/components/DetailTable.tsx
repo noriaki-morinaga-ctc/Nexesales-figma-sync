@@ -30,7 +30,7 @@ import {
   GRID_BASE_PROPS,
   GRID_STATUS_BAR,
   GRID_COLORS,
-  detailGridInitialHeight,
+  viewportGridHeight,
   gridFilterContextMenuItems,
   useGridColumnState,
   GRID_NUMBER_TEXT_FILTER,
@@ -45,11 +45,11 @@ import { toEntryNumber as toNum } from '@/utils/payment/payment-detail/additiona
 import { computeWithoutInvoiceEntryBreakdown as computeEntryBreakdown } from '@/utils/payment/payment-detail/paymentBreakdownItems';
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-detail/CollapsibleBreakdownTable';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
 import type { WithoutInvoiceEntryRow as EntryRow } from '@/types/paymentDetail';
+
+// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、カードの見出し・合計表（閉じた状態）・余白）。
+// カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203。実測で決めた値）。
+const ENTRY_CARD_GRID_OFFSET_REM = 15.25;
 
 // 数値表示（カンマ区切り、空は「-」）。
 const numFmt = (params: { value: unknown }) => {
@@ -164,17 +164,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // カードの開閉状態。追加口の明細が無い（支払対象が拡売費だけの）支払回は閉じて開く
     // （支払詳細(追加口請求書有)の追加口カードと同じ。Figma 支払詳細(追加口請求書有) #3・UI/UX UX-181）。
     const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
-
-    // グリッドの縦幅（リサイズハンドルのドラッグで手動調整可能）。
-    const GRID_MIN_HEIGHT = 240; // 縮めすぎ防止の下限
-    // 既定の高さは 支払詳細(自販機) の「支払明細情報」と同じ算出式で揃える
-    //（grid/ の detailGridInitialHeight）。
-    const gridResize = useResizableHeight({
-      defaultHeight: detailGridInitialHeight,
-      minHeight: GRID_MIN_HEIGHT,
-      maxHeight: Infinity,
-    });
-    const gridHeight = gridResize.height;
 
     // 計算式セルにマウスオーバー中、計算に使われる参照元セル（`field::rowId`）の集合。
     // ref で保持し cellClassRules から最新値を参照、変更時に refreshCells で枠線を反映する。
@@ -383,10 +372,15 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           dataSourceColumns={WITHOUT_INVOICE_DATA_SOURCE_COLUMNS}
         />
 
-        {/* AG Grid（縦幅はリサイズハンドルで可変。JS動的値のため inline style 許容） */}
+        {/* AG Grid。カード全体（見出し〜表の横スクロールバー）が画面に収まる高さにし、行が少なくても縮めない。
+            ブラウザの倍率を下げると見える行が増える（UI/UX分科会 第3回 決定1・8・UX-203。JS で決める値のため inline style 許容） */}
         <div
           className="additional-entry-grid"
-          style={{ height: gridHeight, width: '100%' }}
+          style={{
+            height: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
+            minHeight: '25rem',
+            width: '100%',
+          }}
         >
           {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。
             formula-ref-highlight：計算式セルのホバー時に計算元セルへ青枠（内側）を付与する。 */}
@@ -413,14 +407,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             statusBar={GRID_STATUS_BAR}
             {...GRID_BASE_PROPS}
             {...gridColumnStateProps}
-          />
-        </div>
-
-        {/* リサイズハンドル：上下ドラッグでグリッドの縦幅を手動調整する。 */}
-        <div className="relative h-2">
-          <ResizeHandle
-            onMouseDown={gridResize.handleMouseDown}
-            ariaLabel="追加口一覧の高さを変更"
           />
         </div>
       </CollapsibleCard>

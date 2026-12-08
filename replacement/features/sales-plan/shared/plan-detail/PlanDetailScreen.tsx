@@ -45,7 +45,7 @@ import {
   roundPlanNumber,
 } from '@/utils/sales-plan/common/planDetailNumberFormat';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import { TEXT_INPUT_CLASS, PANE_FIELD_GRID_CLASS } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { ExpenseBlockFields } from '@/features/sales-plan/shared/common/ExpenseBlockFields';
 import { RequiredBadge } from '@/components/ui/required-badge';
@@ -611,7 +611,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   return (
     // 画面の本文（右ペイン・下ペイン・フッターを含む）での入力を見張る（入力があれば対象年月の切替で確認を出す）
     <div
-      className="flex h-full w-full overflow-hidden bg-gray-100"
+      className="flex h-full w-full overflow-hidden"
       {...activity.captureHandlers}
     >
       {/* 左ペイン：メインコンテンツ */}
@@ -749,7 +749,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               targetMonth={targetYearMonth}
             />
           }
-          description="コピーボタン、または行のダブルクリックで拡売費計画へ追加できます"
         >
           <PlanReferenceTable
             period={referencePeriod}
@@ -892,7 +891,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isAddDetailPaneShown}
         onClose={() => setIsAddDetailPaneShown(false)}
         title="明細追加"
-        description="明細を追加します"
         footer={
           <div className="flex items-center justify-end gap-3">
             <Button
@@ -986,7 +984,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
 
           {/* 入力フォームエリア（コンテナ幅に応じて 1→2→3 列に変動） */}
           <div className="flex-1 overflow-y-auto bg-white p-4">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+            <div className={PANE_FIELD_GRID_CLASS}>
               {/* 一般卸メッシュ（表示専用）。サマリ商品名から決まるため入力させず、サマリ商品名の選択時に
                   自動表示する（終売区分と同じ表示専用の項目）。出すかはパターンの決まり（NET固定の定番商品以外）。 */}
               {addPane.showWholesaleMeshField(addForm.category) && (
@@ -1006,7 +1004,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               {/* 販促区分 */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  販促区分 <RequiredBadge />
+                  <RequiredBadge />
+                  販促区分
                 </Label>
                 {/* 商品区分によらず販促区分は活性・必須 */}
                 <div
@@ -1029,7 +1028,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                         promotion: v,
                       }))
                     }
-                    placeholder="販促区分を選択"
                     clearable
                   />
                 </div>
@@ -1051,7 +1049,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               {addForm.category === 'ギフト' ? (
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-gray-700">
-                    計画函数：上旬／中旬／下旬 <RequiredBadge />
+                    <RequiredBadge />
+                    計画函数：上旬／中旬／下旬
                   </Label>
                   <div className="grid grid-cols-3 gap-2">
                     {(
@@ -1076,7 +1075,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                               [key]: e.target.value,
                             }))
                           }
-                          placeholder="計画函数"
                           className={
                             isAddSubmitted && !String(addForm[key] ?? '').trim()
                               ? 'w-full bg-white border-gray-400 shadow-sm ring-1 ring-red-500 focus:ring-2 focus:ring-blue-500'
@@ -1090,7 +1088,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               ) : (
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-gray-700">
-                    計画函数 <RequiredBadge />
+                    <RequiredBadge />
+                    計画函数
                   </Label>
                   <NumericInput
                     aria-required="true"
@@ -1103,7 +1102,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                         plan: e.target.value,
                       }))
                     }
-                    placeholder="計画函数を入力"
                     className={
                       isAddSubmitted && !String(addForm.plan ?? '').trim()
                         ? 'w-full bg-white border-gray-400 shadow-sm ring-1 ring-red-500 focus:ring-2 focus:ring-blue-500'
@@ -1127,7 +1125,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                         net: e.target.value,
                       }))
                     }
-                    placeholder="NET（任意）"
                     className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                   />
                 ) : (
@@ -1156,7 +1153,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                       deliveryPrice: e.target.value,
                     }))
                   }
-                  placeholder="納価（任意）"
                   className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1175,7 +1171,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                       margin: e.target.value,
                     }))
                   }
-                  placeholder="マージン率（任意）"
                   className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1194,7 +1189,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                       price: e.target.value,
                     }))
                   }
-                  placeholder="売価（任意）"
                   className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1280,7 +1274,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isAddExpensePaneShown}
         onClose={() => setIsAddExpensePaneShown(false)}
         title="拡売費追加"
-        description="拡売費を追加します"
         footer={
           <div className="flex items-center justify-end gap-3">
             <Button
@@ -1353,7 +1346,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                             : prev.metaBrand,
                     }));
                   }}
-                  placeholder="サマリ商品名を選択（任意）"
                   clearable
                 />
               </div>
@@ -1361,7 +1353,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               {/* メタブランド（必須。既定はブランド横断(全商品)） */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  メタブランド <RequiredBadge />
+                  <RequiredBadge />
+                  メタブランド
                 </Label>
                 <div
                   className={
@@ -1381,7 +1374,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                     }))}
                     value={f.metaBrand}
                     onChange={(v) => setF((p) => ({ ...p, metaBrand: v }))}
-                    placeholder="メタブランドを選択"
                     clearable
                     disabled={!!f.summaryProduct && f.summaryProduct !== '-'}
                   />
@@ -1433,7 +1425,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isAnnualContractPaneShown}
         onClose={() => setIsAnnualContractPaneShown(false)}
         title="年契基本分設定"
-        description=""
         idPrefix="annual"
         marginRates={marginRates}
         enableBrandMode
@@ -1454,7 +1445,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isCenterFeePaneShown}
         onClose={() => setIsCenterFeePaneShown(false)}
         title="センターフィ設定"
-        description=""
         idPrefix="centerfee"
         marginRates={marginRates}
         enablePB
@@ -1471,7 +1461,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         open={isWholesaleIncentivePaneShown}
         onClose={() => setIsWholesaleIncentivePaneShown(false)}
         title="取組強化マージン設定"
-        description=""
         idPrefix="incentive"
         marginRates={marginRates}
         // 取組強化マージン率には社外売単価の指数が無いため非活性にする

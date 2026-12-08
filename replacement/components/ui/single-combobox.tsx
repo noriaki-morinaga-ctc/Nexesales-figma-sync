@@ -36,7 +36,7 @@ interface SingleComboboxProps {
    * セル編集で「Enter確定後に下セルへ移動」を通常セルと揃えるために利用する。
    */
   onChange: (value: string, meta?: { viaKeyboard?: boolean }) => void;
-  /** 未選択のときにボタンへ表示する文字 */
+  /** 未選択のときにボタンへ表示する文字。原則渡さない（空欄。検索条件の「指定なし」など値の意味を表すときだけ渡す → UI/UX分科会 第3回 決定6・UX-192） */
   placeholder?: string;
   /** 追加のクラス名 */
   className?: string;
@@ -85,7 +85,7 @@ export function SingleCombobox({
   options,
   value,
   onChange,
-  placeholder = '名前 または コードで検索...',
+  placeholder = '',
   className = '',
   id,
   ariaLabel,

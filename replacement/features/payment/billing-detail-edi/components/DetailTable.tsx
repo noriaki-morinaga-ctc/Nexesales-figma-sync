@@ -35,6 +35,8 @@ import {
   GRID_BASE_PROPS,
   GRID_COLORS,
   copySourceLeftBorder,
+  withLegendHeader,
+  copySourceLegendItems,
   editableBg,
   useChangedCells,
   useGridColumnState,
@@ -49,6 +51,7 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import { parseFormulaNumber } from '@/components/grid/gridCommon';
 import {
@@ -177,7 +180,7 @@ export function DetailTable({
   const reveal = useRevealNewRows();
 
   const gridColumnStateProps = useGridColumnState(
-    'billingDetailEdi.columnState.v2',
+    'billingDetailEdi.columnState.v3',
     {
       onGridReady: (event) => {
         reveal.captureApi(event.api);
@@ -373,25 +376,29 @@ export function DetailTable({
 
   const columnDefs = useMemo<(ColDef<BillingDetailRow> | ColGroupDef)[]>(
     () => [
-      {
-        headerName: 'No.',
-        colId: 'no',
-        // 明細行の連番
-        valueGetter: (params) =>
-          params.context?.rowNoById?.get(params.data?.id ?? '') ?? '',
-        width: 56,
-        minWidth: 56,
-        sortable: false,
-        filter: false,
-        resizable: false,
-        suppressMovable: true,
-        cellClass: 'cell-left',
-        // 行の追加経路（明細コピー＝緑）を左端の帯で示す（→ 計画詳細と同じ共通表現）
-        cellStyle: (params) => ({
-          ...readonlyStyle,
-          ...copySourceLeftBorder(params.data?._copySource),
-        }),
-      },
+      // 凡例（左端の帯＝明細コピー）は No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定15・UX-190）
+      withLegendHeader<ColDef<BillingDetailRow>>(
+        {
+          headerName: 'No.',
+          colId: 'no',
+          // 明細行の連番
+          valueGetter: (params) =>
+            params.context?.rowNoById?.get(params.data?.id ?? '') ?? '',
+          width: 72,
+          minWidth: 72,
+          sortable: false,
+          filter: false,
+          resizable: false,
+          suppressMovable: true,
+          cellClass: 'cell-left',
+          // 行の追加経路（明細コピー＝緑）を左端の帯で示す（→ 計画詳細と同じ共通表現）
+          cellStyle: (params) => ({
+            ...readonlyStyle,
+            ...copySourceLeftBorder(params.data?._copySource),
+          }),
+        },
+        copySourceLegendItems({ showReference: false, showNew: false })
+      ),
       // データ元は入力単位の属性として基本情報に表示する（決定23 2026-08-18）。
       // 同じ請求元企業事業所でも請求EDIとAIC入力は別の入力単位になるため、
       // 1つの入力単位の明細はすべて同じデータ元になり、明細の列としては持たない。
@@ -533,7 +540,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
-          placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -548,7 +554,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
-          placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -650,7 +655,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerCodeOptions,
-          placeholder: '過去の入力リストから選択',
         },
         onCellValueChanged: handleCustomerCodeChanged,
         cellClass: 'cell-left',
@@ -664,21 +668,19 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerOptions,
-          placeholder: '過去の入力リストから選択',
         },
         onCellValueChanged: handleCustomerChanged,
         cellClass: 'cell-left',
         cellStyle: inputStyle,
         width: 192,
       },
-      {
+      ...codeNameColumns('営業担当者コード', {
         headerName: '営業担当者',
         field: 'staffName',
-        headerTooltip:
-          '商流販売店変換マスタから自動反映（表記は「コード:名称」）',
+        headerTooltip: '商流販売店変換マスタから自動反映',
         cellClass: 'cell-left',
         cellStyle: readonlyStyle,
-      },
+      }),
       // 商流販売店は「販売店→三次店→一次店」の順に並べる。
       // AIC入力の入力単位は紐づけ表で導出できない明細があるため画面で選べるようにし、
       // 請求EDI取込分は紐づけ表からの自動反映のみとして参照専用にする。
@@ -692,7 +694,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: storeOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -709,7 +710,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: tertiaryStoreOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -726,7 +726,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: primaryStoreOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -1072,11 +1071,12 @@ export function DetailTable({
       </div>
 
       {/* 合計サマリーバーと明細グリッドの間に置く、表のすぐ上の行（AIC入力と同じ配置 → 02 §6「カードの見出しの行の左右」・UX-135）。
-          左：本画面の明細は参照専用（決定事項13）のため、修正できないことと修正先を明示する。
+          左：本画面の明細は参照専用（決定事項13）のため、修正できないことを示す
+          （どこで直すかの操作の説明は出さない → UI/UX分科会 第3回 決定16・UX-191）。
           右：明細追加（右端）。本画面は参照専用のため常に非活性だが、AIC入力と同じ位置に置いて画面間で操作を揃える。 */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-1.5">
         <span className="text-xs text-gray-500">
-          請求EDIで取り込んだ明細は本画面では修正できません。誤りがある場合は支払詳細画面で修正してください。
+          請求EDIで取り込んだ明細は本画面では修正できません。
         </span>
         <button
           onClick={handleAddRow}
@@ -1096,7 +1096,7 @@ export function DetailTable({
         }
       >
         {/* 商流未設定の行：1行全体を赤背景にする。各セルの cellStyle 背景（白/灰）を
-            上書きするため全セルを対象にする（ホバー時も警告色を優先して残す）。 */}
+            上書きするため全セルを対象にする。 */}
         <style>{`
           .billing-detail-grid .ag-row.billing-row-alert .ag-cell {
             background-color: var(--billing-alert-bg) !important;

@@ -121,7 +121,6 @@ export function PaymentDetailPane({
                     options={PAYMENT_DESTINATION_OPTIONS}
                     value={paymentDestination}
                     onChange={setPaymentDestination}
-                    placeholder="コード または 名称で検索..."
                   />
                 ),
               },

@@ -56,7 +56,7 @@ export function Combobox({
   options,
   value,
   onChange,
-  placeholder = '名前 または コードで検索...',
+  placeholder = '',
   className = '',
   id,
   ariaLabel,

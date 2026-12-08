@@ -29,7 +29,7 @@ import {
 } from '@/features/master/distribution-retailer-master/utilsRetailerDraft';
 import { EditPaneKeyFields } from './EditPaneKeyFields';
 import { EditPaneOrgFields } from './EditPaneOrgFields';
-import { PANE_FORM_CLASS, PANE_NOTE_CLASS } from './EditPaneParts';
+import { PANE_FORM_CLASS } from './EditPaneParts';
 import {
   EditPaneImpact,
   EditPanePlanUnitFields,
@@ -94,7 +94,6 @@ export function EditPane({
       open={open}
       onClose={onClose}
       title={`${ENTITY_LABEL} ${actionLabel}`}
-      description={`${ENTITY_LABEL}マスタの${actionLabel}を行います`}
       initialWidth={40}
       dirty={dirty}
       footer={
@@ -133,11 +132,6 @@ export function EditPane({
               ))}
             </ul>
           </div>
-        )}
-        {!isUpdate && (
-          <p className={PANE_NOTE_CLASS}>
-            登録後は入力内容をクリアし、続けて登録できます。終了するときは右上の×で閉じてください。
-          </p>
         )}
 
         <div className={PANE_FORM_CLASS}>

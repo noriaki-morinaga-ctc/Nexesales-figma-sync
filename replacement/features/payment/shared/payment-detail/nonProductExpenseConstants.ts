@@ -1,6 +1,6 @@
 // 拡売費一覧（PaymentNonProductExpensePane）の定数（未承認NETの管理区分・選択肢・列の状態の保存キー・税率・凡例・空の行・計算式の列など）
 import { RowSelectionOptions } from 'ag-grid-community';
-import { GRID_COLORS } from '@/components/grid';
+import { GRID_COLORS, copySourceLegendItems } from '@/components/grid';
 import type { CellColorLegendItem } from '@/components/grid';
 import { metaBrandComboOptions } from '@/constants/paymentComboFieldOptions';
 import type { StoreOrgSelection } from '@/types/organization';
@@ -82,15 +82,16 @@ export const META_BRAND_COMBO_OPTIONS = metaBrandComboOptions();
 // 止めるだけで、applyColumnState による復元は止められない）。
 // 版数は列ID・列順・列幅を変えたときに上げ、旧い保存状態を破棄する。
 export const COLUMN_STATE_KEYS: Record<ExpensePaneVariant, string> = {
-  'with-invoice': '支払詳細C.拡売費.columnState.v25',
+  // v25→v26／v5→v6／no-store-link 版上げ：コードと名称を別の列に分けた（〇〇コードの列を追加。UX-199）
+  'with-invoice': '支払詳細C.拡売費.columnState.v26',
   // v4→v5：請求－支払：差額・照合支払区分の2列を表示する列構成にしたため、
   // 2列を hide:true で保存した旧い状態を破棄する。
-  'without-invoice': '支払詳細B.拡売費.columnState.v5',
+  'without-invoice': '支払詳細B.拡売費.columnState.v6',
   // v1→v2：請求－支払：差額・照合支払区分の2列を復活させたため、
   // 旧い保存状態（2列を持たない列順）を破棄する。
   // v2→v3：No. の右にデータ元列、卸からの請求名称の右に備考列を追加したため、
   // 2列を hide:true で保存した旧い状態を破棄する。
-  'no-store-link': '支払詳細(商流販売店紐づけなし).拡売費.columnState.v3',
+  'no-store-link': '支払詳細(商流販売店紐づけなし).拡売費.columnState.v4',
 };
 
 // 選択チェックボックス列（折りたたみ機能列の左）の選択オプション。
@@ -131,21 +132,27 @@ export const MATCH_TYPE_COMBO_OPTIONS = MATCH_PAYMENT_TYPE_OPTIONS.map((v) => ({
   label: v,
 }));
 
-// 拡売費一覧のセルの色の凡例。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
-// 「追加口から移した明細」（No. 列のアイコン。行の色ではなく印で示す → UI/UX UX-183）は、追加口と拡売費の間で明細を移す操作
-//（追加口の「拡売費処理」／拡売費の「追加口処理」）を持つ画面でのみ使う。
-// 請求書無ではその操作自体が無く、印の付く明細も生じないため凡例に出さない。
-export const TRANSFERRED_LEGEND_ITEM: CellColorLegendItem = movedRowLegendItem(
-  MOVED_FROM_ENTRY_LABEL
-);
-
-export const EXPENSE_COLOR_LEGEND: CellColorLegendItem[] = [
+// 拡売費一覧の凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
+// 編集したセル（黄）・入力できないセル（灰）は見れば分かるため入れない。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
+// ・左端の帯（拡売費コピー／新規追加）：帯を付ける画面（showCopySourceBand）だけ。拡売費計画引用は帯を付けず
+//   セルの青背景で示すため、帯の青（コピー元）は入れない。名前は計画詳細の拡売費計画と同じ「拡売費コピー」
+// ・追加口から移した明細（No. 列のアイコン → UI/UX UX-183）：追加口と拡売費の間で明細を移す操作
+//  （追加口の「拡売費処理」／拡売費の「追加口処理」）を持つ画面（hasNetGroup）だけ
+export const expenseLegendItems = ({
+  hasNetGroup,
+  showCopySourceBand,
+}: {
+  hasNetGroup: boolean;
+  showCopySourceBand: boolean;
+}): CellColorLegendItem[] => [
+  ...(showCopySourceBand
+    ? copySourceLegendItems({
+        showReference: false,
+        detailLabel: '拡売費コピー',
+      })
+    : []),
+  ...(hasNetGroup ? [movedRowLegendItem(MOVED_FROM_ENTRY_LABEL)] : []),
   { color: GRID_COLORS.appliedBg, label: '拡売費計画引用で入れた項目' },
-  {
-    color: GRID_COLORS.changedBg,
-    label: '編集したセル',
-  },
-  { color: GRID_COLORS.readonly, label: '入力できないセル' },
 ];
 
 // サマリーバーの初期値（初回描画後は applyExpenseFormulas が再集計して上書き）。

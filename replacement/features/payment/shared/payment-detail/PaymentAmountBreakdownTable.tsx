@@ -1,47 +1,54 @@
 // 支払詳細(追加口請求書有／追加口請求書無)の合計表（追加口カード・拡売費カード・支払情報カードで共用）。
-// 行は項目ごとに「請求／支払／差額」の3行、列は「合計」の右に税率別（4列）・データ元別（画面ごとの列）を並べる。
-// 見出しはグループ名の行（税率別／データ元別）と列名の行の2段。
-// 並べ替え・絞り込みの要らない小さな静的な表のため、AG Grid ではなく ui/table で組む（→ 02）。
+// 行は項目ごとに「請求／支払／差額」の3行、列は「合計」の右に、切替で選んだ内訳を並べる
+// （税率別＝10%・8%・その他〔5%＋非課税〕／データ元別＝画面ごとの列）。合計の列は常に出す。
+// 総計（金額　計）は先頭に置く（UI/UX分科会 第3回 決定21・UX-205）。
+// ほかの集計表と見た目・操作（見出し・列の幅・セルのコピー）をそろえるため AG Grid で組む（UX-206 → 02 §7「集計表の幅と高さ」）。
 // 数値の書式は 0 を「-」、マイナスは赤字＋▲（色だけに頼らない → 06。全画面共通の表記 → 02 §7「マイナスの表記」・UX-160）。
 // 請求データを持たない項目（請求書無の全項目）は、請求・差額の行を値にかかわらず「-」で表示する。
 // 差額を出さない項目（請求書有のセンターフィ。請求と支払が同じ値）は、差額の行を「-」で表示する。
 // データ元別の列は画面ごとに渡す（請求書有＝請求EDI・AIC入力・手入力、
 // 請求書無＝AIC入力・手入力。→ constants/dataSource.ts）。
 //
-// 罫線・配色は画面イメージ（Excel）に合わせる。
-//   ・セルの罫線は点線。項目の区切りは実線、金額　計の上は二重線
-//   ・「合計」列の左は実線・右は二重線、税率別とデータ元別の間は実線
+// 罫線・配色は共通テーマ（GRID_THEME。列の縦線なし・行の横線あり）に、次だけを足す。
+//   ・項目名は請求・支払・差額の3行をまとめて1セルにする（公式のセル結合 enableCellSpan＋spanRows）
+//   ・項目の区切りは青の線、金額　計の下は青の二重線。「合計」列の左は線・右は二重線
 //   ・区分の行の背景は 請求＝薄い青／支払＝薄い灰／差額＝薄い赤
 //   ・差額は区分名・値とも赤の太字。0以外の差額のセルは濃いめの赤系の背景で目立たせる
 //     （赤字は text-red-700。背景 bg-red-100 の上でも WCAG AA のコントラスト比 4.5:1 を満たす → 06）
-// 罫線は border-collapse の優先順位（太い線＞同じ太さなら 二重＞実線＞点線）を使い、
-// セルは点線、列（col）と行（tr）に実線・二重線を指定して重ねる。
+import { useMemo, useState } from 'react';
+import { AgGridReact } from 'ag-grid-react';
+import type {
+  CellClassParams,
+  ColDef,
+  RowClassParams,
+  SpanRowsParams,
+  ValueFormatterParams,
+} from 'ag-grid-community';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+  GRID_BASE_PROPS,
+  GRID_DEFAULT_COL_DEF,
+  GRID_EMPTY_TEXT,
+  GRID_NO_FILTER_COLUMN_TYPES,
+  withNegativeMark,
+  useFitColumnsToGridWidth,
+} from '@/components/grid';
 import { cn } from '@/components/ui/utils';
-import { EmptyValue } from '@/components/ui/empty-value';
 import {
   WITH_INVOICE_DATA_SOURCE_COLUMNS,
   type DataSource,
 } from '@/constants/dataSource';
+import { formatBreakdownAmount } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import {
-  TAX_RATE_COLUMNS,
-  formatBreakdownAmount,
-} from '@/utils/payment/payment-detail/paymentAmountBreakdown';
-import {
-  breakdownCellValues,
+  TAX_DISPLAY_COLUMNS,
+  breakdownViewCellValues,
   type BreakdownItem,
   type BreakdownKind,
+  type BreakdownView,
 } from '@/utils/payment/payment-detail/paymentBreakdownItems';
+import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 
 // 表に並べる1項目（項目名と合計表）。項目の定義は utils/payment/payment-detail/paymentBreakdownItems の BreakdownItem。
-//   isGrandTotal      … 支払情報カードの金額　計。直前の項目との区切りを二重線にする
+//   isGrandTotal      … 支払情報カードの金額　計。先頭に置き、次の項目との区切りを二重線にする
 //   isBillUnavailable … 請求・差額の行を「-」で表示する（支払詳細(追加口請求書無)の全項目）
 //   isDiffUnavailable … 差額の行を「-」で表示する（支払詳細(追加口請求書有)のセンターフィ）
 export type PaymentAmountBreakdownItem = BreakdownItem;
@@ -54,212 +61,251 @@ interface PaymentAmountBreakdownTableProps {
   // データ元別の列（表示順）。既定は支払詳細(追加口請求書有)の列。
   // 支払詳細(追加口請求書無)は WITHOUT_INVOICE_DATA_SOURCE_COLUMNS を渡す。
   dataSourceColumns?: readonly DataSource[];
+  // 内訳の見せ方（税率別／データ元別）を画面で持つとき（切替をカードの見出しに置く支払情報カード）に渡す。
+  // 渡すと表の上の切替は出さない。渡さなければ表のすぐ上の左に切替を出す（開閉式の合計表）
+  view?: BreakdownView;
 }
 
-type KindKey = BreakdownKind;
-
-// 区分（請求／支払／差額）ごとの背景色と区分名の文字色。
+// 区分（請求／支払／差額）ごとの名前・セルの背景色・区分名の文字。
 const KIND_ROWS: {
-  key: KindKey;
+  key: BreakdownKind;
   label: string;
   bgClass: string;
   labelClass: string;
 }[] = [
-  {
-    key: 'bill',
-    label: '請求',
-    bgClass: 'bg-sky-50/60',
-    labelClass: 'text-gray-600',
-  },
-  {
-    key: 'pay',
-    label: '支払',
-    bgClass: 'bg-gray-100',
-    labelClass: 'text-gray-600',
-  },
+  { key: 'bill', label: '請求', bgClass: 'bg-sky-50', labelClass: '' },
+  { key: 'pay', label: '支払', bgClass: 'bg-gray-100', labelClass: '' },
   {
     key: 'diff',
     label: '差額',
-    bgClass: 'bg-red-50/60',
+    bgClass: 'bg-red-50',
     labelClass: 'font-bold text-red-700',
   },
 ];
 
-// セルの罫線（点線）。列・行の実線／二重線はこれより優先される。
-const CELL_BORDER_CLASS = 'border border-dotted border-slate-300';
-const HEAD_CLASS = `${CELL_BORDER_CLASS} h-auto bg-sky-100 px-2 py-1 text-center font-bold text-gray-800`;
-// 区切り線の色（項目の区切り＝青、列の区切り＝灰）。
-const ITEM_SEPARATOR_CLASS = 'border-b border-solid border-blue-400';
-const ITEM_DOUBLE_SEPARATOR_CLASS = 'border-b-4 border-double border-blue-400';
-
-// 数値セル。差額の行は0以外を赤の太字＋赤系の背景にし、それ以外の行もマイナスは赤字にする。
-// 値が null（データが無い）のセルは「-」を出し、強調しない。
-const AmountCell = ({
-  value,
-  kind,
-  isTotalColumn = false,
-}: {
-  value: number | null;
-  kind: KindKey;
-  isTotalColumn?: boolean;
-}) => {
-  const rounded = value === null ? 0 : Math.round(value);
-  const isDiffHighlight = kind === 'diff' && rounded !== 0;
-  return (
-    <TableCell
-      className={cn(
-        CELL_BORDER_CLASS,
-        'px-2 py-1 text-right tabular-nums text-gray-700',
-        // 「合計」列は一段大きい文字で示す。
-        isTotalColumn && 'text-base',
-        rounded < 0 && 'text-red-700',
-        isDiffHighlight && 'bg-red-100 font-bold text-red-700'
-      )}
-    >
-      {/* データが無いセルはグレーの「-」（画面設計標準 3.11） */}
-      {value === null ? <EmptyValue /> : formatBreakdownAmount(value)}
-    </TableCell>
-  );
-};
-
-// 区分（請求／支払／差額）の行の値セル。並びは［合計, 税率別4列, データ元別の列］
-//（→ utils/payment/payment-detail/paymentBreakdownItems の breakdownCellValues）。null のセルは「-」を出す。
-const KindCells = ({
-  values,
-  kind,
-}: {
+// 表の1行（項目×区分）。values の並びは［合計, 内訳の列］（→ breakdownViewCellValues）
+interface BreakdownRow {
+  id: string;
+  // 項目のまとまり（同じ項目の3行をセル結合する）
+  itemKey: string;
+  itemLabel: string;
+  kind: BreakdownKind;
+  kindLabel: string;
+  isGrandTotal: boolean;
+  // 項目の最後の行（差額）。下に項目の区切り線を引く
+  isItemEnd: boolean;
   values: (number | null)[];
-  kind: KindKey;
-}) => (
-  <>
-    {values.map((value, index) => (
-      <AmountCell
-        // 列の位置で並びが決まる（列の追加・削除は無い）ため、位置をキーにする。
-        key={index}
-        value={value}
-        kind={kind}
-        isTotalColumn={index === 0}
-      />
-    ))}
-  </>
-);
+}
+
+// 内訳の切替（税率別／データ元別。最初は税率別 → UI/UX分科会 第3回 決定21）
+const VIEW_OPTIONS: { value: BreakdownView; label: string }[] = [
+  { value: 'tax', label: '税率別' },
+  { value: 'source', label: 'データ元別' },
+];
+
+interface BreakdownViewToggleProps {
+  value: BreakdownView;
+  onChange: (view: BreakdownView) => void;
+  // 読み上げ用の名前（例：「支払回の合計の内訳」）
+  ariaLabel: string;
+}
+
+// 内訳の切替（税率別｜データ元別）。表のすぐ上、または支払情報カードの見出しのタイトルの右（UX-205）に置く
+export function BreakdownViewToggle({
+  value,
+  onChange,
+  ariaLabel,
+}: BreakdownViewToggleProps) {
+  return (
+    <SegmentToggle
+      options={VIEW_OPTIONS}
+      value={value}
+      onChange={onChange}
+      ariaLabel={ariaLabel}
+    />
+  );
+}
+
+// 区分の行の背景色（セルごとに付ける。行の色は共通テーマが持つため）
+const kindBgClass = (kind: BreakdownKind): string =>
+  KIND_ROWS.find((k) => k.key === kind)?.bgClass ?? '';
+
+// 金額のセル。null は「-」（データが無い）、0 も「-」、マイナスは ▲（→ formatBreakdownAmount）
+const formatAmountCell = (
+  params: ValueFormatterParams<BreakdownRow, number | null>
+): string =>
+  params.value === null || params.value === undefined
+    ? GRID_EMPTY_TEXT
+    : formatBreakdownAmount(params.value);
+
+// 差額の行で0以外のセルを強調する
+const isDiffHighlight = (params: CellClassParams<BreakdownRow>): boolean =>
+  params.data?.kind === 'diff' &&
+  typeof params.value === 'number' &&
+  Math.round(params.value) !== 0;
+
+// 金額の列（合計・内訳）。列の既定の cellClassRules（cell-empty・cell-negative）に差額の強調を足す（→ 02 §7.2）
+const amountColumn = (
+  colId: string,
+  headerName: string,
+  index: number,
+  extraClass = ''
+): ColDef<BreakdownRow> => ({
+  colId,
+  headerName,
+  type: 'rightAligned',
+  minWidth: 96,
+  valueGetter: (p) => p.data?.values[index] ?? null,
+  valueFormatter: withNegativeMark(formatAmountCell),
+  // 右寄せ（公式の type 'rightAligned' の ag-right-aligned-cell。cellClass を書くと置き換わるため付け直す）
+  cellClass: (p) =>
+    cn(
+      'ag-right-aligned-cell tabular-nums',
+      p.data && kindBgClass(p.data.kind),
+      extraClass
+    ),
+  cellClassRules: {
+    ...GRID_DEFAULT_COL_DEF.cellClassRules,
+    'bg-red-100! font-bold text-red-700': isDiffHighlight,
+  },
+});
+
+// 項目の3行（請求・支払・差額）をまとめる（同じ名前の別の項目はまとめない）
+const isSameItem = (p: SpanRowsParams<BreakdownRow>): boolean =>
+  !!p.nodeA?.data && p.nodeA.data.itemKey === p.nodeB?.data?.itemKey;
+
+// 項目の区切り（差額の行の下）。金額　計の下は二重線、最後の項目は引かない
+const rowClassRules = {
+  'border-b-blue-400!': (p: RowClassParams<BreakdownRow>) =>
+    !!p.data?.isItemEnd && !p.data.isGrandTotal,
+  'border-b-4! border-double! border-b-blue-400!': (
+    p: RowClassParams<BreakdownRow>
+  ) => !!p.data?.isItemEnd && p.data.isGrandTotal,
+};
 
 export function PaymentAmountBreakdownTable({
   items,
   ariaLabel,
   className,
   dataSourceColumns = WITH_INVOICE_DATA_SOURCE_COLUMNS,
+  view: viewProp,
 }: PaymentAmountBreakdownTableProps) {
+  const [ownView, setOwnView] = useState<BreakdownView>('tax');
+  const view = viewProp ?? ownView;
+  // 列を表の幅いっぱいに広げる（集計表 → 02 §7「集計表の幅と高さ」）
+  const fit = useFitColumnsToGridWidth();
+
+  // 行（総計〔金額　計〕を先頭にする。UI/UX分科会 第3回 決定21）
+  const rowData = useMemo<BreakdownRow[]>(() => {
+    const ordered = [
+      ...items.filter((item) => item.isGrandTotal),
+      ...items.filter((item) => !item.isGrandTotal),
+    ];
+    return ordered.flatMap((item, itemIndex) => {
+      const cells = breakdownViewCellValues(item, view, dataSourceColumns);
+      const itemKey = `${itemIndex}-${item.label}`;
+      return KIND_ROWS.map((kind, kindIndex) => ({
+        id: `${itemKey}-${kind.key}`,
+        itemKey,
+        itemLabel: item.label,
+        kind: kind.key,
+        kindLabel: kind.label,
+        isGrandTotal: !!item.isGrandTotal,
+        isItemEnd:
+          kindIndex === KIND_ROWS.length - 1 && itemIndex < ordered.length - 1,
+        values: cells[kind.key],
+      }));
+    });
+  }, [items, view, dataSourceColumns]);
+
+  // 列（項目・区分・合計・内訳）。内訳の列は切替で選んだものだけ
+  const columnDefs = useMemo<ColDef<BreakdownRow>[]>(() => {
+    const breakdownColumns: readonly string[] =
+      view === 'tax' ? TAX_DISPLAY_COLUMNS : dataSourceColumns;
+    return [
+      {
+        colId: 'item',
+        headerName: '項目',
+        field: 'itemLabel',
+        // 項目の3行をまとめて1セルにする（公式のセル結合）
+        spanRows: isSameItem,
+        // セル結合した左寄せのラベルは縦の中央に置く共通クラス（→ 02 §6・08）
+        cellClass: 'cell-left-vmiddle bg-white font-bold',
+        minWidth: 120,
+      },
+      {
+        colId: 'kind',
+        headerName: '区分',
+        field: 'kindLabel',
+        cellClass: (p) =>
+          cn(
+            'text-center',
+            p.data && kindBgClass(p.data.kind),
+            KIND_ROWS.find((k) => k.key === p.data?.kind)?.labelClass
+          ),
+        minWidth: 64,
+      },
+      // 合計の列は常に出す。左は線・右は二重線で内訳と区切る
+      amountColumn(
+        'total',
+        '合計',
+        0,
+        'border-l-slate-400! border-r-4! border-double! border-r-slate-500!'
+      ),
+      ...breakdownColumns.map((name, i) =>
+        amountColumn(`breakdown-${name}`, name, i + 1)
+      ),
+    ];
+  }, [view, dataSourceColumns]);
+
+  const defaultColDef = useMemo<ColDef>(
+    () => ({
+      ...GRID_DEFAULT_COL_DEF,
+      // 行と列が決まった小さな集計表のため、並べ替え・絞り込み・列の入れ替え・幅の変更はしない
+      sortable: false,
+      filter: false,
+      resizable: false,
+      suppressMovable: true,
+    }),
+    []
+  );
+
   return (
-    // 表が横に長い場合は、表だけを横スクロールさせる（Table のコンテナが overflow-x-auto）。
-    <div className={className}>
-      {/* 表は置き場所の幅いっぱいに広げ、右に空きを作らない（UI/UX UX-188。Figma 支払詳細(追加口請求書有) #17） */}
-      <Table aria-label={ariaLabel} className="w-full border-collapse">
-        {/* 列の区切り線（合計の左＝実線・右＝二重線、データ元別の左＝実線） */}
-        <colgroup>
-          <col />
-          <col />
-          {/* 左は1本（二重線は太さが足りないと実線で描かれる）、右は二重線 */}
-          <col className="border-l border-r-4 border-double border-slate-500" />
-          {TAX_RATE_COLUMNS.map((c) => (
-            <col key={c} />
-          ))}
-          {dataSourceColumns.map((s, i) => (
-            <col
-              key={s}
-              className={
-                i === 0 ? 'border-l border-solid border-slate-400' : undefined
-              }
-            />
-          ))}
-        </colgroup>
-        <TableHeader>
-          <TableRow className="border-b-0 hover:bg-transparent">
-            <TableHead rowSpan={2} className={HEAD_CLASS}>
-              項目
-            </TableHead>
-            <TableHead rowSpan={2} className={HEAD_CLASS}>
-              区分
-            </TableHead>
-            <TableHead
-              rowSpan={2}
-              className={cn(HEAD_CLASS, 'min-w-28 text-base')}
-            >
-              合計
-            </TableHead>
-            <TableHead
-              colSpan={TAX_RATE_COLUMNS.length}
-              className={cn(HEAD_CLASS, 'text-xs font-medium text-gray-600')}
-            >
-              税率別
-            </TableHead>
-            <TableHead
-              colSpan={dataSourceColumns.length}
-              className={cn(HEAD_CLASS, 'text-xs font-medium text-gray-600')}
-            >
-              データ元別
-            </TableHead>
-          </TableRow>
-          <TableRow className="border-b-0 hover:bg-transparent">
-            {TAX_RATE_COLUMNS.map((c) => (
-              <TableHead key={c} className={cn(HEAD_CLASS, 'min-w-24')}>
-                {c}
-              </TableHead>
-            ))}
-            {dataSourceColumns.map((s) => (
-              <TableHead key={s} className={cn(HEAD_CLASS, 'min-w-24')}>
-                {s}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item, itemIndex) => {
-            // 請求・支払・差額の行の値（請求書無の請求・差額、センターフィの差額は null＝「-」）。
-            const cells = breakdownCellValues(item, dataSourceColumns);
-            // 項目の区切り（差額の行の下）。次が金額　計なら二重線、最後の項目は引かない。
-            const nextItem = items[itemIndex + 1];
-            const separatorClass = !nextItem
-              ? 'border-b-0'
-              : nextItem.isGrandTotal
-                ? ITEM_DOUBLE_SEPARATOR_CLASS
-                : ITEM_SEPARATOR_CLASS;
-            return KIND_ROWS.map((kind, rowIndex) => (
-              <TableRow
-                key={`${item.label}-${kind.key}`}
-                className={cn(
-                  'hover:bg-transparent',
-                  kind.bgClass,
-                  kind.key === 'diff' ? separatorClass : 'border-b-0'
-                )}
-              >
-                {/* 項目名は3行（請求・支払・差額）をまとめて1セルにする */}
-                {rowIndex === 0 && (
-                  <TableCell
-                    rowSpan={KIND_ROWS.length}
-                    className={cn(
-                      CELL_BORDER_CLASS,
-                      'bg-white px-3 py-1 align-middle font-bold text-gray-900'
-                    )}
-                  >
-                    {item.label}
-                  </TableCell>
-                )}
-                <TableCell
-                  className={cn(
-                    CELL_BORDER_CLASS,
-                    'px-2 py-1 text-center',
-                    kind.labelClass
-                  )}
-                >
-                  {kind.label}
-                </TableCell>
-                <KindCells values={cells[kind.key]} kind={kind.key} />
-              </TableRow>
-            ));
-          })}
-        </TableBody>
-      </Table>
+    <div className={cn('space-y-2', className)}>
+      {/* 内訳の切替（表のすぐ上の左。合計の列は常に出し、選んだ内訳の列だけを並べる）。
+          画面が view を渡すときは画面の側（カードの見出し）に置くため出さない */}
+      {viewProp === undefined && (
+        <div className="flex">
+          <BreakdownViewToggle
+            value={ownView}
+            onChange={setOwnView}
+            ariaLabel={`${ariaLabel}の内訳`}
+          />
+        </div>
+      )}
+      {/* 表は置き場所の幅いっぱいに広げ、高さは行の数に合わせる（UI/UX UX-188） */}
+      <div
+        className="payment-amount-breakdown-grid w-full"
+        role="region"
+        aria-label={ariaLabel}
+      >
+        {/* 規約例外（集計表）：項目×区分の行と列が決まった合計表で、並べ替え・列の幅・並びを変えられないため、件数表示（statusBar）と列の状態の保存（useGridColumnState）は付けない */}
+        <AgGridReact<BreakdownRow>
+          className="grid-summary-table"
+          rowData={rowData}
+          getRowId={(p) => p.data.id}
+          columnDefs={columnDefs}
+          defaultColDef={defaultColDef}
+          rowClassRules={rowClassRules}
+          enableCellSpan={true}
+          suppressMovableColumns={true}
+          domLayout="autoHeight"
+          // 絞り込みは付けない（defaultColDef の filter: false。型による列タイプも止める）
+          columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
+          {...GRID_BASE_PROPS}
+          onGridReady={fit.onGridReady}
+        />
+      </div>
     </div>
   );
 }

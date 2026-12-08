@@ -3,6 +3,7 @@ import {
   GRID_COLORS,
   withHeaderTooltips,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import type { SplitInEntryRow } from '@/types/paymentDetail';
 
@@ -35,18 +36,18 @@ export const SPLIT_IN_ENTRY_COL_DEFS: (
   {
     headerName: '分割元',
     children: [
-      {
+      ...codeNameColumns('部署コード', {
         headerName: '部署',
         field: 'srcDept',
         width: 160,
         cellStyle: SPLIT_RO_STYLE,
-      },
-      {
+      }),
+      ...codeNameColumns('営業担当者コード', {
         headerName: '営業担当者',
         field: 'srcStaff',
         width: 128,
         cellStyle: SPLIT_RO_STYLE,
-      },
+      }),
       {
         headerName: '支払No',
         field: 'srcPaymentNo',

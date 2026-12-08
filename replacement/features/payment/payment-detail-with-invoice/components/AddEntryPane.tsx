@@ -214,7 +214,6 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
             value={form.productName}
             onChange={handleProductChange}
             options={productOptions}
-            placeholder="サマリ商品名を選択"
             required
             invalid={isSubmitted && !form.productName}
             wide
@@ -236,10 +235,7 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
 
         {/* 請求情報は担当者が請求書を見て入力する（→ 補足1-5 b24.t7〜t11）。
             バラ単価・金額は計算した値を表示し、手で直せる（直した値はグリッドと同じ決まりで残す）。 */}
-        <FieldGroup
-          title="請求情報"
-          description="請求書を見て入力します。バラ単価・金額は請求NETを入れると自動算出し、手で直せます。空欄にすると自動算出の値に戻ります。"
-        >
+        <FieldGroup title="請求情報">
           <InputField
             id="add-entry-bill-net"
             label="請求NET"
@@ -335,7 +331,6 @@ export const AddEntryPane = forwardRef<AddEntryPaneHandle, AddEntryPaneProps>(
               value: v,
               label: v,
             }))}
-            placeholder="照合支払区分を選択"
           />
         </FieldGroup>
 

@@ -20,8 +20,6 @@ export const PANE_FORM_CLASS =
 const PANE_LABEL_CLASS = `${FORM_LABEL_CLASS} flex h-9.5 items-center justify-end whitespace-nowrap`;
 // 入力欄の下の案内（自動で設定した値の知らせ・操作できない理由）
 export const PANE_NOTE_CLASS = 'text-xs text-gray-500';
-/** コンボボックスの未選択の表示 */
-export const CHOICE_PLACEHOLDER = '選択してください';
 
 // 区分（2 つの値のどちらか）の選択肢。値は on／off で持つ
 export const FLAG_ON = 'on';
@@ -70,8 +68,8 @@ export function PaneField({
         </span>
       ) : (
         <label htmlFor={id} className={PANE_LABEL_CLASS}>
-          {label}
           {isRequired && <RequiredBadge />}
+          {label}
         </label>
       )}
       <div className="flex min-w-0 flex-col gap-1">

@@ -7,11 +7,12 @@ import {
   GRID_STATUS_BAR,
   editableBg,
   GRID_COLORS,
-  CellColorLegend,
+  withLegendHeader,
   type CellColorLegendItem,
   gridFilterContextMenuItems,
   useGridColumnState,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 // 管理区分／施策区分の区分値・名称は拡売費一覧と同じ導出ロジックを使う。
 import {
@@ -516,7 +517,7 @@ const numFmt = (params: { value: unknown }) => {
 const READONLY_CELL_STYLE = editableBg(false);
 // 金額列など右寄せする編集不可セル。
 const READONLY_NUM_CELL_STYLE = editableBg(false, { textAlign: 'right' });
-// 拡売費明細へ反映する項目（サマリ商品〜摘要1）のセル。親の拡売費明細で反映した項目と同じ薄い青にし、
+// 拡売費明細へ反映する項目（メタブランド・サマリ商品・管理区分〜摘要1）のセル。親の拡売費明細で反映した項目と同じ薄い青にし、
 // どの項目が入るかを引用の前に分かるようにする（Figma 支払詳細(追加口請求書有) #65・UI/UX UX-157）。
 const APPLIED_SOURCE_CELL_STYLE = { backgroundColor: GRID_COLORS.appliedBg };
 // 本ペインの表の色の凡例（親の拡売費明細の凡例と同じ色 → 02 §7「色の凡例」）
@@ -573,7 +574,8 @@ export function PaymentPlanSelectionPane({
     // v9：「対象商品」の左に「メタブランド」列（旧「販売計画に記載の拡売費内容」）を追加し、
     //   「対象商品」を「商品」へ改称。
     // v10：「摘要1（社内用）」の右に「担当エリア」「担当者」列を追加。
-    '支払詳細C.販売計画選択.columnState.v10'
+    // v11：担当エリア・営業担当者のコードと名称を別の列に分けた（〇〇コードの列を追加。UX-199）
+    '支払詳細C.販売計画選択.columnState.v11'
   );
 
   // 計画情報の「選択」押下：当該計画明細の「メタブランド」「サマリ商品名」と
@@ -631,15 +633,20 @@ export function PaymentPlanSelectionPane({
         cellRenderer: SelectPlanCellRenderer,
         cellStyle: READONLY_CELL_STYLE,
       },
-      {
-        // メタブランド：計画明細のメタブランド。「選択」で拡売費一覧の同名列へ設定する。
-        // 項目名は拡売費計画に合わせる（→ 20260821_第31回 決定事項7）。
-        headerName: 'メタブランド',
-        field: 'planExpContent',
-        flex: 2,
-        minWidth: 192,
-        cellStyle: READONLY_CELL_STYLE,
-      },
+      withLegendHeader(
+        {
+          // メタブランド：計画明細のメタブランド。「選択」で拡売費一覧の同名列へ設定する。
+          // サマリ商品の引用で結果として入るため、親へ入る項目と同じ薄い青にする（UI/UX分科会 第3回 決定17・UX-190）。
+          // 項目名は拡売費計画に合わせる（→ 20260821_第31回 決定事項7）。
+          headerName: 'メタブランド',
+          field: 'planExpContent',
+          flex: 2,
+          minWidth: 192,
+          cellStyle: APPLIED_SOURCE_CELL_STYLE,
+        },
+        // 凡例は、親へ入る項目の先頭の列（メタブランド）の見出しのツールチップで出す（決定14・15・UX-190）
+        PLAN_SELECTION_COLOR_LEGEND
+      ),
       {
         // 項目名は拡売費計画に合わせる（→ 20260821_第31回 決定事項7）。
         headerName: 'サマリ商品',
@@ -724,6 +731,13 @@ export function PaymentPlanSelectionPane({
       // 摘要2（社外用）は拡売費計画に存在しないため列を持たない
       //（→ 20260821_第31回 決定事項3）。
       {
+        // 担当エリアのコード（コードと名称は別の列 → UI/UX分科会 第3回 決定5・UX-199）
+        headerName: '担当エリアコード',
+        field: 'areaCode',
+        width: 88,
+        cellStyle: READONLY_CELL_STYLE,
+      },
+      {
         // 担当エリア・担当者：販売店×部署(第5階層)などのキーで取得すると別担当エリア
         //（＝別担当者）の計画も含まれるため、ユーザーが判別・フィルタできるよう表示する。
         headerName: '担当エリア',
@@ -732,13 +746,13 @@ export function PaymentPlanSelectionPane({
         minWidth: 96,
         cellStyle: READONLY_CELL_STYLE,
       },
-      {
+      ...codeNameColumns('営業担当者コード', {
         headerName: '営業担当者',
         field: 'staff',
         flex: 1,
         minWidth: 144,
         cellStyle: READONLY_CELL_STYLE,
-      },
+      }),
     ],
     []
   );
@@ -790,25 +804,8 @@ export function PaymentPlanSelectionPane({
 
   // 計画明細のグリッドのみの構成（カード枠は持たない）。設定先の拡売費明細は
   // 親画面の拡売費一覧（チェックボックス列）で選ぶため、当ペインには計画明細だけを表示する。
-  // どの行に何が反映されるかが操作前に分かるよう、グリッドの上に操作の流れを書く。
-  return (
-    <div className="flex h-full flex-col gap-3">
-      {/* 説明の右に色の凡例（表のすぐ上の行の右 → 02 §6） */}
-      <div className="flex items-start gap-4">
-        <p className="flex-1 text-sm leading-normal text-gray-700">
-          拡売費明細でチェックを付けた行に、計画の管理区分・管理コード・施策区分・
-          施策コード・摘要1（社内用）を反映します。反映したい計画の行の「引用」を
-          押してください。チェックはこの画面を開いている間だけ付けられ、閉じると外れます。
-          反映した項目はセルの色が変わります。
-        </p>
-        <CellColorLegend
-          items={PLAN_SELECTION_COLOR_LEGEND}
-          className="shrink-0"
-        />
-      </div>
-      {planGrid}
-    </div>
-  );
+  // 操作の流れの説明は出さない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+  return <div className="flex h-full flex-col">{planGrid}</div>;
 }
 
 interface PlanQuoteConditionsProps {

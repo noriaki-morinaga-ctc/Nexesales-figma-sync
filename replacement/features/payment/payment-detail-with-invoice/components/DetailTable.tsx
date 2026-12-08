@@ -23,7 +23,6 @@ import {
   toComboOptions,
 } from '@/components/ui/single-combobox-cell-editor';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   AlertRowsOnlyToggle,
   useAlertRowsOnly,
@@ -40,7 +39,7 @@ import {
   useGridColumnState,
   useChangedCells,
   useRevealNewRows,
-  CellColorLegend,
+  withLegendHeader,
   RowActions,
   rowActionsColumnWidths,
   GRID_NUMBER_TEXT_FILTER,
@@ -49,6 +48,8 @@ import {
   asCellStyle,
   cellHoverCopyHandlers,
   withNegativeMark,
+  withRequiredHeader,
+  viewportGridHeight,
 } from '@/components/grid';
 import type { CellColorLegendItem } from '@/components/grid';
 import {
@@ -66,10 +67,6 @@ import { computeEntryBreakdown } from '@/utils/payment/payment-detail/paymentBre
 import { MATCH_PAYMENT_TYPE_OPTIONS } from '@/constants/matchPaymentType';
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-detail/CollapsibleBreakdownTable';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
 import type {
   AdditionalEntryData,
   EntryFormValues,
@@ -129,6 +126,11 @@ interface DetailTableProps {
 // 行全体は薄い赤、担当者が直す・確かめる列だけ濃い赤で強調する（UI/UX UX-149）。
 const OVER_BILLED_ROW_BG = GRID_COLORS.entryAlertRowBg;
 const OVER_BILLED_CELL_BG = GRID_COLORS.entryAlertCellBg;
+
+// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、
+// カードの見出し・合計表（閉じた状態）・明細追加の行・余白）。カードの見出しから
+// 表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1。実測で決めた値）。
+const ENTRY_CARD_GRID_OFFSET_REM = 18.25;
 // 赤表示の行で濃い赤にする列：支払NET（追加口分）・支払NET（全体）・拡売費バラ単価（NET未承認）・照合支払区分。
 // 適用1・2は強調しなくても書き漏れない想定のため強調しない（Figma 支払詳細(追加口請求書有) コメントの結論）。
 const OVER_BILLED_EMPHASIS_FIELDS: ReadonlySet<string> = new Set([
@@ -143,18 +145,14 @@ const overBilledBgOf = (params: { colDef?: { field?: string } }): string =>
     ? OVER_BILLED_CELL_BG
     : OVER_BILLED_ROW_BG;
 
-// 追加口明細のセルの色の凡例。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
+// 追加口明細の凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
+// 編集したセル（黄）・入力できないセル（灰）は見れば分かるため入れない。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
 const ENTRY_COLOR_LEGEND: CellColorLegendItem[] = [
   MovedRow.movedRowLegendItem(MovedRow.MOVED_FROM_EXPENSE_LABEL), // 行の色でなく No. 列のアイコン（UX-183）
-  {
-    color: GRID_COLORS.changedBg,
-    label: '編集したセル',
-  },
   {
     color: OVER_BILLED_ROW_BG,
     label: '請求NETが計画NETを下回る明細（サマリ商品の計画）・計画に無い明細',
   },
-  { color: GRID_COLORS.readonly, label: '入力できないセル' },
 ];
 
 // 行を赤く表示する明細か（→ utils/payment/payment-detail/additionalEntryRules の isEntryAlertRow）。
@@ -418,15 +416,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // カードの開閉。追加口の明細が無い（拡売費だけの）支払回は閉じて開く（カードは回ごとに作り直す。UI/UX UX-181）
     const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
-
-    // グリッドの縦幅（リサイズハンドルのドラッグで手動調整可能。初期480px）。
-    const GRID_MIN_HEIGHT = 240; // 縮めすぎ防止の下限
-    const gridResize = useResizableHeight({
-      defaultHeight: 480,
-      minHeight: GRID_MIN_HEIGHT,
-      maxHeight: Infinity,
-    });
-    const gridHeight = gridResize.height;
 
     // 合計行のデータ。セル編集・行の増減のたびに再集計し、
     // その更新を合図にタイトル下の合計表（entryBreakdown）も集計し直す。
@@ -756,17 +745,20 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     const columnDefs: ColDef[] = useMemo(
       () => [
-        {
-          headerName: 'No.',
-          field: 'lineNo',
-          ...GRID_NUMBER_FILTER,
-          width: 56,
-          // 先頭列（aria-colindex=1）は grid.css で display:flex・中央寄せが強制されるため、
-          // text-align では左寄せにできない。左寄せ用クラス（justify-content:flex-start）を付与する。
-          cellClass: 'ag-cell-left-pinned',
-          cellStyle: totalStyle,
-          ...MovedRow.ENTRY_MOVED_NO_COLUMN, // 移してきた明細は番号の右にアイコン（UX-183）
-        },
+        withLegendHeader(
+          {
+            headerName: 'No.',
+            field: 'lineNo',
+            ...GRID_NUMBER_FILTER,
+            width: 72,
+            // 先頭列（aria-colindex=1）は grid.css で display:flex・中央寄せが強制されるため、
+            // text-align では左寄せにできない。左寄せ用クラス（justify-content:flex-start）を付与する。
+            cellClass: 'ag-cell-left-pinned',
+            cellStyle: totalStyle,
+            ...MovedRow.ENTRY_MOVED_NO_COLUMN, // 移してきた明細は番号の右にアイコン（UX-183）
+          },
+          ENTRY_COLOR_LEGEND
+        ),
         {
           // データ元：当該明細の作成元（請求EDI／AIC入力／手入力）。
           // 表示のみの非活性列（灰背景）。合計行は持たないため空白。
@@ -1001,8 +993,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             },
           ],
         },
-        {
-          // 照合支払区分（見出し）／※差がある場合のみ（項目名）。
+        withRequiredHeader({
+          // 照合支払区分（見出し）／※差がある場合のみ（項目名）。必須の列のため、まとまりの見出しの末尾に赤字の「※」
+          //（withRequiredHeader。最終NET も同じ → UI/UX分科会 第3回 決定24・UX-197）。
           // 差が発生した明細のみ手動で選択する。
           headerName: '照合支払区分',
           children: [
@@ -1016,11 +1009,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               ...COMBO_CELL_EDITOR_POPUP,
               cellEditorParams: {
                 comboOptions: toComboOptions(MATCH_TYPE_OPTIONS),
-                placeholder: '照合支払区分を選択',
               },
             },
           ],
-        },
+        }),
         {
           headerName: '摘要2（社外用）',
           field: 'summary',
@@ -1028,7 +1020,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           cellStyle: inputTextStyle,
           editable: (p) => !p.data?.isTotal,
         },
-        {
+        withRequiredHeader({
           // 最終NET：明細行は常に手入力できる（函数無効チェックの状態を問わない）。
           headerName: '最終NET',
           field: 'finalNet',
@@ -1041,7 +1033,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           cellEditor: 'agNumberCellEditor',
           cellEditorParams: { precision: 2 },
           valueParser: numberValueParser(2),
-        },
+        }),
         {
           headerName: '摘要1（社内用）',
           field: 'summary1',
@@ -1197,8 +1189,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               item={{ label: '合計', breakdown: breakdowns.entry }}
             />
 
-            {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-                セルの色の凡例は、どの色が何を表すかを一覧の直前で示す。 */}
+            {/* 表のすぐ上の行：赤行のみ表示（左端）｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+                凡例は No. 列の見出しのツールチップで出す（UX-190）。 */}
             <div className="mb-2 flex items-center justify-end gap-2">
               {/* 赤行のみ表示（左端。→ UX-170） */}
               <AlertRowsOnlyToggle
@@ -1207,8 +1199,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 isActive={alertRowsOnly.isActive}
                 onToggle={alertRowsOnly.toggle}
               />
-              <CellColorLegend items={ENTRY_COLOR_LEGEND} />
-              <HeaderDivider />
               {/* 明細追加ボタン（販売計画表（NET固定）の販売計画（詳細）と同様） */}
               <button
                 onClick={() => onOpenAddDetail?.()}
@@ -1220,10 +1210,16 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               </button>
             </div>
 
-            {/* AG Grid（縦幅はリサイズハンドルで可変。JS動的値のため inline style 許容） */}
+            {/* AG Grid。カード全体（見出し〜表の横スクロールバー）が画面に収まる高さにし、
+                行が少なくても縮めない。ブラウザの倍率を下げると見える行が増える
+                （UI/UX分科会 第3回 決定1・8・宿題3。JS で決める値のため inline style 許容） */}
             <div
               className="additional-entry-grid"
-              style={{ height: gridHeight, width: '100%' }}
+              style={{
+                height: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
+                minHeight: '25rem',
+                width: '100%',
+              }}
             >
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。 */}
               <style>{`
@@ -1261,14 +1257,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 {...gridColumnStateProps}
               />
             </div>
-          </div>
-
-          {/* リサイズハンドル：上下ドラッグでグリッドの縦幅を手動調整する。 */}
-          <div className="relative h-2">
-            <ResizeHandle
-              onMouseDown={gridResize.handleMouseDown}
-              ariaLabel="追加口一覧の高さを変更"
-            />
           </div>
         </>
       </CollapsibleCard>

@@ -17,20 +17,18 @@ import {
   Stamp,
   ArrowLeft,
 } from 'lucide-react';
-import { AgGridReact } from 'ag-grid-react';
 import type { ColDef, ColGroupDef } from 'ag-grid-community';
 
 import { Button } from '@/components/ui/button';
 import {
   GRID_DEFAULT_COL_DEF,
-  GRID_STATUS_BAR,
-  GRID_BASE_PROPS,
   GRID_COLORS,
   withHeaderTooltips,
   useGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import {
   AdditionalPaymentBasicInfoPane,
@@ -46,6 +44,7 @@ import type {
   SplitInTab,
 } from '@/types/paymentDetail';
 import { SPLIT_IN_ENTRY_COL_DEFS } from '@/features/payment/shared/payment-detail/splitInEntryColDefs';
+import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/FromOtherDeptList';
 import {
   SplitDestinationSelectPane,
   splitDestinationGuide,
@@ -136,7 +135,6 @@ import {
 import {
   BUTTON_BASE,
   BUTTON_STYLES,
-  CARD_CLASS,
   PANE_HEADER_LABEL_CLASS,
   PANE_HEADER_NOTE_CLASS,
   PAYMENT_ROUND_FRAME_CLASS,
@@ -365,13 +363,12 @@ const SPLIT_RO_RIGHT_STYLE = {
   textAlign: 'right' as const,
 };
 
-// タブ2サマリーバーの表示項目（合計金額）を行データから組み立てる。
-// 参照元（支払詳細(自販機)）に準拠。追加口・拡売費それぞれの一覧データで集計する。
-const buildSplitSummaryItems = (amounts: number[]) => [
+// 分割（IN）・振替（IN）の合計（金額の枠1つで1行に出す → FromOtherDeptList。UI/UX分科会 第3回 決定11・UX-193）。
+// 追加口・拡売費それぞれの一覧データで集計する。
+const buildSplitTotals = (amounts: number[]) => [
   {
-    label: '合計金額',
+    label: '合計',
     value: formatInt(amounts.reduce((s, a) => s + a, 0)),
-    emphasize: true,
   },
 ];
 
@@ -495,18 +492,18 @@ const buildSplitFromOtherExpenseColDefs = (
           width: 80,
           cellStyle: SPLIT_RO_RIGHT_STYLE,
         },
-        {
+        ...codeNameColumns('部署コード', {
           headerName: '部署',
           field: 'srcDept',
           width: 160,
           cellStyle: SPLIT_RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('営業担当者コード', {
           headerName: '営業担当者',
           field: 'srcStaff',
           width: 128,
           cellStyle: SPLIT_RO_STYLE,
-        },
+        }),
       ],
     },
   ]);
@@ -1225,83 +1222,47 @@ export default function PaymentDetailWithInvoice() {
   // v2→v3：拡売費No列を削除した。
   // v3→v4：分割（IN）の追加口一覧を追加口の明細項目＋分割元の列構成に作り直した。
   const splitAddColumnStateProps = useGridColumnState(
-    '支払詳細C.他部門分割明細.追加口.columnState.v4'
+    '支払詳細C.他部門分割明細.追加口.columnState.v5'
   );
   // 列構成の変更（操作列・計画紐づけ・計画なし・計画漏れの削除）に伴い、
   // 保存済み列状態を破棄するため版数を上げる。
   // v4→v5：計画金額列（planAmount）を削除。
   // v5→v6：先頭に No.／メタブランド列を追加（追加口一覧と並びをそろえた）。
   const splitExpColumnStateProps = useGridColumnState(
-    '支払詳細C.他部門分割明細.拡売費.columnState.v6'
+    '支払詳細C.他部門分割明細.拡売費.columnState.v7'
   );
   // 振替（IN）は分割（IN）と別グリッドのため、列状態も別キーで保存する。
   // v3→v4：計画金額列（planAmount）を削除。
   // v4→v5：先頭に No.／メタブランド列を追加（追加口一覧と並びをそろえた）。
   const transferExpColumnStateProps = useGridColumnState(
-    '支払詳細C.他部門振替明細.拡売費.columnState.v5'
+    '支払詳細C.他部門振替明細.拡売費.columnState.v6'
   );
 
   // 「他部門から分割された経費明細」の一覧（追加口／拡売費）1件分を描画する。
-  // 合計金額サマリーバーは渡された行データから集計し、グリッド高さは
-  // 支払情報サマリカードのリサイズハンドルで調整した縦幅（gridHeight）に合わせる。
+  // 合計は渡された行データから集計する。合計と表は支払情報サマリのカードにそのまま入れ、表の高さは行の数に合わせる
+  // （共通の FromOtherDeptList。UI/UX分科会 第3回 決定9〜11・UX-193）。
   // 行の型は一覧ごとに異なる（拡売費・振替の追加口＝SplitFromOtherRow、分割（IN）の追加口＝
   // SplitInEntryRow）ため、金額と行キーの取り出し方を引数で受け取る。
   const renderSplitFromOtherList = <T,>(
     rows: T[],
     colDefs: (ColDef<T> | ColGroupDef<T>)[],
     rowIdPrefix: string,
-    gridHeight: number,
-    columnStateProps: Record<string, unknown>,
+    columnStateProps: ReturnType<typeof useGridColumnState>,
     amountOf: (row: T) => number,
     rowKeyOf: (row: T) => number | string
   ) => (
-    <div className={`${CARD_CLASS} overflow-hidden`}>
-      {/* 合計金額サマリーバー（当一覧のデータを集計）。
-          幅は固定せず、表示内容（見出し・金額）が収まる長さにする。 */}
-      <div className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-          <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
-            合計金額
-          </span>
-          <div className="flex items-stretch divide-x divide-gray-200">
-            {buildSplitSummaryItems(rows.map(amountOf)).map((item) => (
-              <div
-                key={item.label}
-                className="flex flex-col items-end px-3 min-w-0"
-              >
-                <span className="text-xs text-gray-500 whitespace-nowrap">
-                  {item.label}
-                </span>
-                <span
-                  className={`text-sm font-bold whitespace-nowrap ${
-                    item.emphasize ? 'text-blue-700' : 'text-gray-900'
-                  }`}
-                >
-                  {item.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="expense-item-grid w-full px-3 pb-3 pt-0"
-        style={{ height: gridHeight }}
-      >
-        <AgGridReact<T>
-          rowData={rows}
-          columnDefs={colDefs}
-          defaultColDef={SPLIT_FROM_OTHER_DEFAULT_COL_DEF}
-          // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
-          columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
-          getRowId={(params) => `${rowIdPrefix}-${rowKeyOf(params.data)}`}
-          statusBar={GRID_STATUS_BAR}
-          {...GRID_BASE_PROPS}
-          {...columnStateProps}
-        />
-      </div>
-    </div>
+    // 一覧ごとに作り直す（列の状態を一覧ごとに復元する）
+    <FromOtherDeptList<T>
+      key={rowIdPrefix}
+      totals={buildSplitTotals(rows.map(amountOf))}
+      rowData={rows}
+      columnDefs={colDefs}
+      defaultColDef={SPLIT_FROM_OTHER_DEFAULT_COL_DEF}
+      // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
+      columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
+      getRowId={(params) => `${rowIdPrefix}-${rowKeyOf(params.data)}`}
+      columnStateProps={columnStateProps}
+    />
   );
 
   // 分割・振替 選択時に支払情報サマリカード内へ表示する「他部門から分割された経費明細」一覧
@@ -1310,10 +1271,7 @@ export default function PaymentDetailWithInvoice() {
   // 振替（IN）は追加口を持たないため、拡売費だけ。
   // 分割（IN）／振替（IN）で別々のグリッドを表示する（行データ・列状態・行IDを分けて管理する）。
   // 選択は分割（IN）と振替（IN）で持ち越さない（切り替えたら拡売費に戻す → handleSummaryTabChange）。
-  const splitFromOtherContent = (
-    gridHeight: number,
-    tab: '分割' | '振替' = '分割'
-  ) => {
+  const splitFromOtherContent = (tab: '分割' | '振替' = '分割') => {
     const isTransfer = tab === '振替';
     // 追加口タブを出すか（分割（IN）のみ）。
     const hasAdditionalTab = !isTransfer;
@@ -1337,7 +1295,6 @@ export default function PaymentDetailWithInvoice() {
             SPLIT_IN_ENTRY_ROWS,
             SPLIT_IN_ENTRY_COL_DEFS,
             `${rowIdPrefix}-add`,
-            gridHeight,
             splitAddColumnStateProps,
             (r) => r.addAmount,
             (r) => r.lineNo
@@ -1351,7 +1308,6 @@ export default function PaymentDetailWithInvoice() {
           expenseRows,
           expenseColDefs,
           `${rowIdPrefix}-exp`,
-          gridHeight,
           expenseColumnState,
           (r) => r.payAmount,
           (r) => r.no
@@ -1363,7 +1319,7 @@ export default function PaymentDetailWithInvoice() {
   return (
     // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
     <div
-      className="flex h-full w-full overflow-hidden bg-gray-100"
+      className="flex h-full w-full overflow-hidden"
       {...rounds.inputHandlers}
     >
       {/* 左ペイン：メインコンテンツ */}
@@ -1639,14 +1595,13 @@ export default function PaymentDetailWithInvoice() {
           open={isPlanSelectionPaneShown}
           onClose={() => setIsPlanSelectionPaneShown(false)}
           title="拡売費計画引用"
-          description="拡売費明細へ引用する拡売費計画の明細を選択します"
           // 拡売費明細と拡売費計画引用の表示領域が半分ずつになるよう自動調整する
           //（→ 20260821_第31回 決定事項1）。
           initialHeightRatio={0.5}
           minHeight={18}
           // 開いたときはペイン自体へフォーカスする（見出しの帯に入力欄は無い）。
           focusPaneOnOpen
-          // 説明文の代わりに、見出しの帯へ引用の条件（初期表示の条件）を出す。
+          // 見出しの帯へ引用の条件（初期表示の条件）を出す。
           // 引用する計画は基本情報の対象年月と商流販売店（販売店・三次店・一次店）で特定し、
           // 担当エリアでは絞り込まない（→ 決定事項588。Figma 支払詳細(追加口請求書有) #81・UI/UX UX-182）。
           headerContent={
@@ -1676,7 +1631,7 @@ export default function PaymentDetailWithInvoice() {
           open={isQuoteSelectionPaneShown}
           onClose={() => setIsQuoteSelectionPaneShown(false)}
           title="支払引用追加"
-          // 説明文の代わりに、タイトル直下（固定ヘッダー内）へ検索条件
+          // タイトルの右（固定ヘッダー内）へ検索条件
           //（対象年月 From-To・支払先）を配置する。
           // ヘッダーはスクロールしないため常に見える。
           headerContent={
@@ -1964,7 +1919,6 @@ export default function PaymentDetailWithInvoice() {
         open={addDetailTarget === 'entry'}
         onClose={() => setAddDetailTarget(null)}
         title="明細追加 - 追加口"
-        description="追加口の明細を追加します"
         footer={addDetailFooter}
       >
         <AddEntryPane
@@ -1978,7 +1932,6 @@ export default function PaymentDetailWithInvoice() {
         open={addDetailTarget === 'expense'}
         onClose={() => setAddDetailTarget(null)}
         title="明細追加 - 拡売費"
-        description="その他拡売費の明細を追加します"
         footer={addDetailFooter}
       >
         <AddExpensePane

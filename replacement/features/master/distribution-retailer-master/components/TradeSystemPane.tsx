@@ -138,7 +138,6 @@ export function TradeSystemPane({
       open={open}
       onClose={onClose}
       title={TRADE_SYSTEM_SETTING_LABEL}
-      description={`計画単位の取引制度区分と${THRESHOLD_FIELD_LABEL}を、適用開始月〜適用終了月の期間ごとに設定します`}
       initialWidth={44}
       dirty={dirty}
       footer={
@@ -196,15 +195,15 @@ export function TradeSystemPane({
             <TableRow>
               <TableHead>
                 適用開始月
-                <RequiredBadge />
+                <RequiredBadge position="after" />
               </TableHead>
               <TableHead>
                 適用終了月
-                <RequiredBadge />
+                <RequiredBadge position="after" />
               </TableHead>
               <TableHead>
                 取引制度区分
-                <RequiredBadge />
+                <RequiredBadge position="after" />
               </TableHead>
               {/* 見出しが長いため折り返し、入力欄の幅に収める */}
               <TableHead className="whitespace-normal">

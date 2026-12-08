@@ -13,6 +13,7 @@ import {
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { ASSIGN_OPTIONS } from '@/mocks/common/billingEdi';
@@ -95,9 +96,10 @@ export function ErrorList({
   // v6：影響範囲を廃止し対象事業所に置き換え（決定14）。
   // v7：行ごとの再取込ボタン（操作列）を廃止し、チェックボックス選択に変更（決定18）。
   // v8：補助項目を廃止し（請求EDI明細で確認できる）、対象明細をエラー明細件数へ改称。
+  // v10：対象事業所のコードと名称を別の列に分けた（UX-199）。
   // v9：種別（商品／商流）を廃止。区分とエラー項目から判別でき、データ不正では常に空欄だったため。
   const gridColumnStateProps = useGridColumnState(
-    'billingEdiImport.errorSummaryColumnState.v9'
+    'billingEdiImport.errorSummaryColumnState.v10'
   );
 
   // エラーサマリ1件ごとの対象事業所（「コード:名称」）。明細から引き当てて数える。
@@ -194,7 +196,6 @@ export function ErrorList({
               ? (ASSIGN_OPTIONS[ASSIGN_TARGET_BY_FIELD[params.data.field]] ??
                 [])
               : [],
-            placeholder: 'マスタから選択',
           },
         }),
         valueFormatter: withNegativeMark((params) =>
@@ -214,7 +215,7 @@ export function ErrorList({
         },
       },
       // 補助項目（変換・検証に併せて使う項目）は請求EDI明細で確認できるため列にしない
-      {
+      ...codeNameColumns('対象事業所コード', {
         // 決定14により取込可否は請求元事業所単位で決まるため、影響範囲に代えて
         // どの事業所が取り込めていないかを示す。複数の事業所にまたがるエラー
         //（商品コード・形式エラー）は件数でまとめ、内訳はツールチップで確認する。
@@ -228,7 +229,7 @@ export function ErrorList({
             : '',
         tooltipValueGetter: (params) =>
           params.data ? (officesById.get(params.data.id) ?? []).join(', ') : '',
-      },
+      }),
       {
         headerName: 'エラー内容',
         field: 'reason',

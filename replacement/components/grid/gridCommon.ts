@@ -98,7 +98,7 @@ export const GRID_THEME = themeBalham.withParams({
   fontFamily: '"メイリオ", "Meiryo", sans-serif', // 全グリッド共通フォント（デザイントークン準拠）
   oddRowBackgroundColor: GRID_COLORS.background, // 明細の背景を全て白（奇数行の縞模様を無効化）
   backgroundColor: GRID_COLORS.background, // グリッド背景も白
-  // 行ホバーは背景を塗らない（セルの白・灰を変えない）。上下の青い線と左端の青い帯は grid.css（UX-117）
+  // 行ホバーの色は付けない（suppressRowHoverHighlight を共通の設定で付ける → grid/gridSetup。UI/UX分科会 第3回 決定20・UX-196）
   rowHoverColor: 'transparent',
   // ヘッダー（列見出し）の配色（UI/UX分科会 決定事項21＝宮澤案。UI/UX UX-031 → 02 §7「ヘッダーの配色」）
   // 薄い青の背景・紺の太字。列の区切りは上下 0.375rem ずつ空けた薄いグレーの線。
@@ -972,26 +972,6 @@ export const GRID_BASE_PROPS = {
   // 画面外の未描画列があると幅が調整されない。全列を描画して全列に効くようにする（公式プロパティ）。
   suppressColumnVirtualisation: true,
 };
-
-// 各列に headerTooltip（=headerName）を付与する共通ヘルパー。
-// ヘッダーが列幅で省略表示された場合に、マウスオーバーで全文表示する（公式 headerTooltip）。
-export function withHeaderTooltips<TData>(
-  colDefs: (ColDef<TData> | ColGroupDef<TData>)[]
-): (ColDef<TData> | ColGroupDef<TData>)[] {
-  return colDefs.map((col) => {
-    const headerTooltip =
-      typeof col.headerName === 'string' ? col.headerName : undefined;
-    // 列グループは配下の子列にも同じ付与を行う（グループだけに付けると子のtooltipが落ちる）
-    if ('children' in col && Array.isArray(col.children)) {
-      return {
-        ...col,
-        headerTooltip,
-        children: withHeaderTooltips<TData>(col.children),
-      };
-    }
-    return { ...col, headerTooltip };
-  });
-}
 
 // ── 計算式ツールチップ ───────────────────────────────────────────
 // 計算式ツールチップの組み立てと、計算式セルの数値パース／整形。

@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import {
+  TEXT_INPUT_CLASS,
+  PANE_FIELD_GRID_CLASS,
+  PANE_FIELD_FULL_CLASS,
+} from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { RequiredBadge } from '@/components/ui/required-badge';
@@ -251,12 +255,13 @@ export function DetailProductSelector({
   if (hidden) return null;
 
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+    <div className={PANE_FIELD_GRID_CLASS}>
       {/* 商品区分 */}
       {showCategorySelect ? (
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-gray-700">
-            商品区分 <RequiredBadge />
+            <RequiredBadge />
+            商品区分
           </Label>
           <SingleCombobox
             ariaRequired
@@ -264,7 +269,6 @@ export function DetailProductSelector({
             options={effectiveCategoryOptions}
             value={category}
             onChange={onCategoryChange}
-            placeholder="選択してください"
             disabled={disabled || categoryDisabled}
             searchable={false}
           />
@@ -272,7 +276,8 @@ export function DetailProductSelector({
       ) : (
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-gray-700">
-            商品区分 <RequiredBadge />
+            <RequiredBadge />
+            商品区分
           </Label>
           <Input
             aria-required="true"
@@ -285,7 +290,7 @@ export function DetailProductSelector({
 
       {/* 新商品のみ表示（サマリ商品名選択時のみ） */}
       {!isStandard && (
-        <div className="flex items-center gap-2 @md:col-span-2 @2xl:col-span-3">
+        <div className={`flex items-center gap-2 ${PANE_FIELD_FULL_CLASS}`}>
           <input
             type="checkbox"
             checked={onlyNew}
@@ -312,7 +317,8 @@ export function DetailProductSelector({
       {/* 主選択：定番商品＝一般卸メッシュ、それ以外＝サマリ商品名 */}
       <div className="space-y-1">
         <Label className="text-sm font-medium">
-          {isStandard ? '一般卸メッシュ' : 'サマリ商品名'} <RequiredBadge />
+          <RequiredBadge />
+          {isStandard ? '一般卸メッシュ' : 'サマリ商品名'}
         </Label>
         <div
           className={
@@ -335,7 +341,6 @@ export function DetailProductSelector({
                 if (product) onSelectSummaryProduct(product);
               }
             }}
-            placeholder="商品名 または コードで検索..."
             disabled={disabled || primaryDisabled}
             onClear={onClearPrimary}
           />
@@ -343,7 +348,7 @@ export function DetailProductSelector({
       </div>
 
       {/* メタブランド / 容器容量G（常に2列・全幅でペア表示） */}
-      <div className="grid grid-cols-2 gap-3 @md:col-span-2 @2xl:col-span-3">
+      <div className={`grid grid-cols-2 gap-3 ${PANE_FIELD_FULL_CLASS}`}>
         <div>
           <Label className="text-xs">メタブランド</Label>
           {locked ? (
@@ -357,7 +362,6 @@ export function DetailProductSelector({
               options={brandOptions}
               value={metaBrand}
               onChange={(option) => onChangeMetaBrand?.(option.value)}
-              placeholder="コード・名前で検索"
               className="text-sm"
               disabled={disabled}
               onClear={() => onChangeMetaBrand?.('')}
@@ -378,7 +382,6 @@ export function DetailProductSelector({
               options={capacityOptionsList}
               value={containerCapacityG}
               onChange={(option) => onChangeContainerCapacity?.(option.value)}
-              placeholder="コード・名前で検索"
               className="text-sm"
               disabled={disabled}
               onClear={() => onChangeContainerCapacity?.('')}

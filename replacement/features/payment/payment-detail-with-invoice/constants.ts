@@ -20,7 +20,7 @@ export const QUOTE_TARGET_MONTH_TO = QUOTE_TARGET_MONTH_FROM;
 
 // 本画面の設定（列状態の保存キー・データ元の既定・当月の支払No・案内文）
 export const QUOTE_SELECTION_CONFIG: QuoteSelectionConfig = {
-  columnStateKey: '支払詳細C.引用明細選択.columnState.v6',
+  columnStateKey: '支払詳細C.引用明細選択.columnState.v7',
   defaultDataSource: '請求EDI',
   currentPaymentNo: 'C2400NTO3',
   guidanceNote:

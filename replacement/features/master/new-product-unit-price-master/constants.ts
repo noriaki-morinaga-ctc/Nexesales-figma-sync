@@ -53,7 +53,6 @@ export const NEW_PRODUCT_UNIT_PRICE_DEF: MasterScreenDef = {
       pk: true,
       required: true,
       maxLength: 8,
-      placeholder: '商流内部コードを入力',
     },
     {
       key: 'tertiaryStore',

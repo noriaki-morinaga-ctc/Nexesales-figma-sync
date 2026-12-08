@@ -2,8 +2,10 @@
 //
 // 挙動は支払詳細(商流販売店紐づけなし)にそろえる（→ 20260804_第26回 決定事項23・24）。
 //   ・追加する回数は「選択中の回数＋1」ではなく「現在の最大回数＋1」
-//   ・プルダウンでの切替・「＋支払回数追加」のいずれも、入力があれば確認ダイアログを挟む。
-//     何も入力していなければ確認せずに切り替える（入力の有無は isDirty で受け取る。UI/UX分科会 第2回 決定5）
+//   ・タブでの切替は、入力があれば確認ダイアログを挟む。何も入力していなければ確認せずに切り替える
+//     （入力の有無は isDirty で受け取る。UI/UX分科会 第2回 決定5）
+//   ・「＋支払回数追加」は、入力の有無にかかわらず必ず確認ダイアログを挟む（支払回数は削除できず、
+//     保存した後は不要な回を「支払無し」で処理しなければならないため。UI/UX分科会 第3回 決定4・UI/UX UX-195）
 //   ・「はい」で入力中の内容は破棄する（保存は支払回数1回ごとのため）。
 //     破棄は呼び出し側が支払情報・明細グリッドへ key={round} を付けて再マウントすることで行う
 //
@@ -37,7 +39,7 @@ export interface UsePaymentRoundsResult {
   isNewRound: boolean;
   // プルダウンの変更：入力があれば破棄の確認を挟んでから切り替える。
   selectRound: (next: string) => void;
-  // 「＋支払回数追加」押下：入力があれば確認ダイアログを開く（無ければすぐ追加して表示する）。
+  // 「＋支払回数追加」押下：必ず確認ダイアログを開く（入力があれば破棄の文も出す）。
   requestAddRound: () => void;
   // 確認ダイアログの「はい」。
   confirmPending: () => void;
@@ -98,7 +100,11 @@ export function usePaymentRounds({
     },
 
     requestAddRound: () =>
-      requestSwitch({ count: nextRoundOf(options), isNew: true }),
+      setPending({
+        count: nextRoundOf(options),
+        isNew: true,
+        hasInput: hasInput(),
+      }),
 
     confirmPending: () => {
       if (!pending) return;

@@ -44,7 +44,7 @@ import {
   totalCellStyle,
   gridFilterContextMenuItems,
   useChangedCells,
-  CellColorLegend,
+  withLegendHeader,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   useGridColumnState,
@@ -242,14 +242,10 @@ const SOFT_TOP_DIVIDER_STYLE = {
   backgroundRepeat: 'no-repeat',
 };
 
-// セルの色の凡例（色は GRID_COLORS を単一の情報源とする → 02 §10.1）。
-// 入力するセル（白）と計の行は見れば分かるため凡例に載せない。
+// 凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
+// 入力するセル（白）・編集したセル（黄）・入力できないセル（灰）と計の行は見れば分かるため載せない。
+// 色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
 const SPLIT_COLOR_LEGEND: CellColorLegendItem[] = [
-  {
-    color: GRID_COLORS.changedBg,
-    label: '編集したセル',
-  },
-  { color: GRID_COLORS.readonly, label: '自動算出・入力できないセル' },
   {
     color: GRID_COLORS.overBilledBg,
     label: '分割元の支払がプラスで自部署負担分がマイナス',
@@ -395,16 +391,19 @@ export const AdditionalEntrySplitPane = forwardRef<
   const columnDefs = useMemo<(ColDef<SplitRow> | ColGroupDef<SplitRow>)[]>(
     () => {
       const fixedCols: ColDef<SplitRow>[] = [
-        {
-          headerName: 'No.',
-          field: 'lineNo',
-          width: 56,
-          cellClass: 'ag-cell-left-pinned',
-          cellStyle: (p) =>
-            p.data?.isTotal
-              ? totalCellStyle()
-              : { backgroundColor: GRID_COLORS.readonly },
-        },
+        withLegendHeader<ColDef<SplitRow>>(
+          {
+            headerName: 'No.',
+            field: 'lineNo',
+            width: 72,
+            cellClass: 'ag-cell-left-pinned',
+            cellStyle: (p) =>
+              p.data?.isTotal
+                ? totalCellStyle()
+                : { backgroundColor: GRID_COLORS.readonly },
+          },
+          SPLIT_COLOR_LEGEND
+        ),
         {
           headerName: 'サマリ商品コード',
           field: 'productCode',
@@ -647,10 +646,8 @@ export const AdditionalEntrySplitPane = forwardRef<
   );
   return (
     <div className="flex h-full flex-col">
-      {/* 操作の説明は本文の行にせず、ペインの見出しの行の「説明」に出す（additionalEntrySplitGuide。UX-164） */}
-      <div className="flex justify-end px-4 pb-1">
-        <CellColorLegend items={SPLIT_COLOR_LEGEND} />
-      </div>
+      {/* 操作の説明は本文の行にせず、ペインの見出しの行の「説明」に出す（additionalEntrySplitGuide。UX-164）。
+          凡例は No. 列の見出しのツールチップで出す（UX-190） */}
       <div className="min-h-0 flex-1 px-4">
         <div className="h-full w-full">
           <AgGridReact<SplitRow>
@@ -679,7 +676,7 @@ export const AdditionalEntrySplitPane = forwardRef<
           <AlertDescription className="font-bold text-amber-800">
             自部署負担分がマイナスの明細が {alertNos.length} 件あります（
             {alertNos.map((n) => `No.${n}`).join('・')}
-            ）。商流販売店に入れたケース・バラを確認してください。問題なければこのまま［設定］できます。
+            ）。
           </AlertDescription>
         </Alert>
       )}

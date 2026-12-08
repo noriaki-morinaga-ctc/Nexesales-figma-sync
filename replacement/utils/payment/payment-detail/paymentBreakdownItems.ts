@@ -232,3 +232,45 @@ export const breakdownCellValues = (
     ),
   };
 };
+
+// 合計表の内訳の見せ方（税率別／データ元別をタブで切り替える。UI/UX分科会 第3回 決定21・UX-205）。
+export type BreakdownView = 'tax' | 'source';
+
+// 税率別の表示の列（10%・8%・その他〔その他(5%)＋その他(非課税)〕。UI/UX分科会 第3回 決定21）。
+// 集計は TAX_RATE_COLUMNS の4列のまま持ち、表示するときだけ「その他」にまとめる。
+export const TAX_DISPLAY_COLUMNS = ['10%', '8%', 'その他'] as const;
+
+const taxDisplayValues = (side: AmountBreakdownSide): number[] => [
+  side.byTax['10%'],
+  side.byTax['8%'],
+  side.byTax['その他(5%)'] + side.byTax['その他(非課税)'],
+];
+
+// 合計表1項目の区分ごとのセルの値（見せ方ごと）。並びは［合計, 内訳の列（税率別3列 または データ元別の列）］。
+// null・0 の扱いは breakdownCellValues と同じ。
+export const breakdownViewCellValues = (
+  item: BreakdownItem,
+  view: BreakdownView,
+  dataSourceColumns: readonly DataSource[]
+): Record<BreakdownKind, (number | null)[]> => {
+  const columnCount =
+    view === 'tax' ? TAX_DISPLAY_COLUMNS.length : dataSourceColumns.length;
+  const cellsOf = (side: AmountBreakdownSide | null): (number | null)[] =>
+    side
+      ? [
+          side.total,
+          ...(view === 'tax'
+            ? taxDisplayValues(side)
+            : dataSourceColumns.map((s) => side.bySource[s])),
+        ]
+      : Array<null>(1 + columnCount).fill(null);
+  return {
+    bill: cellsOf(item.isBillUnavailable ? null : item.breakdown.bill),
+    pay: cellsOf(item.breakdown.pay),
+    diff: cellsOf(
+      item.isBillUnavailable || item.isDiffUnavailable
+        ? null
+        : diffSideOf(item.breakdown)
+    ),
+  };
+};

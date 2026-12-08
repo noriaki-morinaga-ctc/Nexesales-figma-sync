@@ -1805,7 +1805,6 @@ ${note}`
                 background-color: transparent;
               }
 
-              /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
 
               .annual-total-grid .ag-root-wrapper {
                 border: 1px solid var(--grid-grid-line);

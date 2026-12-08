@@ -65,9 +65,6 @@ export const GRID_COLORS = {
   entryAlertRowBg: '#fee2e2', // 行全体：薄い赤（red-100）
   entryAlertCellBg: '#f87171', // 強調する列：濃い赤（red-400。文字の黒とのコントラスト 4.5:1 以上 → 06）
   localeContractRowBg: '#dcfce7', // 読み取り専用の特例行（ロケ契約料等）：緑系
-  // 行ホバー：背景は塗らず、行の上下の青い線＋左端の青い帯で示す（grid.css の .ag-row-hover。UX-117）。
-  // GRID_THEME の rowHoverColor は透明にする（セルの背景〔編集可否の白・灰〕を変えない）。
-  rowHoverLine: '#2563eb', // blue-600
   // 分割のまとまり（UI/UX UX-168）：No. 列の左端の帯（親＝濃い青・枝番＝薄い青）と、
   // 開いている分割の親行の上・最後の枝番行の下の太い線（grid.css の .cell-split-〇〇・.row-split-〇〇）
   splitParentBand: '#2563eb', // blue-600
@@ -162,6 +159,9 @@ export const COPY_SOURCE_FLASH_COLORS = {
 // 変数名はキーをケバブケースにしたもの（例：changedBg → --grid-changed-bg、
 // COPY_SOURCE_COLORS.new → --grid-copy-new、COPY_SOURCE_FLASH_COLORS.new → --grid-copy-flash-new）。main.tsx で描画前に1回呼ぶ。
 const GRID_COLOR_STYLE_ID = 'grid-color-variables';
+// 表の必須の列の見出しに付ける印（grid.css の .header-required が --grid-required-mark で描く → 02 §7「必須の列の見出し（※）」）。
+// CSS の content に全角の記号を直接書くと Figma Make で文字化けするため（→ 01・UX-123）、JS から変数で渡す
+export const GRID_REQUIRED_MARK = '※';
 export function applyGridColorVariables(): void {
   if (document.getElementById(GRID_COLOR_STYLE_ID)) return;
   const toKebab = (key: string) =>
@@ -176,6 +176,7 @@ export function applyGridColorVariables(): void {
     ...Object.entries(COPY_SOURCE_FLASH_COLORS).map(
       ([key, color]) => `--grid-copy-flash-${toKebab(key)}: ${color};`
     ),
+    `--grid-required-mark: ${JSON.stringify(GRID_REQUIRED_MARK)};`,
   ];
   const style = document.createElement('style');
   style.id = GRID_COLOR_STYLE_ID;

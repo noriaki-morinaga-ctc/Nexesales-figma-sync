@@ -1786,28 +1786,18 @@ export function AggregationPane() {
 
       {/* グラフ表示。カードの高さをグラフの高さに合わせるため、
             高さの制約もリサイズハンドルも持たせない。期間はタイトル行の切替（graphPeriod）で選ぶ。
-            左右は上の条件の枠とそろえる。 */}
+            左右は上の条件の枠とそろえる。期間ごとの背景色は付けない（手売りの計画詳細と同じ） */}
       {isGraphMode && (
         <div className="px-2 pb-2">
-          <div
-            className={`rounded-lg bg-gradient-to-r p-4 ${
-              graphPeriod === 'monthly'
-                ? 'from-blue-50 to-blue-100'
+          <div className="grid grid-cols-5 gap-2">
+            {(isAnnualPlanShown
+              ? prepareAnnualPlanData()
+              : graphPeriod === 'monthly'
+                ? prepareMonthlyChartData()
                 : graphPeriod === 'cumulative'
-                  ? 'from-green-50 to-green-100'
-                  : 'from-purple-50 to-purple-100'
-            }`}
-          >
-            <div className="grid grid-cols-5 gap-2">
-              {(isAnnualPlanShown
-                ? prepareAnnualPlanData()
-                : graphPeriod === 'monthly'
-                  ? prepareMonthlyChartData()
-                  : graphPeriod === 'cumulative'
-                    ? prepareCumulativeChartData()
-                    : prepareYearlyChartData()
-              ).map((data, idx) => renderKpiCard(data, idx))}
-            </div>
+                  ? prepareCumulativeChartData()
+                  : prepareYearlyChartData()
+            ).map((data, idx) => renderKpiCard(data, idx))}
           </div>
         </div>
       )}

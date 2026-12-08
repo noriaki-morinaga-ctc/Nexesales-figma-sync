@@ -199,7 +199,7 @@ export default function PromotionCostPlanUnlinked() {
   return (
     // 画面の本文（右ペイン・下ペイン・フッターを含む）での入力を見張る（入力があれば対象年月の切替で確認を出す）
     <div
-      className="flex h-full w-full overflow-hidden bg-gray-100"
+      className="flex h-full w-full overflow-hidden"
       {...activity.captureHandlers}
     >
       {/* 左ペイン：メインコンテンツ */}
@@ -264,7 +264,6 @@ export default function PromotionCostPlanUnlinked() {
               onChange={setReferencePeriod}
             />
           }
-          description="コピーボタン、または行のダブルクリックで拡売費計画へ追加できます"
         >
           <ReferenceTable
             period={referencePeriod}
@@ -373,7 +372,6 @@ export default function PromotionCostPlanUnlinked() {
         open={isAddExpensePaneShown}
         onClose={() => setIsAddExpensePaneShown(false)}
         title="拡売費追加"
-        description="拡売費を追加します"
         footer={
           <div className="flex items-center justify-end gap-3">
             <Button
@@ -447,7 +445,6 @@ export default function PromotionCostPlanUnlinked() {
                             : prev.metaBrand,
                     }));
                   }}
-                  placeholder="サマリ商品名を選択（任意）"
                   clearable
                 />
               </div>
@@ -455,7 +452,8 @@ export default function PromotionCostPlanUnlinked() {
               {/* メタブランド（必須。初期値は空欄） */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  メタブランド <RequiredBadge />
+                  <RequiredBadge />
+                  メタブランド
                 </Label>
                 <div
                   className={
@@ -475,7 +473,6 @@ export default function PromotionCostPlanUnlinked() {
                     }))}
                     value={f.metaBrand}
                     onChange={(v) => setF((p) => ({ ...p, metaBrand: v }))}
-                    placeholder="メタブランドを選択"
                     clearable
                     disabled={hasSummaryProduct(f)}
                   />

@@ -608,8 +608,8 @@ export default function NoticeAdminScreen() {
                       htmlFor="notice-start-at"
                       className={`flex items-center mb-1 ${FORM_LABEL_CLASS}`}
                     >
-                      掲載開始日時
                       <RequiredBadge />
+                      掲載開始日時
                     </label>
                     <DateTimePicker
                       id="notice-start-at"
@@ -624,7 +624,7 @@ export default function NoticeAdminScreen() {
                       invalid={!!fieldErrors.startAt}
                       onChange={(v) => updateDraft({ startAt: v })}
                       placeholder={
-                        isPublishNow ? '公開時に自動設定' : '掲載開始日時を選択'
+                        isPublishNow ? '公開時に自動設定' : undefined
                       }
                     />
                     {isPublishNow && (
@@ -653,7 +653,6 @@ export default function NoticeAdminScreen() {
                       value={draft.endAt}
                       invalid={!!fieldErrors.endAt}
                       onChange={(v) => updateDraft({ endAt: v })}
-                      placeholder="掲載終了日時を選択"
                       // 選択日の終日掲載が多いため、時刻を省略したときは 23:59 にする
                       defaultTime="23:59"
                     />
@@ -673,8 +672,8 @@ export default function NoticeAdminScreen() {
                   htmlFor="notice-title"
                   className={`flex items-center mb-1 ${FORM_LABEL_CLASS}`}
                 >
-                  タイトル
                   <RequiredBadge />
+                  タイトル
                   <span className="ml-2 text-xs font-normal text-gray-500">
                     ({draft.title.length}/{TITLE_MAX})
                   </span>
@@ -699,8 +698,8 @@ export default function NoticeAdminScreen() {
                   htmlFor="notice-body"
                   className={`flex items-center mb-1 ${FORM_LABEL_CLASS}`}
                 >
-                  本文
                   <RequiredBadge />
+                  本文
                 </label>
                 <RichBodyEditor
                   key={editorKey}

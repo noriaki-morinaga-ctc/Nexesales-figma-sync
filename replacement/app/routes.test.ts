@@ -81,11 +81,11 @@ const exceptions = parseExceptions();
 const externalIds = new Set(['bi-system', 'budget-sales-system']);
 
 describe('ROUTES', () => {
-  it('60 ルート（58 画面 ＋ 実績モード別名 2）が定義されている', () => {
-    expect(routes.length).toBe(60);
-    // 実体の画面ディレクトリは 58。plan-list-actual は plan-list、
+  it('54 ルート（52 画面 ＋ 実績モード別名 2）が定義されている', () => {
+    expect(routes.length).toBe(54);
+    // 実体の画面ディレクトリは 52。plan-list-actual は plan-list、
     // marketing-file-upload-actual は marketing-file-upload を再利用する。
-    expect(new Set(routes.map((r) => r.dir)).size).toBe(58);
+    expect(new Set(routes.map((r) => r.dir)).size).toBe(52);
   });
 
   it('ルート ID が重複していない', () => {

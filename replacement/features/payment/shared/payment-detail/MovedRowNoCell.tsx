@@ -1,7 +1,7 @@
 // 追加口と拡売費の間で移した明細の印（No. 列の番号の右に出すアイコン）。
 // 支払詳細(追加口請求書有)の「拡売費処理」（追加口 → 拡売費）・「追加口処理」（拡売費 → 追加口）で
 // 移してきた明細を、行の色（薄い紫）ではなくアイコンで示す。色が多すぎて見分けにくいため
-// （Figma 支払詳細(追加口請求書有) #67・UI/UX UX-183）。凡例（CellColorLegend）にも同じアイコンを出す。
+// （Figma 支払詳細(追加口請求書有) #67・UI/UX UX-183）。凡例（No. 列の見出しのツールチップ → withLegendHeader）にも同じアイコンを出す。
 import { ArrowRightLeft } from 'lucide-react';
 import type { CustomCellRendererProps } from 'ag-grid-react';
 import type { CellColorLegendItem } from '@/components/grid';
@@ -53,6 +53,5 @@ export const ENTRY_MOVED_NO_COLUMN = movedNoColumnProps<{
 // 凡例の項目（色の四角の代わりにアイコンを出す）
 export const movedRowLegendItem = (label: string): CellColorLegendItem => ({
   icon: MOVED_ROW_ICON,
-  iconClassName: MOVED_ROW_ICON_CLASS,
   label,
 });

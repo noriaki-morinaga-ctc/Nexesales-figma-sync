@@ -1268,11 +1268,7 @@ export function EvidenceViewerContent({
             ) : (
               <div className="h-full flex flex-col items-center justify-center gap-3 text-gray-500">
                 <Icon className="h-16 w-16" aria-hidden="true" />
-                <p className="text-sm text-center">
-                  プレビュー非対応。
-                  <br />
-                  原本をダウンロードして確認してください。
-                </p>
+                <p className="text-sm text-center">プレビュー非対応</p>
                 <button
                   type="button"
                   className="btn-toolbar-outline disabled:cursor-not-allowed disabled:opacity-50"
@@ -1668,11 +1664,7 @@ export function EvidenceViewerContent({
                       className="h-16 w-16 text-gray-400"
                       aria-hidden="true"
                     />
-                    <p className="text-center text-sm">
-                      プレビュー非対応。
-                      <br />
-                      原本をダウンロードして確認してください。
-                    </p>
+                    <p className="text-center text-sm">プレビュー非対応</p>
                     <button
                       type="button"
                       className="flex items-center gap-1.5 rounded-lg border border-gray-500 px-3 py-1.5 text-xs text-gray-200 hover:border-gray-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
@@ -1694,9 +1686,6 @@ export function EvidenceViewerContent({
                     </button>
                   </>
                 )}
-                <p className="text-xs text-gray-400">
-                  ←／→ で前後の資料へ移動できます
-                </p>
               </div>
             )}
 

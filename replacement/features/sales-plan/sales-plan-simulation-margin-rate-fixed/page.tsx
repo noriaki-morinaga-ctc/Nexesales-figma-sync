@@ -16,7 +16,11 @@ import type { DetailTableHandle } from './components/DetailTable';
 import type { ProductData } from '@/types/simulation';
 import { RightPane } from '@/components/ui/right-pane';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import {
+  TEXT_INPUT_CLASS,
+  PANE_FIELD_GRID_CLASS,
+  PANE_FIELD_FULL_CLASS,
+} from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import {
@@ -66,6 +70,9 @@ import { promotionValid } from '@/utils/sales-plan/common/promotionCategoryHelpe
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { SIMULATION_RATIOS } from '@/mocks/common/aggregationSource';
+
+// 拡売費①・②のまとまり（ペインの1行を使い切る → 02 §13.5「入力項目の並び」）
+const EXPENSE_BLOCK_CLASS = `space-y-3 border-t border-gray-300 pt-3 ${PANE_FIELD_FULL_CLASS}`;
 
 // ── モックデータ ────────────────────────────────────────────
 
@@ -425,7 +432,7 @@ export default function SalesPlanSimulationMarginRateFixed() {
   }, []);
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    <div className="flex h-full w-full overflow-hidden">
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -527,7 +534,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
         open={isAddDetailPaneShown}
         onClose={() => setIsAddDetailPaneShown(false)}
         title="明細追加"
-        description="明細を追加します"
         footer={
           <div className="flex items-center justify-end gap-3">
             <Button
@@ -556,7 +562,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
                   （対象年月 → 商品区分 → 新商品のみ表示 → サマリ商品名。メタブランド・容器容量Gは自動反映）。 */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  対象年月 <RequiredBadge />
+                  <RequiredBadge />
+                  対象年月
                 </Label>
                 <div
                   className={
@@ -658,11 +665,12 @@ export default function SalesPlanSimulationMarginRateFixed() {
 
           {/* 入力フォームエリア（コンテナ幅に応じて 1→2→3 列に変動） */}
           <div className="flex-1 overflow-y-auto bg-white p-4">
-            <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+            <div className={PANE_FIELD_GRID_CLASS}>
               {/* 企画 */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  企画 <RequiredBadge />
+                  <RequiredBadge />
+                  企画
                 </Label>
                 <div
                   className={
@@ -692,7 +700,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                         ),
                       }))
                     }
-                    placeholder="企画を選択"
                     clearable
                   />
                 </div>
@@ -701,7 +708,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
               {/* 企画名：企画に付随する名称。KEYには含まないが入力必須 */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  企画名 <RequiredBadge />
+                  <RequiredBadge />
+                  企画名
                 </Label>
                 <Input
                   aria-required="true"
@@ -709,7 +717,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                   onChange={(e) =>
                     setAddForm((p) => ({ ...p, campaignName: e.target.value }))
                   }
-                  placeholder="企画名を入力"
                   className={`${TEXT_INPUT_CLASS} w-full ${isAddSubmitted && !String(addForm.campaignName ?? '').trim() ? 'ring-1 ring-red-500' : ''}`}
                 />
               </div>
@@ -717,7 +724,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
               {/* 確度 */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  確度 <RequiredBadge />
+                  <RequiredBadge />
+                  確度
                 </Label>
                 {(() => {
                   const { options, reason } = buildProbabilityOptions({
@@ -741,7 +749,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                           onChange={(v) =>
                             setAddForm((p) => ({ ...p, probability: v }))
                           }
-                          placeholder="確度を選択"
                           clearable
                         />
                       </div>
@@ -756,7 +763,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
               {/* 販促区分（任意） */}
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-gray-700">
-                  販促区分 <RequiredBadge />
+                  <RequiredBadge />
+                  販促区分
                 </Label>
                 {addForm.category === 'ギフト' ||
                 addForm.category === '特殊商品' ? (
@@ -787,7 +795,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                           promotion: v,
                         }))
                       }
-                      placeholder="販促区分を選択"
                       clearable
                     />
                   </div>
@@ -817,7 +824,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
               {addForm.category === 'ギフト' ? (
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-gray-700">
-                    計画函数：上旬／中旬／下旬 <RequiredBadge />
+                    <RequiredBadge />
+                    計画函数：上旬／中旬／下旬
                   </Label>
                   <div className="grid grid-cols-3 gap-2">
                     {(
@@ -842,7 +850,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                               [key]: e.target.value,
                             }))
                           }
-                          placeholder="計画函数"
                           className={
                             isAddSubmitted && !String(addForm[key] ?? '').trim()
                               ? 'w-full bg-white border-gray-400 shadow-sm ring-1 ring-red-500 focus:ring-2 focus:ring-blue-500'
@@ -856,7 +863,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
               ) : (
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-gray-700">
-                    計画函数 <RequiredBadge />
+                    <RequiredBadge />
+                    計画函数
                   </Label>
                   <NumericInput
                     aria-required="true"
@@ -869,7 +877,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                         plan: e.target.value,
                       }))
                     }
-                    placeholder="計画函数を入力"
                     className={
                       isAddSubmitted && !String(addForm.plan ?? '').trim()
                         ? 'w-full bg-white border-gray-400 shadow-sm ring-1 ring-red-500 focus:ring-2 focus:ring-blue-500'
@@ -901,7 +908,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                       net: e.target.value,
                     }))
                   }
-                  placeholder="NET（任意）"
                   className={
                     addNetEditable
                       ? 'w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500'
@@ -931,7 +937,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                       deliveryPrice: e.target.value,
                     }))
                   }
-                  placeholder="納価（任意）"
                   className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -965,7 +970,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
                       price: e.target.value,
                     }))
                   }
-                  placeholder="売価（任意）"
                   className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1043,7 +1047,7 @@ export default function SalesPlanSimulationMarginRateFixed() {
               </div>
 
               {/* 拡売費①（全幅・内部もコンテナ幅に応じて変動） */}
-              <div className="space-y-3 border-t border-gray-300 pt-3 @md:col-span-2 @2xl:col-span-3">
+              <div className={EXPENSE_BLOCK_CLASS}>
                 <div className="text-sm font-bold text-gray-700">拡売費①</div>
                 <ExpenseBlockFields
                   prefix="exp1"
@@ -1056,7 +1060,7 @@ export default function SalesPlanSimulationMarginRateFixed() {
               </div>
 
               {/* 拡売費②（全幅・内部もコンテナ幅に応じて変動） */}
-              <div className="space-y-3 border-t border-gray-300 pt-3 @md:col-span-2 @2xl:col-span-3">
+              <div className={EXPENSE_BLOCK_CLASS}>
                 <div className="text-sm font-bold text-gray-700">拡売費②</div>
                 <ExpenseBlockFields
                   prefix="exp2"

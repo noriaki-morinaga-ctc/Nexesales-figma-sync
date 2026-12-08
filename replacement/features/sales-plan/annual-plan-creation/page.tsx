@@ -21,7 +21,6 @@ import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { RightPane } from '@/components/ui/right-pane';
 import { PlanSearchPane } from '@/features/sales-plan/shared/plan-detail/PlanSearchPane';
 import {
-  viewportGridHeight,
   GRID_COLORS,
   totalCellStyle,
   GRID_DEFAULT_COL_DEF,
@@ -1119,14 +1118,16 @@ export default function AnnualPlanCreation() {
     }
   );
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    <div className="flex h-full w-full overflow-hidden">
       {/* メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex flex-col h-full bg-gray-100">
+        <div className="flex flex-col h-full">
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-x-auto overflow-y-auto bg-gray-100">
-            <div className="min-w-300">
-              <div className="px-6 pt-3 pb-2">
+          <div className="flex-1 overflow-x-auto overflow-y-auto">
+            {/* ページ自体はスクロールさせず、下端の表のカードに「基本情報・条件を引いた残り」の高さを割り当てる
+                （計画一覧と同じ構成）。画面が低く表の下限 15rem を割り込む場合は、はみ出した分だけこの領域がスクロールする */}
+            <div className="min-w-300 h-full flex flex-col">
+              <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
                 {/* 画面名はヘッダー（システム名の右）に表示する */}
                 <ScreenTitle title="年間計画作成" />
 
@@ -1137,16 +1138,19 @@ export default function AnnualPlanCreation() {
                     扱わないため非表示にする（対象年月は1〜12月が対象で単月を持たない。
                     対象年は条件エリアで選択する）。取引制度の値自体は販売店・三次店企業の
                     出し分けに使うため引き続き渡す。 */}
-                <PlanSearchPane
-                  basicInfo={planBasicInfoOf(tradingSystem)}
-                  showTargetYearMonth={false}
-                  showStatus={false}
-                  showTradingSystemAndChannel={false}
-                  placeCompanyAndAreaAfterStores
-                />
+                {/* 画面が低くても縮めない（カードは中身を隠す作りのため、縮むと下が見切れる。足りない分は画面側がスクロールする） */}
+                <div className="shrink-0">
+                  <PlanSearchPane
+                    basicInfo={planBasicInfoOf(tradingSystem)}
+                    showTargetYearMonth={false}
+                    showStatus={false}
+                    showTradingSystemAndChannel={false}
+                    placeCompanyAndAreaAfterStores
+                  />
+                </div>
 
                 {/* 条件エリア（対象年＋条件選択ボタン。詳細条件は右ペインで設定） */}
-                <div className={`${CARD_CLASS} p-4 mb-3`}>
+                <div className={`${CARD_CLASS} p-4 mb-3 shrink-0`}>
                   <div className="flex items-center gap-3 flex-wrap">
                     {/* 対象年 */}
                     <div className="flex items-center gap-2 flex-shrink-0">
@@ -1165,7 +1169,6 @@ export default function AnnualPlanCreation() {
                         ]}
                         value={selectedYear}
                         onChange={handleYearChange}
-                        placeholder="選択してください"
                         searchable={false}
                       />
                     </div>
@@ -1227,16 +1230,8 @@ export default function AnnualPlanCreation() {
                   </div>
                 </div>
 
-                {/* メインテーブル（1920x1080 のPCで画面いっぱいに表示）
-                    減算値 8.25rem = ヘッダ・フッタ・対象年/条件選択バー等の固定高。
-                    最下部までスクロールした状態で本カードが画面高にちょうど収まる値。 */}
-                <div
-                  className={`${CARD_CLASS} mb-3`}
-                  style={{
-                    height: viewportGridHeight(8.25),
-                    minHeight: '25rem',
-                  }}
-                >
+                {/* メインテーブル。基本情報・条件の下の残りの高さいっぱいに広げる（下限 15rem。ブラウザのツールバー等で画面が低い標準倍率でも縦スクロールを出さない） */}
+                <div className={`${CARD_CLASS} flex-1 min-h-60`}>
                   {/* 支払申請一覧参照と同じ共通テーマ（GRID_THEME）を使用。
                       theme= は指定せず App.tsx の provideGlobalGridOptions に委譲する。
                       通常行の横罫線は共通テーマ（rowBorder）で付与する（明細の縦罫線は引かない → 02 §7「罫線」）。
@@ -1328,7 +1323,6 @@ export default function AnnualPlanCreation() {
         open={isConditionPaneShown}
         onClose={() => setIsConditionPaneShown(false)}
         title="条件選択"
-        description="メタブランド・容器容量G で対象を絞り込みます"
         initialWidth={26}
         minWidth={22}
         maxWidth={40}

@@ -162,7 +162,6 @@ export function SearchPane(_props: SearchPaneProps) {
                   options={DEALER_OPTIONS_DUMMY}
                   value={dealer}
                   onChange={setDealer}
-                  placeholder="販売店を選択／検索"
                   clearable
                 />
               </div>
@@ -179,7 +178,6 @@ export function SearchPane(_props: SearchPaneProps) {
                   options={THIRD_STORE_OPTIONS_DUMMY}
                   value={thirdStore}
                   onChange={setThirdStore}
-                  placeholder="三次店を選択／検索"
                   clearable
                 />
               </div>
@@ -196,7 +194,6 @@ export function SearchPane(_props: SearchPaneProps) {
                   options={FIRST_STORE_OPTIONS_DUMMY}
                   value={firstStore}
                   onChange={setFirstStore}
-                  placeholder="一次店を選択／検索"
                   clearable
                 />
               </div>
@@ -217,7 +214,6 @@ export function SearchPane(_props: SearchPaneProps) {
                 options={OFFICE_OPTIONS}
                 value={office}
                 onChange={handleOfficeChange}
-                placeholder="事業場を選択／検索"
               />
             </div>
           </div>
@@ -229,7 +225,6 @@ export function SearchPane(_props: SearchPaneProps) {
                 options={DEPARTMENT_OPTIONS}
                 value={department}
                 onChange={handleDepartmentChange}
-                placeholder="部署を選択／検索"
               />
             </div>
           </div>
@@ -242,7 +237,6 @@ export function SearchPane(_props: SearchPaneProps) {
                 options={TERMINAL_ORG_OPTIONS}
                 value={terminalOrg}
                 onChange={handleTerminalOrgChange}
-                placeholder="末端組織を選択／検索"
                 clearable
               />
             </div>
@@ -255,7 +249,6 @@ export function SearchPane(_props: SearchPaneProps) {
                 options={SALES_PERSON_OPTIONS}
                 value={salesRep}
                 onChange={setSalesRep}
-                placeholder="営業担当者を選択／検索"
               />
             </div>
           </div>

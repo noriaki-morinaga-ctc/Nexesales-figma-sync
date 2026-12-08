@@ -71,8 +71,8 @@ export function ViewSwitchBar({
           htmlFor={VIEW_BASE_MONTH_ID}
           className={`${FORM_LABEL_CLASS} flex items-center whitespace-nowrap`}
         >
-          表示基準月
           <RequiredBadge />
+          表示基準月
         </label>
         <MonthYearPicker
           id={VIEW_BASE_MONTH_ID}

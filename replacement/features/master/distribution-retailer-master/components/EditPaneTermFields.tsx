@@ -34,7 +34,6 @@ import {
   addMonths,
 } from '@/features/master/distribution-retailer-master/utilsMonthRanges';
 import {
-  CHOICE_PLACEHOLDER,
   type EditPaneSectionProps,
   FLAG_OFF,
   FLAG_ON,
@@ -176,7 +175,6 @@ export function EditPaneTermFields({
               beverageBusiness: v as RetailerDraft['beverageBusiness'],
             })
           }
-          placeholder={CHOICE_PLACEHOLDER}
           searchable={false}
         />
       </PaneField>

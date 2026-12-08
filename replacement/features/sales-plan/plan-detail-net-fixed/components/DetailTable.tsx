@@ -31,7 +31,6 @@ import {
   formatEmptyAsDash,
   useFormulaSourceHighlight,
   useGridColumnState,
-  CopySourceLegend,
   withHeaderTooltips,
   withSpanSafeHeaderHeight,
   useChangedCells,
@@ -125,9 +124,12 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // 列状態（列幅・並び順・ソート・固定・表示）を localStorage へ永続化。
     // 復元後に既存の onGridReady（計算式ハイライト用のAPI捕捉）を連結実行する。
+    // 初回の列の幅は値に合わせ、見出しが2段に収まる幅を下限にする（見出しの1行の幅まで広げない。
+    // UI/UX分科会 第3回 宿題6・UX-207 → 02 §7「見出しの折り返しと列の幅」）。幅の決め方を変えたため保存キーの版を上げた
     const gridColumnStateProps = useGridColumnState(
-      'Wholesale.detailTable.columnState',
+      'Wholesale.detailTable.columnState.v2',
       {
+        autoSizeSkipHeader: true,
         onGridReady: (p: any) => {
           formulaHL.captureApi(p.api);
           gridApiRef.current = p.api;
@@ -703,7 +705,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // ヘッダー tooltip 付与済みの列定義。参照を安定させ Undo 履歴クリアを防ぐ（同上）。
     const gridColumnDefs = useMemo(
-      () => withSpanSafeHeaderHeight(withHeaderTooltips(columnDefs)),
+      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+      () =>
+        withSpanSafeHeaderHeight(
+          withHeaderTooltips(columnDefs, ['商品区分', '販促区分'])
+        ),
       [columnDefs]
     );
 
@@ -787,7 +793,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           };
         }
 
-        // 通常の行は背景色を設定せず、CSSのホバー効果を優先
+        // 通常の行は背景色を設定しない
         return {};
       }, [])
     );
@@ -797,8 +803,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         {/* 販売計画(詳細)のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065） */}
         <div className="mb-4">
           {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
-              左：販売計画(詳細)｜拡売費計画 › 商品区分 ｜ 総間口数。右：凡例・明細追加（一括操作・率設定・関連画面は開閉カード「販売計画」のタイトル行の右 → PlanDetailCardMenus）。
-              色の凡例は見出しの行の右（明細追加の左）に置く（UX-118。一時は表の右上へ移したが、メニューをタイトル行へ上げたため元の位置に戻した）。
+              左：販売計画(詳細)｜拡売費計画 › 商品区分 ｜ 総間口数。右：明細追加（一括操作・率設定・関連画面は開閉カード「販売計画」のタイトル行の右 → PlanDetailCardMenus）。
+              色の凡例は左端の列の見出しのツールチップで出す（UX-190）。
               入りきらない幅では折り返す（flex-wrap） */}
           <div className="flex flex-wrap items-center gap-2 pb-3 text-left text-gray-900">
             {sectionSwitch}
@@ -859,8 +865,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             </span>
 
             <div className="ml-auto flex items-center gap-2">
-              {/* コピー由来カラーバーの凡例（この画面は参照ペイン無し＝販売計画コピー元は出ない。見出しの行の右・明細追加のすぐ左 → 02 §10.4・UX-118） */}
-              <CopySourceLegend showReference={false} />
+              {/* コピー由来カラーバーの凡例は、帯を描く左端の列の見出しのツールチップで出す（UX-190） */}
               {/* 明細追加ボタン */}
               <button
                 onClick={() =>
@@ -876,12 +881,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           </div>
 
           {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-            減算値 10.5rem = ヘッダ・フッタ・カード下余白の固定高。最下部までスクロールした
-            状態でグリッド本体が画面高にちょうど収まる値（カード見出し・タブ・ツールバーは
-            スクロールアウトしてよい方針）。 */}
+            減算値 16rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
+            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
           <div
             className="sales-detail-grid"
-            style={{ height: viewportGridHeight(10.5), minHeight: '25rem' }}
+            style={{ height: viewportGridHeight(16), minHeight: '25rem' }}
           >
             <style>{`
                     .sales-detail-grid .ag-cell-right {
@@ -913,12 +917,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                     .sales-detail-grid .ag-cell.gift-actions-bottom {
                       border-bottom: 1px solid var(--grid-grid-line) !important;
                     }
-                    /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
                     .sales-detail-grid .ag-row-pinned-top {
                       border-top: 2px solid var(--grid-pinned-row-border);
-                    }
-                    .sales-detail-grid .ag-row-pinned-top .ag-cell:hover {
-                      background-color: var(--grid-total) !important; /* 合計行はホバーエフェクトを維持 */
                     }
                     /* 編集中のセルはクリーム色を強調 */
                     .sales-detail-grid .ag-cell-inline-editing[style*="background-color: rgb(254, 249, 195)"] {

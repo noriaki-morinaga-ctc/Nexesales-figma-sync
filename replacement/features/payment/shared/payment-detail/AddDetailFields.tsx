@@ -7,7 +7,11 @@
 // （UI/UX UX-174。Figma 支払詳細(追加口請求書有) #57＝梶田案）。追加後に自動算出する欄は出さない（各ペイン）。
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import {
+  TEXT_INPUT_CLASS,
+  PANE_FIELD_GRID_CLASS,
+  PANE_FIELD_FULL_CLASS,
+} from '@/styles/commonStyles';
 import { NumericInput } from '@/components/ui/numeric-input';
 import {
   SingleCombobox,
@@ -39,10 +43,10 @@ function FieldFrame({
   children,
 }: FieldFrameProps) {
   return (
-    <div className={`space-y-1 ${wide ? 'col-span-2 @2xl:col-span-3' : ''}`}>
+    <div className={`space-y-1 ${wide ? PANE_FIELD_FULL_CLASS : ''}`}>
       <Label htmlFor={htmlFor} className="text-sm font-medium text-gray-700">
-        {label}
         {required && <RequiredBadge />}
+        {label}
       </Label>
       {children}
     </div>
@@ -161,7 +165,7 @@ export function SelectField({
           options={options}
           value={value}
           onChange={onChange}
-          placeholder={placeholder ?? `${label}を選択`}
+          placeholder={placeholder}
           clearable
         />
       </div>
@@ -222,7 +226,7 @@ export function CheckField({
   return (
     <div
       className={`flex items-center gap-2 ${
-        wide ? 'col-span-2 @2xl:col-span-3' : 'pt-6'
+        wide ? PANE_FIELD_FULL_CLASS : 'pt-6'
       }`}
     >
       <input
@@ -241,21 +245,18 @@ export function CheckField({
 
 interface FieldGroupProps {
   title: string;
-  description?: string;
   children: React.ReactNode;
 }
 
 // 項目のまとまり（グリッドの列グループに対応する見出し＋2〜3列のグリッド）。
-export function FieldGroup({ title, description, children }: FieldGroupProps) {
+// 操作の説明文は出さない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+export function FieldGroup({ title, children }: FieldGroupProps) {
   return (
     <section className="space-y-1.5">
       <h3 className="border-b border-gray-200 pb-1 text-sm font-bold text-gray-900">
         {title}
       </h3>
-      {description && <p className="text-xs text-gray-600">{description}</p>}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 @2xl:grid-cols-3">
-        {children}
-      </div>
+      <div className={PANE_FIELD_GRID_CLASS}>{children}</div>
     </section>
   );
 }
@@ -269,7 +270,9 @@ interface ReferenceLineProps {
 // （縦のスクロールを減らす。UI/UX UX-174・#57＝梶田案）。グループの1行を丸ごと使う。
 export function ReferenceLine({ items }: ReferenceLineProps) {
   return (
-    <dl className="col-span-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 @2xl:col-span-3">
+    <dl
+      className={`flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 ${PANE_FIELD_FULL_CLASS}`}
+    >
       {items.map((item) => (
         <div key={item.label} className="flex gap-1 whitespace-nowrap">
           <dt>{item.label}</dt>

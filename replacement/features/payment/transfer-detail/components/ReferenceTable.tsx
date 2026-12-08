@@ -22,6 +22,7 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import { campaignClassCode } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
 import { campaignClassFromCode } from '@/utils/common/expenseRelations';
@@ -1113,30 +1114,30 @@ export function ReferenceTable({
           ),
           cellStyle: RO_STYLE,
         },
-        {
+        ...codeNameColumns('費用負担部署コード', {
           headerName: '費用負担部署',
           field: 'dept',
           width: 160,
           cellStyle: RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('販売店コード', {
           headerName: '販売店',
           field: 'store',
           width: 160,
           cellStyle: RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('三次店コード', {
           headerName: '三次店',
           field: 'tertiaryStore',
           width: 160,
           cellStyle: RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('一次店コード', {
           headerName: '一次店',
           field: 'primaryStore',
           width: 176,
           cellStyle: RO_STYLE,
-        },
+        }),
         {
           headerName: '摘要1（社内用）',
           field: 'summary1',
@@ -1155,7 +1156,7 @@ export function ReferenceTable({
 
   // 列状態（列幅・並び順・ソート）の永続化（→ 02 §7）。
   const gridColumnStateProps = useGridColumnState(
-    'allocateDetail.reference.columnState.v2'
+    'allocateDetail.reference.columnState.v3'
   );
 
   // 行ID（参照安定化のため useCallback 化：→ 02 §7.1）。
@@ -1256,7 +1257,6 @@ export function ReferenceTable({
                     options={storeOptions}
                     value={store}
                     onChange={handleStoreChange}
-                    placeholder="販売店を選択／検索"
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1273,7 +1273,6 @@ export function ReferenceTable({
                     options={tertiaryOptions}
                     value={tertiaryStore}
                     onChange={handleTertiaryStoreChange}
-                    placeholder="三次店を選択／検索"
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1290,7 +1289,6 @@ export function ReferenceTable({
                     options={PRIMARY_STORE_OPTIONS}
                     value={primaryStore}
                     onChange={handlePrimaryStoreChange}
-                    placeholder="一次店を選択／検索"
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1310,7 +1308,6 @@ export function ReferenceTable({
                     options={officeField.options}
                     value={office}
                     onChange={setOffice}
-                    placeholder="コード または 名称で検索..."
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1327,7 +1324,6 @@ export function ReferenceTable({
                     options={departmentOptions}
                     value={department}
                     onChange={handleDepartmentChange}
-                    placeholder="コード または 名称で検索..."
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1344,7 +1340,6 @@ export function ReferenceTable({
                     options={terminalOrgOptions}
                     value={terminalOrg}
                     onChange={setTerminalOrg}
-                    placeholder="コード または 名称で検索..."
                     clearable
                     disabled={searchDisabled}
                   />
@@ -1361,7 +1356,6 @@ export function ReferenceTable({
                     options={salesRepOptions}
                     value={salesRep}
                     onChange={handleSalesRepChange}
-                    placeholder="コード または 名称で検索..."
                     clearable
                     disabled={searchDisabled}
                   />

@@ -1540,7 +1540,7 @@ export default function SalesActualDetail() {
               <div className="sales-plan-grid w-full overflow-x-auto">
                 <style>{`
                     /* ヘッダー・データ行は共通テーマ(GRID_THEME / themeBalham)本来の
-                       表示（背景・文字色・行/列罫線・縞模様・選択色・行ホバー色）を
+                       表示（背景・文字色・行/列罫線・縞模様・選択色）を
                        継承する。独自の header 背景／罫線／zebra／ホバー色は上書きせず、
                        レイアウト（横余白）のみ指定する。
                        ※ ヘッダーの寄せは grid.css の共通指定（左寄せ）に委ねる。

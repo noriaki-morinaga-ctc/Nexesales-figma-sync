@@ -45,12 +45,11 @@ import {
 } from '@/components/shared/common/SegmentToggle';
 import type { SplitInTab } from '@/types/paymentDetail';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
+import { SummaryInArea } from '@/features/payment/shared/payment-detail/SummaryInArea';
+import { useSummaryDetailHeight } from '@/features/payment/shared/payment-detail/summaryViewHeight';
 import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
 import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
+import {} from '@/components/ui/resizable-panel';
 
 // 列（情報の種類）。差＝支払・実績情報−販売計画書、計画誤差率＝差／支払・実績情報、
 // 前年比＝支払・実績情報／前年実績。
@@ -535,9 +534,9 @@ interface AggregationPaneProps {
   onSummaryTabChange?: (tab: '詳細' | '分割' | '振替') => void;
   // 分割・振替 選択時にカード本体へ表示する「他部門から分割された経費明細」一覧。
   // 計画詳細(マージン率固定・NET入力)の「年間集計」ボタンと同様に、カード内で表示を切り替える。
-  // リサイズハンドルで調整した本体の縦幅（gridHeight）を受け取り、一覧の高さに反映する。
+  // 一覧の高さは行の数に合わせる（FromOtherDeptList。UI/UX分科会 第3回 決定10・UX-193）。
   // 分割・振替で別々のグリッドを表示するため、選択中のタブも渡す。
-  splitContent?: (gridHeight: number, tab: '分割' | '振替') => ReactNode;
+  splitContent?: (tab: '分割' | '振替') => ReactNode;
   // 分割（IN）・振替（IN）の中の明細（拡売費・追加口）の切替。見出しの行に出す（UX-173）
   inTabs?: {
     options: SegmentToggleOption<SplitInTab>[];
@@ -566,6 +565,8 @@ export function AggregationPane({
   centerFeePayAmount,
 }: AggregationPaneProps) {
   const [isOpen, setIsOpen] = useState(true);
+  // 「詳細」の表の高さ（分割（IN）・振替（IN）を同じ高さにする。UX-202）
+  const detailHeight = useSummaryDetailHeight();
 
   // 明細から求めた値・追加口の分割・センターフィ額を反映した行定義と、函数の切り出し表示。
   // 親は描画のたびに新しいオブジェクトを渡すため、依存は数値で持つ。
@@ -603,18 +604,6 @@ export function AggregationPane({
     isExpanded: isFoldedShown,
     onToggle: () => setIsFoldedShown((prev) => !prev),
   });
-
-  // 分割（IN）・振替（IN）の一覧の縦幅。追加口一覧と同様にリサイズハンドルのドラッグで
-  // 手動調整可能。JS動的値のため inline style を許容する。
-  // 詳細（サマリ表）は行の数に高さを合わせる（domLayout="autoHeight"）ため、この高さを使わない（UI/UX UX-188）。
-  const GRID_MIN_HEIGHT = 200; // 縮めすぎ防止の下限
-  // 既定の高さは、以前サマリ表（補助項目を隠した11項目＋ヘッダー）に合わせていた値のまま。
-  const gridResize = useResizableHeight({
-    defaultHeight: 440,
-    minHeight: GRID_MIN_HEIGHT,
-    maxHeight: Infinity,
-  });
-  const gridHeight = gridResize.height;
 
   // 列幅・並び順・ソートの永続化。
   // v1→v2：表示項目を行・情報の種類を列に置く構成へ組み替えた（→ ★支払画面集計修正）。
@@ -744,7 +733,8 @@ export function AggregationPane({
         // 詳細／分割（IN）／振替（IN）：詳細＝支払No.、分割（IN）・振替（IN）＝他部門から分割・振替を受けた経費明細
         // （受領側であることが分かるよう表示名に「（IN）」を付す）。
         // 詳細のときだけ、補助項目の表示切替と表示単位（円／千円）を並びの最後に置く。
-        <div className="flex shrink-0 items-center gap-2">
+        // 高さは函数の枠に合わせて固定し、分割（IN）・振替（IN）に切り替えても見出しの行の高さを変えない（UX-202）。
+        <div className="flex min-h-11 shrink-0 items-center gap-2">
           <SegmentToggle
             ariaLabel="支払情報サマリの表示"
             className="shrink-0"
@@ -825,14 +815,12 @@ export function AggregationPane({
       <>
         {summaryTab !== '詳細' ? (
           // 分割・振替：カード本体に「他部門から分割された経費明細」一覧を表示する。
-          <div className="p-4">
-            {splitContent?.(
-              gridHeight,
-              summaryTab === '振替' ? '振替' : '分割'
-            )}
-          </div>
+          // 高さは「詳細」の表と同じにする（切り替えてもカードの大きさが変わらない。UX-202）
+          <SummaryInArea heightRem={detailHeight.heightRem} className="p-4">
+            {splitContent?.(summaryTab === '振替' ? '振替' : '分割')}
+          </SummaryInArea>
         ) : (
-          <div className="p-4">
+          <div ref={detailHeight.detailRef} className="p-4">
             {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
             <div className="jbr-actual-bill-grid w-full">
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）、見出しの寄せは
@@ -855,16 +843,6 @@ export function AggregationPane({
                 {...gridColumnStateProps}
               />
             </div>
-          </div>
-        )}
-        {/* リサイズハンドル：上下ドラッグで分割（IN）・振替（IN）の一覧の縦幅を手動調整する（追加口一覧と同様）。
-              詳細（サマリ表）は行の数に高さを合わせるため付けない（UI/UX UX-188）。 */}
-        {summaryTab !== '詳細' && (
-          <div className="relative h-2">
-            <ResizeHandle
-              onMouseDown={gridResize.handleMouseDown}
-              ariaLabel="支払情報サマリの高さを変更"
-            />
           </div>
         )}
       </>

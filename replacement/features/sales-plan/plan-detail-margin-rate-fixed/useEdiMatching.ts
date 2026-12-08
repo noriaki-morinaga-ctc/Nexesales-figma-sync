@@ -74,9 +74,24 @@ export interface LastEdiMatch {
 // ドラッグ中の追加の行のサマリ商品（追加の行のサマリ商品の一覧の位置）を明細表の枠に付ける属性
 const DRAG_ATTRIBUTE = 'data-edi-drag';
 
-// 突合先の計画行の枠（青い破線。補足8-7 図1-1）
-const EDI_FRAME_CSS =
-  'outline: 0.125rem dashed var(--grid-edi-drop-border); outline-offset: -0.125rem;';
+// 突合先の計画行の枠（青い破線。補足8-7 図1-1）。セルごとではなく行全体を1つの枠で囲む
+//（11/27 第9回 手売りセッション 決定事項21）。
+// 行は左固定・中央・右固定の3つの入れ物に分かれて描かれるため、行の上に重ねた疑似要素で
+// 上下の破線をどの入れ物にも引き、左右の破線は左端・右端の入れ物にだけ引いて1本の枠に見せる。
+// 疑似要素はセルより上に重ね（セルの背景色で隠れないように）、マウスの操作は下の行へ通す。
+const EDI_FRAME_BORDER = '0.125rem dashed var(--grid-edi-drop-border)';
+const EDI_FRAME_BASE_CSS = `content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-top: ${EDI_FRAME_BORDER}; border-bottom: ${EDI_FRAME_BORDER};`;
+
+// 行（rowSelector：.ag-row から始まるセレクタ）を囲む枠の CSS。
+// 左固定の列が無いときは中央の入れ物の行に左の破線を、右固定の列が無いときは中央の行に右の破線を引く。
+const ediFrameCss = (scope: string, rowSelector: string): string =>
+  [
+    `${scope} ${rowSelector}::after { ${EDI_FRAME_BASE_CSS} }`,
+    `${scope} .ag-pinned-left-cols-container ${rowSelector}::after { border-left: ${EDI_FRAME_BORDER}; }`,
+    `${scope}:not(:has(.ag-pinned-left-cols-container .ag-row)) .ag-center-cols-container ${rowSelector}::after { border-left: ${EDI_FRAME_BORDER}; }`,
+    `${scope} .ag-pinned-right-cols-container ${rowSelector}::after { border-right: ${EDI_FRAME_BORDER}; }`,
+    `${scope}:not(:has(.ag-pinned-right-cols-container .ag-row)) .ag-center-cols-container ${rowSelector}::after { border-right: ${EDI_FRAME_BORDER}; }`,
+  ].join('\n');
 
 // 日時（YYYY/MM/DD HH:mm:ss）。手動で突合した日時として残す（補足8-7 ①）
 const nowText = (): string => {
@@ -344,14 +359,19 @@ export function useEdiMatching({
   // 突合の枠の CSS（明細表の <style> に足す）。色は gridStyles の CSS 変数で参照する。
   // ・チェックを付けた突合先の計画行（追加の行は除く）に青い破線の枠を出す（補足8-7 図1-1 の P2）
   // ・ドラッグ中は、その追加の行と同じサマリ商品の突合先の候補に同じ枠を出す
-  // 行に枠を付けるとセルの背景色で隠れるため、図1-1 と同じくセルごとに囲む。
+  // 枠はセルごとではなく行全体を囲む（決定事項21。EDI_FRAME_BASE_CSS の説明を参照）。
   const dragHighlightCss = useMemo(
     () =>
       [
-        `.sales-detail-grid .ag-row.ag-row-selected:not(.edi-row):not(.ag-row-pinned) .ag-cell { ${EDI_FRAME_CSS} }`,
-        ...addedProducts.map(
-          (_product, i) =>
-            `.sales-detail-grid[${DRAG_ATTRIBUTE}="${i}"] .ag-row.edi-drop-candidate-${i} .ag-cell { ${EDI_FRAME_CSS} }`
+        ediFrameCss(
+          '.sales-detail-grid',
+          '.ag-row.ag-row-selected:not(.edi-row):not(.ag-row-pinned)'
+        ),
+        ...addedProducts.map((_product, i) =>
+          ediFrameCss(
+            `.sales-detail-grid[${DRAG_ATTRIBUTE}="${i}"]`,
+            `.ag-row.edi-drop-candidate-${i}`
+          )
         ),
       ].join('\n'),
     [addedProducts]

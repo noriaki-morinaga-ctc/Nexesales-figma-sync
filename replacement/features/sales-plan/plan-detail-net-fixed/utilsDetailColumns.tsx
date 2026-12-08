@@ -17,6 +17,8 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  withLegendHeader,
+  copySourceLegendItems,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -226,21 +228,26 @@ export const buildDetailColumnDefs = ({
   });
 
   const columnDefs: (ColDef | ColGroupDef)[] = [
-    {
-      headerName: 'メタブランド',
-      field: 'metaBrand',
-      width: 112,
-      cellClass: 'ag-cell-left-pinned',
-      cellStyle: (params: any) => ({
-        ...(whiteCellStyle(params) || {}),
-        ...copySourceLeftBorder(params.data?._copySource),
-      }),
-      filter: true,
-      // 合計行は先頭の列（メタブランド・容器容量G・サマリ商品名・一般卸メッシュ）を結合して「合計」表示
-      colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
-      headerTooltip:
-        'メタブランド[自動表示]サマリ商品/一般卸メッシュに紐づくメタブランドを取得表示',
-    },
+    // 凡例（左端の帯＝明細コピー・明細追加。この画面は参照ペイン無し）は帯を描く左端の列の見出しのツールチップで出す
+    //（UI/UX分科会 第3回 決定15・UX-190）
+    withLegendHeader<ColDef>(
+      {
+        headerName: 'メタブランド',
+        field: 'metaBrand',
+        width: 112,
+        cellClass: 'ag-cell-left-pinned',
+        cellStyle: (params: any) => ({
+          ...(whiteCellStyle(params) || {}),
+          ...copySourceLeftBorder(params.data?._copySource),
+        }),
+        filter: true,
+        // 合計行は先頭の列（メタブランド・容器容量G・サマリ商品名・一般卸メッシュ）を結合して「合計」表示
+        colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
+        headerTooltip:
+          'メタブランド[自動表示]サマリ商品/一般卸メッシュに紐づくメタブランドを取得表示',
+      },
+      copySourceLegendItems({ showReference: false })
+    ),
     {
       headerName: '容器容量G',
       field: 'containerCapacityG',
@@ -267,7 +274,6 @@ export const buildDetailColumnDefs = ({
       cellEditorParams: {
         // 明細追加フォームと同一の共通マスタ（サマリ商品名）から選択肢を生成
         comboOptions: summaryProductComboOptions(SUMMARY_PRODUCT_VALUES),
-        placeholder: 'サマリ商品名を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
@@ -325,7 +331,6 @@ export const buildDetailColumnDefs = ({
       cellEditorParams: {
         // 共通マスタ（一般卸メッシュ）から選択肢を生成
         comboOptions: toComboOptions(WHOLESALE_MESH_VALUES),
-        placeholder: '一般卸メッシュを選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
@@ -429,7 +434,6 @@ export const buildDetailColumnDefs = ({
           value,
           label: value,
         })),
-        placeholder: '商品区分を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
@@ -462,7 +466,6 @@ export const buildDetailColumnDefs = ({
           comboOptions: promotionComboOptions(
             cat === '特殊商品' ? ['特殊商品'] : getPromotionLabels(cat)
           ),
-          placeholder: '販促区分を選択',
         };
       },
       // 特殊商品は選択肢データが無いため「特殊商品」を表示（それ以外は入力値）

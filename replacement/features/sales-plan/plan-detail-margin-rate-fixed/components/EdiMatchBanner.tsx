@@ -40,8 +40,7 @@ export function EdiMatchBanner({
               <span className="font-bold">突合しました。</span>
               <span>
                 {lastMatch.summaryProduct}／計画{lastMatch.planPrice}円 ⇔ EDI
-                {lastMatch.ediPrice}円（差 {lastMatch.diff}
-                ）。誤りがあれば、保存するまでは行頭の「取消」で戻せます。
+                {lastMatch.ediPrice}円（差 {lastMatch.diff}）
               </span>
               <button
                 type="button"
@@ -89,9 +88,6 @@ function AddedRowBanner({
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-bold">
             実販EDIで追加した行が{addedCount}件あります。
-          </span>
-          <span>
-            商品区分・計画函数などを入力するか、元の計画行へまとめる場合は、追加の行を計画行へドラッグするか、計画行1行と追加の行1行を選んで「選択した2行を突合」を押してください。
           </span>
           <div className="ml-auto flex items-center gap-2">
             <button

@@ -16,7 +16,6 @@ import {
   terminalOrgOptionsOf,
 } from '@/features/master/distribution-retailer-master/utilsRetailerDraft';
 import {
-  CHOICE_PLACEHOLDER,
   type EditPaneSectionProps,
   PaneField,
   editPaneFieldId,
@@ -54,7 +53,6 @@ export function EditPaneOrgFields({
           options={OFFICE_COMBO_OPTIONS}
           value={draft.officeCode}
           onChange={(v) => onChange({ officeCode: v })}
-          placeholder={CHOICE_PLACEHOLDER}
         />
       </PaneField>
 
@@ -65,7 +63,6 @@ export function EditPaneOrgFields({
           options={toComboOptions(departmentOptionsOf(draft.officeCode))}
           value={draft.departmentCode}
           onChange={(v) => onChange({ departmentCode: v })}
-          placeholder={CHOICE_PLACEHOLDER}
         />
       </PaneField>
 
@@ -80,7 +77,6 @@ export function EditPaneOrgFields({
           options={toComboOptions(terminalOrgOptionsOf(draft.departmentCode))}
           value={draft.terminalOrgCode}
           onChange={(v) => onChange({ terminalOrgCode: v })}
-          placeholder={CHOICE_PLACEHOLDER}
         />
       </PaneField>
 
@@ -96,7 +92,6 @@ export function EditPaneOrgFields({
           options={salesRepComboOptions}
           value={draft.salesRepCode}
           onChange={(v) => onChange({ salesRepCode: v })}
-          placeholder={CHOICE_PLACEHOLDER}
         />
       </PaneField>
     </>

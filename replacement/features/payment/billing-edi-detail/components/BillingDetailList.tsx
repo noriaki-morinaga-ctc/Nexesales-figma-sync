@@ -852,7 +852,6 @@ export function BillingDetailList({
                       code,
                     }))
                   : [],
-                placeholder: '単位を選択',
               },
             }),
           },
@@ -931,7 +930,7 @@ export function BillingDetailList({
     >
       <div className="p-2">
         {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            最下部までスクロールした状態で表が画面にちょうど収まる高さ。下端のバーで高さは変えない */}
+            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。下端のバーで高さは変えない */}
         <div
           className="flex flex-col"
           style={{ height: gridHeight, minHeight: '25rem' }}

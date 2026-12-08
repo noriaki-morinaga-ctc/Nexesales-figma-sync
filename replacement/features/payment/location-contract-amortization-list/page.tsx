@@ -1917,7 +1917,6 @@ export default function LocationContractAmortizationList() {
                           options={BILLING_DEST_COMBO_OPTIONS}
                           value={cxBillingTo}
                           onChange={setCxBillingTo}
-                          placeholder="コード または 名称で検索..."
                           disabled={cancelFieldsDisabled}
                           clearable
                         />

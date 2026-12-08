@@ -41,10 +41,9 @@ import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
+import { SummaryInArea } from '@/features/payment/shared/payment-detail/SummaryInArea';
+import { useSummaryDetailHeight } from '@/features/payment/shared/payment-detail/summaryViewHeight';
+import {} from '@/components/ui/resizable-panel';
 
 // 自部門の費用負担部署（基本情報カードの申請部署＝SearchPane の APPLICANT_DEPT と同じ）。
 // 分割先の費用負担部署がこれと異なる行を「他部門へ」に計上する。
@@ -122,8 +121,8 @@ interface AggregationPaneProps {
   // 同上：他部門から分割（振替）された経費明細（「他部門から」の集計元）。
   chargeFromRows?: SummaryChargeFromRow[];
   // 分割・振替 選択時にカード本体へ表示する一覧。
-  // リサイズハンドルで調整した本体の縦幅（gridHeight）と選択中のタブを受け取る。
-  splitContent?: (gridHeight: number, tab: '分割' | '振替') => ReactNode;
+  // 選択中のタブを受け取る。一覧の高さは行の数に合わせる（FromOtherDeptList。UI/UX分科会 第3回 決定10・UX-193）。
+  splitContent?: (tab: '分割' | '振替') => ReactNode;
 }
 
 export function AggregationPane({
@@ -135,6 +134,8 @@ export function AggregationPane({
   splitContent,
 }: AggregationPaneProps = {}) {
   const [isOpen, setIsOpen] = useState(true);
+  // 「詳細」の表の高さ（分割（IN）・振替（IN）を同じ高さにする。UX-202）
+  const detailHeight = useSummaryDetailHeight();
   // 表示単位（円／千円）。金額列のみ千円換算する。
   // 本画面は拡売費のみを扱い金額の桁が自販機より小さいため、既定は円にする
   //（千円だと数百円の管理区分が 0 に丸められて内訳が読めなくなる）。
@@ -142,17 +143,6 @@ export function AggregationPane({
   const [displayUnit, setDisplayUnit] = useState<'yen' | 'thousand'>(
     'thousand'
   );
-
-  // 分割（IN）・振替（IN）の一覧の縦幅。リサイズハンドルのドラッグで手動調整可能。
-  // JS動的値のため inline style を許容する。詳細（サマリ表）は行の数に高さを合わせる（UI/UX UX-188）。
-  const GRID_MIN_HEIGHT = 200; // 縮めすぎ防止の下限
-  // 既定の高さは、以前サマリ表（管理区分マスタ10行＋合計行）に合わせていた値のまま。
-  const gridResize = useResizableHeight({
-    defaultHeight: 460,
-    minHeight: GRID_MIN_HEIGHT,
-    maxHeight: Infinity,
-  });
-  const gridHeight = gridResize.height;
 
   // 列幅・並び順の永続化。案B（管理区分別）へ列構成を入れ替えたため版番号を上げる。
   // サマリ表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
@@ -410,14 +400,12 @@ export function AggregationPane({
       <>
         {summaryTab !== '詳細' ? (
           // 分割・振替：カード本体に「他部門から分割（振替）された経費明細」一覧を表示する。
-          <div className="p-4">
-            {splitContent?.(
-              gridHeight,
-              summaryTab === '振替' ? '振替' : '分割'
-            )}
-          </div>
+          // 高さは「詳細」の表と同じにする（切り替えてもカードの大きさが変わらない。UX-202）
+          <SummaryInArea heightRem={detailHeight.heightRem} className="p-4">
+            {splitContent?.(summaryTab === '振替' ? '振替' : '分割')}
+          </SummaryInArea>
         ) : (
-          <div className="p-4">
+          <div ref={detailHeight.detailRef} className="p-4">
             {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
             <div
               className="jbr-expense-summary-grid w-full"
@@ -430,8 +418,7 @@ export function AggregationPane({
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）、見出しの寄せは
                   grid.css の共通指定（左寄せ）に委譲する。 */}
               <style>{`
-              /* 以下の1行ハイライトは、各セルの cellStyle 背景を上書きするため全セルを対象にする。
-                 ホバーは共通（grid.css）の上下の青い線と左端の青い帯。セルの背景（白・灰）は変えない（UX-117） */
+              /* 以下の1行ハイライトは、各セルの cellStyle 背景を上書きするため全セルを対象にする。 */
               /* 計画差異が大きい行：赤背景 */
               .jbr-expense-summary-grid .ag-row.expense-summary-alert .ag-cell {
                 background-color: var(--expense-alert-bg) !important;
@@ -470,16 +457,6 @@ export function AggregationPane({
                 {...gridColumnStateProps}
               />
             </div>
-          </div>
-        )}
-        {/* リサイズハンドル：上下ドラッグで分割（IN）・振替（IN）の一覧の縦幅を手動調整する。
-            詳細（管理項目別合計値）は行の数に高さを合わせるため付けない（UI/UX UX-188）。 */}
-        {summaryTab !== '詳細' && (
-          <div className="relative h-2">
-            <ResizeHandle
-              onMouseDown={gridResize.handleMouseDown}
-              ariaLabel="支払情報サマリの高さを変更"
-            />
           </div>
         )}
       </>

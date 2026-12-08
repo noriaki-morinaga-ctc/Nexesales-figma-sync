@@ -36,9 +36,7 @@ export function ResultCard({ item, errorColumnStateKey }: ResultCardProps) {
       {!item && (
         <div className={EMPTY_STATE_CLASS}>
           <Inbox className="h-8 w-8 mb-2" aria-hidden="true" />
-          <p className="text-sm">
-            アップロード履歴を選択すると、結果が表示されます。
-          </p>
+          <p className="text-sm">アップロード履歴が選ばれていません。</p>
         </div>
       )}
 

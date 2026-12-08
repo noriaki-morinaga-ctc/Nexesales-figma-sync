@@ -37,10 +37,7 @@ export function PlanCopyTargetFields({
 }: PlanCopyTargetFieldsProps) {
   return (
     <>
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-700">
-          コピーする対象を選択してください。
-        </p>
+      <div className="flex items-center justify-end">
         {/* 「すべて」は販売計画(詳細)・拡売費計画の両方に効く */}
         <label className="flex cursor-pointer items-center gap-2">
           <Checkbox

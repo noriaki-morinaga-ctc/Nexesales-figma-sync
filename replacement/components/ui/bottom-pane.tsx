@@ -22,13 +22,12 @@ interface BottomPaneProps {
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  description?: string;
-  // 見出しの帯の中（見出し・titleExtra の右）に並べる条件など（条件が複数のとき）。指定時は説明文の代わりに表示する。
+  // 見出しの帯の中（見出し・titleExtra の右）に並べる条件など（条件が複数のとき）。
   // 見出しの行に入りきらないときは帯の中で折り返す。ヘッダーはスクロールしないため、ここに置いた項目は常に見える
   //（以前は帯の下に別の行で置いていた。見出しは1行にする → 02 §13.3・UI/UX UX-178）。
   // 濃い帯の上に置くため、項目名・値・補足は PANE_HEADER_LABEL_CLASS・PANE_HEADER_VALUE_CLASS・PANE_HEADER_NOTE_CLASS の色にする。
   headerContent?: React.ReactNode;
-  // 見出しのすぐ右に置く要素（対象年月の選択など）。説明文はさらにその右に並ぶ。
+  // 見出しのすぐ右に置く要素（対象年月の選択など）。
   titleExtra?: React.ReactNode;
   // タイトル行の右端（閉じる×の左）に置く操作要素（確定ボタン等）。
   // ヘッダーは固定表示のため、本文をスクロールしても常に操作できる。
@@ -119,7 +118,6 @@ export function BottomPane({
   onClose,
   title,
   children,
-  description,
   titleExtra,
   headerContent,
   headerActions,
@@ -442,7 +440,7 @@ export function BottomPane({
                 {title}
               </SheetPrimitive.Title>
               <SheetPrimitive.Description className="sr-only">
-                {description || title}
+                {title}
               </SheetPrimitive.Description>
 
               {/* 折り畳み時：上端中央のタブ（押下で展開）。
@@ -499,8 +497,8 @@ export function BottomPane({
               </div>
 
               {/* ヘッダー（画面の縦幅を稼ぐため、タイトルはカード見出しサイズ・
-                  上下余白は最小限に留める）。見出し・見出しの右の要素（titleExtra）・説明文を
-                  1行に並べる（→ 02 §10.3 BottomPane）。説明文が入りきらないときは省略して title で全文を出す。 */}
+                  上下余白は最小限に留める）。見出し・見出しの右の要素（titleExtra）・条件（headerContent）を
+                  1行に並べる（→ 02 §10.3 BottomPane）。 */}
               {/* 見出しの帯は濃い紺（slate-700）・白い文字にし、本体（薄いグレー）・親画面と見分けやすくする
                   （UI/UX UX-049）。見出しの右の要素の項目名も白にする */}
               <SheetHeader className="relative gap-1 bg-slate-700 px-6 py-2">
@@ -521,16 +519,9 @@ export function BottomPane({
                       {headerContent}
                     </div>
                   )}
-                  <SheetDescription
-                    className={
-                      headerContent || !description
-                        ? 'sr-only'
-                        : 'min-w-0 truncate text-sm text-slate-300'
-                    }
-                    title={headerContent ? undefined : description}
-                  >
-                    {description || title}
-                  </SheetDescription>
+                  {/* 操作の説明文は持たない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+                      Radix Dialog は Description を要求するため、読み上げ用にタイトルを sr-only で持つ */}
+                  <SheetDescription className="sr-only">{title}</SheetDescription>
                   {/* タイトル行右端の操作要素。pr-8 で確保した余白の内側に置くため
                       絶対配置の×ボタンとは重ならない。 */}
                   {headerActions && (

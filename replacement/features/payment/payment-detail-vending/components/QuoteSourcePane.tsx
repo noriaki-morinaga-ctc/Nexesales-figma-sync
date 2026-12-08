@@ -122,7 +122,6 @@ export function QuoteSourcePane({
               ]}
               value={quoteSourceRound}
               onChange={onQuoteSourceRoundChange}
-              placeholder="選択"
               searchable={false}
             />
           </div>

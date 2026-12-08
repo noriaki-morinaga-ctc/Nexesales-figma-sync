@@ -109,14 +109,6 @@ export const MENU_ITEMS = [
       { id: 'billing-list', label: '請求一覧' },
       { id: 'billing-detail-edi', label: '請求詳細(請求EDI)' },
       { id: 'billing-detail-aic', label: '請求詳細(AIC入力)' },
-      // ★廃止の画面は、使う画面と混ざらないようメニューの最下部にまとめる。
-      { id: 'payment-detail-other', label: '支払詳細(その他)★廃止' },
-      { id: 'quote-list', label: '引用一覧★廃止→支払一覧にマージ' },
-      {
-        id: 'location-contract-fee-list',
-        label: 'ロケ契約料一覧★廃止',
-      },
-      { id: 'unamortized-project-billing', label: '未償却案件請求★廃止' },
     ],
   },
   {

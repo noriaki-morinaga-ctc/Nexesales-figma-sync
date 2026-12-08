@@ -18,6 +18,7 @@ import {
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
   TEXT_INPUT_CLASS,
+  PANE_FIELD_GRID_CLASS,
 } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
@@ -38,13 +39,13 @@ import { FooterCommentButton } from '@/components/shared/common/FooterCommentBut
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
-// AG Gridヘッダー用：必須列はヘッダー名の後ろに必須バッジ（RequiredBadge）を表示する。
+// AG Gridヘッダー用：必須列はヘッダー名の末尾に赤字の「※」（RequiredBadge）を付ける（UI/UX分科会 第3回 決定24・UX-197）。
 // 全ヘッダーで書式を統一する（左寄せ・折り返し表示で文字が見切れないようにする）。
 const RequiredHeader = (props: { displayName: string; required?: boolean }) => (
   // 規約例外（2行ラベル）：折り返す見出しを行高に収めるため、行間を leading-tight とする
   <span className="flex w-full items-center justify-start gap-0.5 whitespace-normal break-words py-1.5 text-left leading-tight font-bold">
     {props.displayName}
-    {props.required && <RequiredBadge />}
+    {props.required && <RequiredBadge position="after" />}
   </span>
 );
 
@@ -814,9 +815,6 @@ export default function UnamortizedProjectBillingList() {
         open={isDetailPaneShown}
         onClose={handleDetailBack}
         title={detailMode === 'edit' ? '明細更新' : '明細追加'}
-        description={`${detailTarget === 'debit' ? '借方' : '貸方'}の明細を${
-          detailMode === 'edit' ? '更新' : '追加'
-        }します`}
         footer={
           <div className="flex flex-wrap gap-3">
             {/* 承認回付（使用可） */}
@@ -852,15 +850,15 @@ export default function UnamortizedProjectBillingList() {
         }
       >
         {/* 表の値を設定する入力欄（JOURNAL_COLUMNS の各列に対応） */}
-        <div className="grid grid-cols-1 gap-x-4 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+        <div className={PANE_FIELD_GRID_CLASS}>
           {JOURNAL_COLUMNS.map((col) => (
             <div key={col.field} className="space-y-1.5">
               <Label
                 htmlFor={`journal-detail-${col.field}`}
                 className="text-sm font-medium text-gray-700"
               >
-                {col.headerName}
                 {col.required && <RequiredBadge />}
+                {col.headerName}
               </Label>
               <Input
                 id={`journal-detail-${col.field}`}

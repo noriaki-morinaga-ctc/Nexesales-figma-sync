@@ -17,7 +17,6 @@ import {
   RowDataUpdatedEvent,
 } from 'ag-grid-community';
 import { Plus, Copy } from 'lucide-react';
-import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 
 import {
   viewportGridHeight,
@@ -33,7 +32,8 @@ import {
   gridFilterContextMenuItems,
   useGridColumnState,
   copySourceLeftBorder,
-  CopySourceLegend,
+  withLegendHeader,
+  copySourceLegendItems,
   withHeaderTooltips,
   withSpanSafeHeaderHeight,
   useRevealNewRows,
@@ -45,6 +45,7 @@ import {
   rowActionsColumnWidths,
   asCellStyle,
   withNegativeMark,
+  withRequiredHeader,
 } from '@/components/grid';
 
 import { MonthYearCellEditor } from '@/components/ui/month-year-cell-editor';
@@ -648,8 +649,10 @@ export const PlanNonProductExpensePane = forwardRef<
 
   // 拡売費の列（計画金額～摘要1（社内用）の13列）を生成する。
   // 区分・コードは名称セルで選択し、区分値／名称の導出列は読取専用で追従表示する。
+  // 表の必須の列（計画金額・計上年月・管理区分〜管理コード名称）は withRequiredHeader で見出しの末尾に赤字の「※」
+  //（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
   const makeExpenseColumns = (prefix: 'exp1'): ColDef[] => [
-    {
+    withRequiredHeader({
       headerName: '計画金額',
       headerTooltip: '[入力値/自動表示]前年同月実績の計画金額を取得表示',
       field: `${prefix}PlannedAmount`,
@@ -678,7 +681,7 @@ export const PlanNonProductExpensePane = forwardRef<
         { textAlign: 'right' }
       ),
       onCellValueChanged: handleCellValueChanged,
-    },
+    }),
     {
       headerName: '前年実績',
       headerTooltip: '[自動表示]前年同月実績値を取得表示',
@@ -719,7 +722,7 @@ export const PlanNonProductExpensePane = forwardRef<
           : { backgroundColor: GRID_COLORS.readonly }
       ),
     },
-    {
+    withRequiredHeader({
       headerName: '計上年月',
       headerTooltip: '[入力値/自動表示]対象年月の翌月を初期表示',
       field: `${prefix}PostingMonth`,
@@ -740,8 +743,8 @@ export const PlanNonProductExpensePane = forwardRef<
         true
       ),
       onCellValueChanged: handlePostingMonthChanged,
-    },
-    {
+    }),
+    withRequiredHeader({
       headerName: '管理区分',
       headerTooltip:
         '[入力値/自動表示]管理区分の区分値。管理区分名称と相互連動',
@@ -767,13 +770,12 @@ export const PlanNonProductExpensePane = forwardRef<
         comboOptions: managementClassCodeComboOptions(
           EXPENSE_MANAGEMENT_CLASS_LIST
         ),
-        placeholder: '管理区分を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
-    },
-    {
+    }),
+    withRequiredHeader({
       headerName: '管理区分名称',
       headerTooltip: '[入力値/自動表示]管理区分の名称。管理区分と相互連動',
       field: `${prefix}ManagementClass`,
@@ -784,13 +786,12 @@ export const PlanNonProductExpensePane = forwardRef<
         comboOptions: managementClassComboOptions(
           EXPENSE_MANAGEMENT_CLASS_LIST
         ),
-        placeholder: '管理区分名称を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtClassChanged,
-    },
-    {
+    }),
+    withRequiredHeader({
       headerName: '管理コード',
       headerTooltip:
         '[入力値/自動表示]管理コード。選択すると管理区分が自動で入る',
@@ -807,14 +808,13 @@ export const PlanNonProductExpensePane = forwardRef<
               (c) => !cls || isManagementCodeInClass(c, cls)
             )
           ),
-          placeholder: '管理コードを選択',
         };
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
-    },
-    {
+    }),
+    withRequiredHeader({
       headerName: '管理コード名称',
       headerTooltip:
         '[入力値/自動表示]管理コードの名称。選択すると管理コード・管理区分が自動で入る',
@@ -844,13 +844,12 @@ export const PlanNonProductExpensePane = forwardRef<
               (c) => !cls || isManagementCodeInClass(c, cls)
             )
           ),
-          placeholder: '管理コード名称を選択',
         };
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
       onCellValueChanged: handleMgmtCodeChanged,
-    },
+    }),
     {
       headerName: '施策区分',
       headerTooltip: '[任意入力]施策区分の区分値。施策区分名称と相互連動',
@@ -872,7 +871,6 @@ export const PlanNonProductExpensePane = forwardRef<
         comboOptions: campaignClassCodeComboOptions(
           CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
         ),
-        placeholder: '施策区分を選択（任意）',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
@@ -889,7 +887,6 @@ export const PlanNonProductExpensePane = forwardRef<
         comboOptions: campaignClassComboOptions(
           CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
         ),
-        placeholder: '施策区分名称を選択（任意）',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       cellStyle: editableCellStyle(),
@@ -911,7 +908,6 @@ export const PlanNonProductExpensePane = forwardRef<
               (o) => !cls || isCampaignCodeInClass(o.value, cls)
             ).map((o) => o.value)
           ),
-          placeholder: '施策コードを選択（任意）',
         };
       },
       ...COMBO_CELL_EDITOR_POPUP,
@@ -944,7 +940,6 @@ export const PlanNonProductExpensePane = forwardRef<
               (o) => !cls || isCampaignCodeInClass(o.value, cls)
             ).map((o) => o.value)
           ),
-          placeholder: '施策コード名称を選択（任意）',
         };
       },
       ...COMBO_CELL_EDITOR_POPUP,
@@ -968,37 +963,44 @@ export const PlanNonProductExpensePane = forwardRef<
 
   const columnDefs: (ColDef | ColGroupDef)[] = useMemo(
     () => [
-      {
-        headerName: 'メタブランド',
-        headerTooltip:
-          '[入力値/自動表示]前年同月実績のメタブランドを取得表示。サマリ商品名を選択すると紐づくメタブランドを自動表示（サマリ商品名の選択中は変更不可）',
-        field: 'metaBrand',
-        width: 120,
-        // 先頭列の中央寄せ（チェックボックス用共通CSS）を左寄せに戻すためのクラス
-        cellClass: 'ag-cell-left',
-        filter: true,
-        sortable: true,
-        // 合計行は固定列（メタブランド・サマリ商品名）を結合して「合計」表示
-        colSpan: (params) => (params.data?.isTotal ? 2 : 1),
-        // サマリ商品名の選択中はメタブランドがサマリ商品名から決まるため変更させない
-        // （サマリ商品名をクリアすると再び選択できる）
-        editable: (params) =>
-          !isFixedRow(params.data) && !hasSummaryProduct(params.data),
-        cellEditor: SingleComboboxCellEditor,
-        cellEditorParams: {
-          comboOptions: metaBrandComboOptions(),
-          placeholder: 'メタブランドを選択',
-        },
-        ...COMBO_CELL_EDITOR_POPUP,
-        // コピー由来カラーバー（左端）を編集可否に応じたセルスタイルに重畳
-        cellStyle: (params: any) => ({
-          ...(!params.data?.isTotal && hasSummaryProduct(params.data)
-            ? { backgroundColor: GRID_COLORS.readonly }
-            : editableCellStyle()(params) || {}),
-          ...copySourceLeftBorder(params.data?._copySource),
+      // 凡例（左端の帯＝拡売費計画(コピー元)・拡売費コピー・新規追加）は帯を描く左端の列の見出しのツールチップで出す
+      //（UI/UX分科会 第3回 決定15・UX-190）
+      withLegendHeader(
+        withRequiredHeader({
+          headerName: 'メタブランド',
+          headerTooltip:
+            '[入力値/自動表示]前年同月実績のメタブランドを取得表示。サマリ商品名を選択すると紐づくメタブランドを自動表示（サマリ商品名の選択中は変更不可）',
+          field: 'metaBrand',
+          width: 120,
+          // 先頭列の中央寄せ（チェックボックス用共通CSS）を左寄せに戻すためのクラス
+          cellClass: 'ag-cell-left',
+          filter: true,
+          sortable: true,
+          // 合計行は固定列（メタブランド・サマリ商品名）を結合して「合計」表示
+          colSpan: (params) => (params.data?.isTotal ? 2 : 1),
+          // サマリ商品名の選択中はメタブランドがサマリ商品名から決まるため変更させない
+          // （サマリ商品名をクリアすると再び選択できる）
+          editable: (params) =>
+            !isFixedRow(params.data) && !hasSummaryProduct(params.data),
+          cellEditor: SingleComboboxCellEditor,
+          cellEditorParams: {
+            comboOptions: metaBrandComboOptions(),
+          },
+          ...COMBO_CELL_EDITOR_POPUP,
+          // コピー由来カラーバー（左端）を編集可否に応じたセルスタイルに重畳
+          cellStyle: (params: any) => ({
+            ...(!params.data?.isTotal && hasSummaryProduct(params.data)
+              ? { backgroundColor: GRID_COLORS.readonly }
+              : editableCellStyle()(params) || {}),
+            ...copySourceLeftBorder(params.data?._copySource),
+          }),
+          onCellValueChanged: handleMetaBrandChanged,
         }),
-        onCellValueChanged: handleMetaBrandChanged,
-      },
+        copySourceLegendItems({
+          referenceLabel: '拡売費計画(コピー元)',
+          detailLabel: '拡売費コピー',
+        })
+      ),
       {
         headerName: 'サマリ商品',
         headerTooltip: '[任意入力/自動表示]前年同月実績のサマリ商品を取得表示',
@@ -1016,7 +1018,6 @@ export const PlanNonProductExpensePane = forwardRef<
                 !params.data.metaBrand || o.metaBrand === params.data.metaBrand
             ).map((o) => o.value)
           ),
-          placeholder: 'サマリ商品名を選択',
         }),
         ...COMBO_CELL_EDITOR_POPUP,
         cellStyle: editableCellStyle(),
@@ -1084,18 +1085,13 @@ export const PlanNonProductExpensePane = forwardRef<
     // 拡売費計画のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065）
     <div className="mb-4">
       {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
-          左（表示の切替）：販売計画(詳細)｜拡売費計画。右：凡例 ｜ 拡売費計画(コピー元)・拡売費追加（右端）（→ 02 §6「カードの見出しの行の左右」・UI/UX UX-135）。
+          左（表示の切替）：販売計画(詳細)｜拡売費計画。右：拡売費計画(コピー元)・拡売費追加（右端）。凡例はメタブランドの列の見出しのツールチップ（UX-190）（→ 02 §6「カードの見出しの行の左右」・UI/UX UX-135）。
           率設定は開閉カード「販売計画」のタイトル行の右に出す（重複させない → PlanDetailCardMenus。UI/UX分科会 第2回 決定3・4） */}
       <div className="flex flex-wrap items-center gap-2 pb-3">
         {sectionSwitch}
 
         <div className="ml-auto flex items-center gap-2">
-          {/* コピー由来カラーバーの凡例（青=コピー元 / 緑=拡売費コピー / 橙=新規。表のすぐ上の行の右・拡売費追加の左 → 02 §6・UX-135） */}
-          <CopySourceLegend
-            referenceLabel="拡売費計画(コピー元)"
-            detailLabel="拡売費コピー"
-          />
-          <HeaderDivider />
+          {/* コピー由来カラーバーの凡例は、メタブランドの列の見出しのツールチップで出す（UX-190） */}
           {/* 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定）。コピーの元を開く更新系のため右（拡売費追加の左） */}
           <button
             type="button"
@@ -1119,12 +1115,11 @@ export const PlanNonProductExpensePane = forwardRef<
 
       {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
           expense-plan-grid: コピー元ペイン展開時にこのグリッド見出しを画面上部へスクロールする目印
-          減算値 10.5rem = ヘッダ・フッタ・カード下余白の固定高。最下部までスクロールした
-          状態でグリッド本体が画面高にちょうど収まる値（カード見出し・タブ・ツールバーは
-          スクロールアウトしてよい方針）。 */}
+          減算値 16rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
+            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
       <div
         className="expense-plan-grid"
-        style={{ height: viewportGridHeight(10.5), minHeight: '25rem' }}
+        style={{ height: viewportGridHeight(16), minHeight: '25rem' }}
       >
         <style>{`
           .ag-theme-quartz .ag-cell[style*="background-color: rgb(255, 255, 255)"] {

@@ -2067,7 +2067,6 @@ export function SimulationAggregationPane({
                       }
                       /* ヘッダ背景・罫線・セル背景は共通テーマ（支払申請一覧参照と同一）に統一。
                          合計行のみ getRowStyle で薄青（GRID_COLORS.total）にする。 */
-                      /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
                       .sales-plan-aggregation-monthly [col-id="label"].ag-cell {
                         z-index: 2;
                         overflow: visible;
@@ -2124,7 +2123,6 @@ export function SimulationAggregationPane({
                       }
                       /* ヘッダ背景・罫線・セル背景は共通テーマ（支払申請一覧参照と同一）に統一。
                          合計行のみ getRowStyle で薄青（GRID_COLORS.total）にする。 */
-                      /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
                       .sales-plan-aggregation-cumulative [col-id="label"].ag-cell {
                         z-index: 2;
                         overflow: visible;
@@ -2179,7 +2177,6 @@ export function SimulationAggregationPane({
                       }
                       /* ヘッダ背景・罫線・セル背景は共通テーマ（支払申請一覧参照と同一）に統一。
                          合計行のみ getRowStyle で薄青（GRID_COLORS.total）にする。 */
-                      /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
                       .sales-plan-aggregation-yearly [col-id="label"].ag-cell {
                         z-index: 2;
                         overflow: visible;
@@ -2274,7 +2271,6 @@ export function SimulationAggregationPane({
         open={showAggFilterPane}
         onClose={handleCloseAggFilterPane}
         title="集計対象設定"
-        description="集計単位①×②・除外する組合せ・集計対象プレビューを設定します"
         initialWidth={26}
         minWidth={22}
         maxWidth={40}
@@ -2307,18 +2303,18 @@ export function SimulationAggregationPane({
               集計単位①（メタブランド）
             </label>
             <MultiCombobox
+              placeholder=""
               options={META_BRAND_OPTIONS}
               value={draftMetaBrands}
               onChange={handleChangeMetaBrands}
-              placeholder="メタブランド"
             />
             <div className="text-center text-lg font-bold text-blue-700">×</div>
             <label className={FORM_LABEL_CLASS}>集計単位②（容器容量G）</label>
             <MultiCombobox
+              placeholder=""
               options={CONTAINER_CAPACITY_OPTIONS}
               value={draftContainerCapacities}
               onChange={handleChangeContainerCapacities}
-              placeholder="容器容量G"
             />
           </div>
 
@@ -2335,7 +2331,7 @@ export function SimulationAggregationPane({
             />
           ) : (
             <p className="rounded-md bg-gray-50 px-3 py-4 text-xs text-gray-400">
-              集計単位①・②をそれぞれ1つ以上選択すると、集計対象プレビューを表示します。
+              集計単位①・②が選ばれていません。
             </p>
           )}
         </div>

@@ -121,7 +121,7 @@ export function CommentHistoryPane({
   // 直近の操作がペインの先頭に来るよう、新しい順で表示する。
   const view = [...addedItems, ...[...items].reverse()];
   return (
-    <RightPane open={open} onClose={onClose} title={title} description="">
+    <RightPane open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
         {draft && (
           <CommentDraftField

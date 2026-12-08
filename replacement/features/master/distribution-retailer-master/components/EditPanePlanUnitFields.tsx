@@ -25,7 +25,6 @@ import {
 } from '@/features/master/distribution-retailer-master/utilsImpactLines';
 import { tradeSystemHistoryLines } from '@/features/master/distribution-retailer-master/utilsTradeSystemPeriods';
 import {
-  CHOICE_PLACEHOLDER,
   type EditPaneSectionProps,
   PaneField,
   editPaneFieldId,
@@ -100,7 +99,6 @@ export function EditPanePlanUnitFields({
                 newTradeSystem: v as RetailerDraft['newTradeSystem'],
               })
             }
-            placeholder={CHOICE_PLACEHOLDER}
             searchable={false}
           />
         </PaneField>

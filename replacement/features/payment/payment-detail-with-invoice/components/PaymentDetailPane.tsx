@@ -17,8 +17,10 @@ import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
 import {
   PaymentAmountBreakdownTable,
+  BreakdownViewToggle,
   type PaymentAmountBreakdownItem,
 } from '@/features/payment/shared/payment-detail/PaymentAmountBreakdownTable';
+import type { BreakdownView } from '@/utils/payment/payment-detail/paymentBreakdownItems';
 import {
   StatusLabel,
   PAYMENT_STATUS_ICONS,
@@ -176,6 +178,8 @@ export const PaymentDetailPane = forwardRef<
 ) {
   // 折り畳み状態（既定は展開）
   const [isPaymentDetailOpen, setIsPaymentDetailOpen] = useState(true);
+  // 合計表の内訳の見せ方（税率別／データ元別）。切替はカードの見出しのタイトルの右に置く（UX-205）
+  const [breakdownView, setBreakdownView] = useState<BreakdownView>('tax');
 
   // 支払情報の初期値（支払回数ごとのデータセットが渡されない場合は既定値）。
   const [initial] = useState(
@@ -238,6 +242,16 @@ export const PaymentDetailPane = forwardRef<
       title="支払情報"
       open={isPaymentDetailOpen}
       onOpenChange={setIsPaymentDetailOpen}
+      // 合計表の内訳の切替（税率別｜データ元別。UI/UX分科会 第3回 決定21・UX-205）
+      titleActions={
+        breakdownItems && (
+          <BreakdownViewToggle
+            value={breakdownView}
+            onChange={setBreakdownView}
+            ariaLabel="支払回の合計の内訳"
+          />
+        )
+      }
       headerActions={
         <>
           {/* 未着請求書の有無（参照専用のテキスト表示）。
@@ -280,7 +294,6 @@ export const PaymentDetailPane = forwardRef<
                     options={PAYMENT_DESTINATION_OPTIONS}
                     value={paymentDestination}
                     onChange={handleDestinationChange}
-                    placeholder="コード または 名称で検索..."
                   />
                 ),
               },
@@ -359,6 +372,7 @@ export const PaymentDetailPane = forwardRef<
         {breakdownItems && (
           <PaymentAmountBreakdownTable
             ariaLabel="支払回の合計"
+            view={breakdownView}
             items={breakdownItems}
           />
         )}

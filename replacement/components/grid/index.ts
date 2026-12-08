@@ -37,7 +37,6 @@ export {
   withNegativeMark,
   isNegativeCellDisplay,
   isEmptyCellDisplay,
-  withHeaderTooltips,
   withSpanSafeHeaderHeight,
   suppressEditNavKeys,
   asCellStyle,
@@ -101,6 +100,15 @@ export {
   useLinkedCellUndo,
 } from './gridHooks';
 export { useFitColumnsToGridWidth } from './useFitColumnsToGridWidth';
+export { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
+export { useFitGridHeightToRows } from './useFitGridHeightToRows';
+export { withHeaderTooltips } from './headerTooltips';
+export { codeNameColumns } from './codeNameColumns';
+export {
+  withRequiredHeader,
+  withRequiredColumns,
+  REQUIRED_HEADER_CLASS,
+} from './RequiredHeader';
 export type {
   UseChangedCells,
   FormulaDef,
@@ -109,13 +117,16 @@ export type {
   LinkedCellUndoConfig,
 } from './gridHooks';
 export {
-  CopySourceLegend,
-  CellColorLegend,
   GridDisplayedRowsStatusPanel,
   HiddenColumnsNotice,
   RowActionMenu,
 } from './GridComponents';
 export type { CellColorLegendItem } from './GridComponents';
+export {
+  LegendInnerHeader,
+  withLegendHeader,
+  copySourceLegendItems,
+} from './LegendHeader';
 export {
   RowActions,
   rowActionsColumnWidth,

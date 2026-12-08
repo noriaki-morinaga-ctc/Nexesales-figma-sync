@@ -658,9 +658,6 @@ export default function ManagedProductList() {
         open={isPaneOpen}
         onClose={() => setIsPaneOpen(false)}
         title={paneMode === 'create' ? '管理対象商品登録' : '管理対象商品更新'}
-        description={`管理対象商品の${
-          paneMode === 'create' ? '登録' : '更新'
-        }を行います`}
         footer={
           <div className="flex items-center justify-end gap-3">
             {/* 連続追加：新規登録時のみ表示。押下してもペインは閉じない */}
@@ -685,8 +682,8 @@ export default function ManagedProductList() {
           {/* 商品区分 */}
           <div className="flex flex-col gap-2">
             <Label htmlFor="productCategory" className="font-bold text-sm">
-              商品区分
               <RequiredBadge />
+              商品区分
             </Label>
             <SingleCombobox
               ariaRequired
@@ -704,7 +701,6 @@ export default function ManagedProductList() {
                   productCategory: value,
                 })
               }
-              placeholder="選択してください"
               searchable={false}
             />
           </div>
@@ -712,8 +708,8 @@ export default function ManagedProductList() {
           {/* サマリ商品 */}
           <div className="flex flex-col gap-2">
             <Label htmlFor="summaryProduct" className="font-bold text-sm">
-              サマリ商品
               <RequiredBadge />
+              サマリ商品
             </Label>
             {/* 検索付き単一選択（共通部品）。必須項目のため clearable は付けない。
                 更新時はキー項目のため非活性（従来どおり）。 */}
@@ -727,7 +723,6 @@ export default function ManagedProductList() {
                   summaryProduct: value,
                 })
               }
-              placeholder="コード または 名称で検索..."
               ariaRequired
               disabled={paneMode === 'edit'}
             />
@@ -736,8 +731,8 @@ export default function ManagedProductList() {
           {/* 参考商品 */}
           <div className="flex flex-col gap-2">
             <Label htmlFor="referenceProduct" className="font-bold text-sm">
-              参考商品
               <RequiredBadge />
+              参考商品
             </Label>
             {/* 検索付き単一選択（共通部品）。必須項目のため clearable は付けない。 */}
             <SingleCombobox
@@ -750,7 +745,6 @@ export default function ManagedProductList() {
                   referenceProduct: value,
                 })
               }
-              placeholder="コード または 名称で検索..."
               ariaRequired
             />
           </div>
@@ -760,8 +754,8 @@ export default function ManagedProductList() {
             {/* 管理対象開始月 */}
             <div className="flex flex-col gap-2">
               <Label htmlFor="targetStartMonth" className="font-bold text-sm">
-                管理対象開始月
                 <RequiredBadge />
+                管理対象開始月
               </Label>
               <MonthYearPicker
                 id="targetStartMonth"
@@ -780,8 +774,8 @@ export default function ManagedProductList() {
             {/* 管理対象終了月 */}
             <div className="flex flex-col gap-2">
               <Label htmlFor="targetEndMonth" className="font-bold text-sm">
-                管理対象終了月
                 <RequiredBadge />
+                管理対象終了月
               </Label>
               <MonthYearPicker
                 id="targetEndMonth"
@@ -801,8 +795,8 @@ export default function ManagedProductList() {
           {/* 管理対象エリア */}
           <div className="flex flex-col gap-2">
             <Label className="font-bold text-sm">
-              管理対象エリア
               <RequiredBadge />
+              管理対象エリア
             </Label>
             {/* 更新時はキー項目のため非活性（サマリ商品と同じ扱い）。
                 Radix の RadioGroup は disabled が配下の項目へ伝播する。 */}

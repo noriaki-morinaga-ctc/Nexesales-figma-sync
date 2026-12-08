@@ -12,7 +12,7 @@ import { getComboCellEditorWidth } from './combo-cell-editor-width';
 //   editable: isEditable,
 //   cellEditor: EditableComboboxCellEditor,
 //   cellEditorPopup: true,
-//   cellEditorParams: { comboOptions, placeholder: '選択、または入力' },
+//   cellEditorParams: { comboOptions },
 // ※ 編集中の Enter／↑／↓ の抑止は GRID_DEFAULT_COL_DEF の suppressKeyboardEvent が
 //   本エディタを見て自動適用するため、列側での指定は不要（→ 02 §9）。
 export interface EditableComboboxCellEditorParams {
@@ -29,7 +29,7 @@ export const EditableComboboxCellEditor = (
 ) => {
   const {
     comboOptions,
-    placeholder = '選択、または入力',
+    placeholder = '',
     clearable = true,
   } = props;
 

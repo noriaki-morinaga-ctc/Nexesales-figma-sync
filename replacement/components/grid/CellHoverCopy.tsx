@@ -19,6 +19,7 @@ import { GRID_EMPTY_TEXT } from './gridCommon';
 //   （AG Grid 公式 api.copySelectedRangeToClipboard）。範囲の外のセルでは、そのセルの文字だけをコピーする。
 // ・対象は入力できない値のあるセル。入力できるセルは、2セル以上の範囲選択の中にあるときだけ出す（範囲をまとめてコピーするため。
 //   UI/UX UX-147）。空欄（「-」）・値を持たない操作ボタンやチェックボックスの列・編集中のセルには出さない。
+//   行のドラッグのハンドルがあるセル（計画詳細の実販EDIの追加行の行頭など）にも出さない（ハンドルに重なってドラッグの邪魔になるため）。
 //   ボタンは押してもセルにクリックが届かないため、1クリックで編集が始まる表でも編集は始まらない。
 // ・範囲選択が変わったら（ドラッグを終えた・選択を外した）、マウスを乗せているセルで出す・出さないを決め直す。
 // ・ボタンは値の文字と反対の側に出す（右寄せの数値・金額＝左端、左寄せの文字＝右端。プルダウンのセルは右端の ▼ のすぐ左）。
@@ -133,6 +134,10 @@ const resolveTarget = (e: CellMouseOverEvent): HoverTarget | null => {
     return null;
   // 値を持たない列（操作ボタン・チェックボックスの列）は対象外。計画書番号のようなリンクのボタンは値があるので対象
   if (e.value == null || e.value === '' || cell.querySelector('input'))
+    return null;
+  // 行のドラッグのハンドルが見えているセルは対象外（ボタンがハンドルに重なるため）。
+  // ドラッグできない行のハンドルは AG Grid が ag-invisible／ag-hidden で隠している
+  if (cell.querySelector('.ag-row-drag:not(.ag-invisible):not(.ag-hidden)'))
     return null;
   const text = cell.textContent?.trim() ?? '';
   if (!text || text === GRID_EMPTY_TEXT) return null;

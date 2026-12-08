@@ -218,7 +218,6 @@ export function SearchPane({
                   options={OFFICE_OPTIONS}
                   value={office}
                   onChange={() => undefined}
-                  placeholder="事業場を選択／検索"
                   disabled
                 />
               </div>
@@ -238,7 +237,6 @@ export function SearchPane({
                   options={DEPARTMENT_OPTIONS}
                   value={departmentValue}
                   onChange={handleDepartmentChange}
-                  placeholder="部署を選択／検索"
                   disabled={!departmentEnabled}
                 />
               </div>
@@ -258,7 +256,6 @@ export function SearchPane({
                   options={TERMINAL_ORG_OPTIONS}
                   value={terminalOrg}
                   onChange={handleTerminalOrgChange}
-                  placeholder="末端組織を選択／検索"
                   clearable
                 />
               </div>
@@ -275,7 +272,6 @@ export function SearchPane({
                   options={SALES_PERSON_OPTIONS}
                   value={creator}
                   onChange={setCreator}
-                  placeholder="作成者を選択／検索"
                   clearable
                 />
               </div>
@@ -301,7 +297,6 @@ export function SearchPane({
                   options={control.dealerOptions}
                   value={dealerValue}
                   onChange={setDealer}
-                  placeholder="販売店を選択／検索"
                   disabled={!control.dealerEnabled}
                   clearable={control.dealerEnabled}
                 />
@@ -322,7 +317,6 @@ export function SearchPane({
                   options={control.firstStoreOptions}
                   value={firstStoreValue}
                   onChange={setFirstStore}
-                  placeholder="一次店を選択／検索"
                   disabled={!control.firstStoreEnabled}
                   clearable={control.firstStoreEnabled}
                 />
@@ -343,7 +337,6 @@ export function SearchPane({
                   options={control.thirdStoreOptions}
                   value={thirdStoreValue}
                   onChange={setThirdStore}
-                  placeholder="三次店を選択／検索"
                   disabled={!control.thirdStoreEnabled}
                   clearable={control.thirdStoreEnabled}
                 />

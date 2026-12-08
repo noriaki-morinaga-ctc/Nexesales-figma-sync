@@ -53,7 +53,6 @@ export const SUMMARY_PRODUCT_DEF: MasterScreenDef = {
       kind: 'text',
       required: true,
       maxLength: 40,
-      placeholder: '商品名称を入力',
     },
     {
       key: 'planStartDate',
@@ -163,7 +162,6 @@ export const SUMMARY_PRODUCT_DEF: MasterScreenDef = {
       required: true,
       format: 'integer',
       maxDigits: 5,
-      placeholder: '入数を入力',
       hideInGrid: true,
     },
     {

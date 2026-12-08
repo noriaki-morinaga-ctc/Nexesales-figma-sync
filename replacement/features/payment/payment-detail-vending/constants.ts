@@ -5,7 +5,6 @@ import {
   GRID_EMPTY_TEXT,
   GRID_COLORS,
   suppressEditNavKeys,
-  type CellColorLegendItem,
   withNegativeMark,
   splitNoCellClassRules,
   splitGroupRowClassRules,
@@ -377,7 +376,6 @@ export const AMORTIZATION_FIXED_MANAGEMENT_CATEGORY =
 // この画面は「コード:名称」が長いため幅を広げ、検索の案内を出す。クリアできるのは任意項目の列だけ（列ごとに clearable）
 export const COMBO_CELL_EDITOR_PARAMS = {
   width: '22rem',
-  placeholder: 'コード または 名称で検索...',
   clearable: false,
 };
 
@@ -483,18 +481,11 @@ export const SUMMARY_AGGREGATION_ACCOUNTS: Record<string, string[]> =
     { XKA: [PREPAID_AMORTIZATION_ACCOUNT] } as Record<string, string[]>
   );
 
-// 支払情報サマリの分割（IN）・振替（IN）の表の高さ（px）。リサイズハンドルのドラッグで手動調整する。
-// 既定値は以前の管理項目別合計値に合わせた値のまま（詳細は行の数に合わせる。UI/UX UX-188）、下限は縮めすぎ防止。
-// 高さの拡縮は共通フック useResizableHeight（ui/resizable-panel）に統一しているため、
-// 単位も同フックに合わせて px とする（計画詳細(NET固定)＝ PlanAggregationPane と同じ）。
-export const SUMMARY_CARD_DEFAULT_HEIGHT = 512;
-
-export const SUMMARY_CARD_MIN_HEIGHT = 200;
-
 // 支払明細情報（画面のいちばん下の表）の高さで画面の縦幅から引く分（rem。アプリのヘッダー・
-// 画面下部のボタンの列・カードの下の余白）。最下部までスクロールした状態で、表が画面に
-// ちょうど収まる値（viewportGridHeight に渡す。UX-099。実測で決めた値）。
-export const DETAIL_GRID_OFFSET_REM = 9;
+// 画面下部のボタンの列・カードの下の余白）。カードの見出しから表の横スクロールバーまでが画面に
+// ちょうど収まる値（viewportGridHeight に渡す。UX-203・UX-208〔明細追加を合計金額の行へ上げた分〕。実測で決めた値）。
+// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
+export const DETAIL_GRID_OFFSET_REM = 13.5;
 
 export const SALES_STORE_COMBO_OPTIONS =
   SALES_STORE_OPTIONS.map(toStoreComboOption);
@@ -774,10 +765,4 @@ export const AMORTIZATION_JOURNAL_COLUMN_DEFS: ColDef[] = [
     suppressKeyboardEvent: suppressEditNavKeys,
     cellStyle: { backgroundColor: EDITABLE_CELL_BG },
   },
-];
-
-// 経費明細・ロケ契約料前払金の表の色の凡例（手売りの支払詳細と同じ部品 CellColorLegend で表の上に出す → UI/UX UX-084）
-export const DETAIL_COLOR_LEGEND: CellColorLegendItem[] = [
-  { color: GRID_COLORS.changedBg, label: '編集したセル' },
-  { color: GRID_COLORS.readonly, label: '入力できないセル' },
 ];

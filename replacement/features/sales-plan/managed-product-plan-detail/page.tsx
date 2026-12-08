@@ -400,8 +400,9 @@ export default function ManagedProductPlanDetail() {
   );
 
   // ヘッダーが省略表示された場合にマウスオーバーで全文表示する（参照を固定する → 02 §7.1）
+  // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
   const columnDefsWithTooltip = useMemo(
-    () => withHeaderTooltips(columnDefs),
+    () => withHeaderTooltips(columnDefs, ['計画函数']),
     [columnDefs]
   );
 
@@ -463,7 +464,7 @@ export default function ManagedProductPlanDetail() {
     // 他の計画詳細（計画詳細(マージン率固定・NET入力)等）と同じ構成。
     // 縦方向 flex で「スクロール領域(伸縮) → フッタ」とし、フッタをスクロール領域の外へ
     // 置くことで、内容量に関わらず画面下部へ追従させる。
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    <div className="flex h-full w-full overflow-hidden">
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
         <div className="flex-1 overflow-x-auto overflow-y-auto">

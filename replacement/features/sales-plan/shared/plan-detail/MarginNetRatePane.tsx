@@ -32,8 +32,6 @@ type MarginNetRatePaneProps = {
   onClose: () => void;
   /** ペインのタイトル（既定: variantに応じて 固定マージン率／固定NET） */
   title?: string;
-  /** ペインの説明（既定: 空。上部タイトルで補完できるため率設定ペイン群では表示しない） */
-  description?: string;
   /** 折り畳み（付箋）状態。親が保持する場合に指定する */
   collapsed?: boolean;
   /** 折り畳み状態の変更通知 */
@@ -72,9 +70,6 @@ export function MarginNetRatePane(props: MarginNetRatePaneProps) {
   // ペインのタイトル（未指定時は variant から既定値を決定）
   const paneTitle =
     props.title ?? (isNet ? '固定NET設定' : '固定マージン率設定');
-  // 説明文言は上部タイトルで補完できるため既定では表示しない（率設定ペイン群で統一）。
-  // 空文字のとき RightPane は sr-only で読み上げのみ残す。
-  const paneDescription = props.description ?? '';
 
   // 列見出し（variantで切替）
   const headerLabel = isNet ? '固定NET' : 'マージン率 (%)';
@@ -158,7 +153,6 @@ export function MarginNetRatePane(props: MarginNetRatePaneProps) {
         open={props.open}
         onClose={props.onClose}
         title={paneTitle}
-        description={paneDescription}
         collapsed={props.collapsed}
         onCollapsedChange={props.onCollapsedChange}
         // ペイン全体に掛かるボタン（更新）はフッターに固定して表示する（本文をスクロールしても見える。UX-105 → 02 §13.5）
@@ -173,7 +167,7 @@ export function MarginNetRatePane(props: MarginNetRatePaneProps) {
         }
       >
         {/* 一括入力エリア（各行への入力補助。確定は「更新」ボタン。率設定ペイン群で表記統一） */}
-        <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+        <div className="mb-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
           <div className="flex items-center gap-3">
             <span className="text-sm whitespace-nowrap">一括入力:</span>
             <div className="flex items-center gap-2 flex-1">
@@ -198,9 +192,6 @@ export function MarginNetRatePane(props: MarginNetRatePaneProps) {
             >
               ↓全行に入力
             </Button>
-          </div>
-          <div className="mt-2 text-xs text-blue-700">
-            ※ 各行へ数値をコピーします。個別に修正可能です。
           </div>
         </div>
 

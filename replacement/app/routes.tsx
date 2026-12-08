@@ -20,21 +20,15 @@ import PaymentList from '@/features/payment/payment-list/page';
 import PaymentDetailVending from '@/features/payment/payment-detail-vending/page';
 import PaymentDetailWithInvoice from '@/features/payment/payment-detail-with-invoice/page';
 import PaymentDetailWithoutInvoice from '@/features/payment/payment-detail-without-invoice/page';
-import PaymentDetailOther from '@/features/payment/payment-detail-other/page';
 import PaymentDetailUnlinked from '@/features/payment/payment-detail-unlinked/page';
-import PaymentDetailQuote from '@/features/payment/payment-detail-quote/page';
-import PaymentDetailQuoteEntry from '@/features/payment/payment-detail-quote-entry/page';
 import TransferDetail from '@/features/payment/transfer-detail/page';
-import QuoteList from '@/features/payment/quote-list/page';
 import LocationContractAmortizationList from '@/features/payment/location-contract-amortization-list/page';
-import LocationContractFeeList from '@/features/payment/location-contract-fee-list/page';
 import BillingEdiList from '@/features/payment/billing-edi-list/page';
 import BillingEdiDetail from '@/features/payment/billing-edi-detail/page';
 import BillingList from '@/features/payment/billing-list/page';
 import BillingDetailEdi from '@/features/payment/billing-detail-edi/page';
 import BillingDetailAic from '@/features/payment/billing-detail-aic/page';
 import UnamortizedProjectBillingList from '@/features/payment/unamortized-project-billing-list/page';
-import UnamortizedProjectBilling from '@/features/payment/unamortized-project-billing/page';
 // 予算
 import BudgetReferenceRegistration from '@/features/budget/budget-reference-registration/page';
 // マスタ
@@ -164,37 +158,17 @@ export const ROUTES: Record<string, RouteDef> = {
     dir: 'payment/payment-detail-without-invoice',
     render: () => <PaymentDetailWithoutInvoice />,
   },
-  'payment-detail-other': {
-    dir: 'payment/payment-detail-other',
-    render: () => <PaymentDetailOther />,
-  },
   'payment-detail-unlinked': {
     dir: 'payment/payment-detail-unlinked',
     render: () => <PaymentDetailUnlinked />,
-  },
-  'payment-detail-quote': {
-    dir: 'payment/payment-detail-quote',
-    render: () => <PaymentDetailQuote />,
-  },
-  'payment-detail-quote-entry': {
-    dir: 'payment/payment-detail-quote-entry',
-    render: () => <PaymentDetailQuoteEntry />,
   },
   'transfer-detail': {
     dir: 'payment/transfer-detail',
     render: () => <TransferDetail />,
   },
-  'quote-list': {
-    dir: 'payment/quote-list',
-    render: () => <QuoteList />,
-  },
   'location-contract-amortization-list': {
     dir: 'payment/location-contract-amortization-list',
     render: () => <LocationContractAmortizationList />,
-  },
-  'location-contract-fee-list': {
-    dir: 'payment/location-contract-fee-list',
-    render: () => <LocationContractFeeList />,
   },
   'billing-edi-list': {
     dir: 'payment/billing-edi-list',
@@ -221,10 +195,6 @@ export const ROUTES: Record<string, RouteDef> = {
   'unamortized-project-billing-list': {
     dir: 'payment/unamortized-project-billing-list',
     render: () => <UnamortizedProjectBillingList />,
-  },
-  'unamortized-project-billing': {
-    dir: 'payment/unamortized-project-billing',
-    render: () => <UnamortizedProjectBilling />,
   },
 
   // ── 予算 ──────────────────────────────────────────────────

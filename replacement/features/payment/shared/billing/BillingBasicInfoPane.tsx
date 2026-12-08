@@ -138,7 +138,6 @@ export function BillingBasicInfoPane({
                 id="billingOfficeName"
                 value={entry.billOfficeName}
                 onChange={(e) => onChange?.({ billOfficeName: e.target.value })}
-                placeholder="請求元企業事業所名を入力"
                 className={`${TEXT_INPUT_CLASS} w-full min-w-0`}
               />
             ) : (

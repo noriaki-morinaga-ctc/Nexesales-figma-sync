@@ -163,8 +163,6 @@ interface CenterFeeAnnualContractIncentiveRatePaneProps {
   onClose: () => void;
   /** ペインのタイトル */
   title: string;
-  /** ペインの説明 */
-  description: string;
   /** ラジオボタン等のid接頭辞（画面内で一意にする） */
   idPrefix: string;
   /** 商流別リストの元となる固定マージン率データ */
@@ -221,7 +219,6 @@ export function CenterFeeAnnualContractIncentiveRatePane({
   open,
   onClose,
   title,
-  description,
   idPrefix,
   marginRates,
   onSubmit,
@@ -470,7 +467,6 @@ export function CenterFeeAnnualContractIncentiveRatePane({
         open={open}
         onClose={onClose}
         title={title}
-        description={description}
         collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
         // ペイン全体に掛かるボタン（更新）はフッターに固定して表示する（本文をスクロールしても見える。UX-105 → 02 §13.5）
@@ -749,7 +745,7 @@ export function CenterFeeAnnualContractIncentiveRatePane({
           {/* 率入力フォーム（商流別／メタブランド別 共通） */}
           {tier1Mode !== 'manual' && (
             <div className="space-y-2 p-3 bg-white rounded-lg border border-gray-300">
-              {/* 一括入力は横1行（項目名・入力欄・%・全行に入力・説明） */}
+              {/* 一括入力は横1行（項目名・入力欄・%・全行に入力） */}
               <div className="flex flex-wrap items-center gap-2">
                 <Label
                   htmlFor={`${idPrefix}-bulk`}
@@ -779,9 +775,6 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                 >
                   ↓全行に入力
                 </Button>
-                <span className="text-xs text-gray-600">
-                  個別に修正できます
-                </span>
               </div>
 
               <div className="space-y-1.5 border-t border-gray-300 pt-2">
@@ -849,14 +842,14 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                 htmlFor={`${idPrefix}-management-class`}
                 className="text-sm font-medium text-gray-700"
               >
-                管理区分 <RequiredBadge />
+                <RequiredBadge />
+                管理区分
               </Label>
               <SingleCombobox
                 id={`${idPrefix}-management-class`}
                 options={MANAGEMENT_CLASS_PANE_OPTIONS}
                 value={managementClass}
                 onChange={setManagementClass}
-                placeholder="コード または 名称で検索..."
                 ariaRequired
               />
             </div>
@@ -865,14 +858,14 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                 htmlFor={`${idPrefix}-management-code`}
                 className="text-sm font-medium text-gray-700"
               >
-                管理コード <RequiredBadge />
+                <RequiredBadge />
+                管理コード
               </Label>
               <SingleCombobox
                 id={`${idPrefix}-management-code`}
                 options={MANAGEMENT_CODE_PANE_OPTIONS}
                 value={managementCode}
                 onChange={setManagementCode}
-                placeholder="コード または 名称で検索..."
                 ariaRequired
               />
             </div>
@@ -883,14 +876,14 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                     htmlFor={`${idPrefix}-campaign-class`}
                     className="text-sm font-medium text-gray-700"
                   >
-                    施策区分 <RequiredBadge />
+                    <RequiredBadge />
+                    施策区分
                   </Label>
                   <SingleCombobox
                     id={`${idPrefix}-campaign-class`}
                     options={CAMPAIGN_CLASS_PANE_OPTIONS}
                     value={campaignClass}
                     onChange={handleCampaignClassChange}
-                    placeholder="コード または 名称で検索..."
                     ariaRequired
                   />
                   {campaignClassError && (
@@ -902,14 +895,14 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                     htmlFor={`${idPrefix}-campaign-code`}
                     className="text-sm font-medium text-gray-700"
                   >
-                    施策コード <RequiredBadge />
+                    <RequiredBadge />
+                    施策コード
                   </Label>
                   <SingleCombobox
                     id={`${idPrefix}-campaign-code`}
                     options={campaignCodeOptions}
                     value={campaignCode}
                     onChange={handleCampaignCodeChange}
-                    placeholder="コード または 名称で検索..."
                     ariaRequired
                   />
                   {campaignCodeError && (
@@ -923,7 +916,8 @@ export function CenterFeeAnnualContractIncentiveRatePane({
                 htmlFor={`${idPrefix}-posting-month`}
                 className="text-sm font-medium text-gray-700"
               >
-                計上月 <RequiredBadge />
+                <RequiredBadge />
+                計上月
               </Label>
               <MonthYearPicker
                 required

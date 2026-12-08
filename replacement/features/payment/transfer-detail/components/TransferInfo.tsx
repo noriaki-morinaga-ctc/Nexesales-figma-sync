@@ -269,8 +269,7 @@ export function TransferDetailSearch({
     id: string,
     options: { value: string; label: string }[],
     value: string,
-    onChange: (v: string) => void,
-    placeholder: string
+    onChange: (v: string) => void
   ) => (
     <div className={FIT_CELL_CLASS}>
       <label htmlFor={id} className={FIT_LABEL_CLASS}>
@@ -282,7 +281,6 @@ export function TransferDetailSearch({
           options={options}
           value={value}
           onChange={onChange}
-          placeholder={placeholder}
           clearable
         />
       </div>
@@ -390,24 +388,21 @@ export function TransferDetailSearch({
               'allocate-store',
               storeOptions,
               store,
-              handleStoreChange,
-              '販売店を選択／検索'
+              handleStoreChange
             )}
             {renderComboField(
               `${STORE_LABEL_PREFIX[executor]}三次店`,
               'allocate-tertiary-store',
               tertiaryOptions,
               tertiaryStore,
-              handleTertiaryChange,
-              '三次店を選択／検索'
+              handleTertiaryChange
             )}
             {renderComboField(
               `${STORE_LABEL_PREFIX[executor]}一次店`,
               'allocate-primary-store',
               PRIMARY_STORE_OPTIONS,
               primaryStore,
-              handlePrimaryChange,
-              '一次店を選択／検索'
+              handlePrimaryChange
             )}
           </div>
 
@@ -436,8 +431,7 @@ export function TransferDetailSearch({
               'allocate-terminal-org',
               terminalOrgOptions,
               terminalOrg,
-              setTerminalOrg,
-              '末端組織を選択／検索'
+              setTerminalOrg
             )}
             {renderLabelField('営業担当者', ownerOrg.staff)}
           </div>

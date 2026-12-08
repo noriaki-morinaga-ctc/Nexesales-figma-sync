@@ -62,7 +62,7 @@ export function EditableCombobox({
   value,
   onChange,
   onCommit,
-  placeholder = '選択、または入力',
+  placeholder = '',
   className = '',
   id,
   ariaLabel,

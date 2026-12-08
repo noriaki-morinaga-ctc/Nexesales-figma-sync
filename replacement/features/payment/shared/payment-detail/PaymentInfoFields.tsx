@@ -71,8 +71,8 @@ export function PaymentInfoFields({
                     : ''
                 }`}
               >
-                {field.label}
                 {field.required && <RequiredBadge />}
+                {field.label}
               </label>
               <div
                 className={`flex min-w-0 items-center${

@@ -38,16 +38,6 @@ import {
 //   ③コピー元の何%で函数を入力するかを選択
 //   ④コピー実行の確認（入力中のデータがリセットされる旨）
 
-// コピーの説明（ペイン本文の先頭＝タイトルと①のステップの間に表示）。
-// 前月計画コピー：上書きだけでなく追加もされることを伝える文言（11/17 第7回 手売りセッション 決定事項40）。
-// 本部計画コピー：選んだ販売店の本部計画の同じ月の分をコピーすることを伝える。
-const COPY_SOURCE_DESCRIPTION = {
-  previousMonth:
-    '前月の計画内容を当月にコピーします。既存の計画はコピー内容に応じて更新・追加されます。',
-  headquarters:
-    '選択した販売店の本部計画（一次店・三次店を指定していない、販売店のみに紐づく計画）の、対象年月と同じ月の計画をコピーします',
-} as const;
-
 // 販売店（チェーン）選択グリッドの行ID（→ 画面設計標準 4.7）。販売店コードは一覧内で一意
 const getChainRowId = (params: GetRowIdParams<ChainStore>) => params.data.code;
 
@@ -114,11 +104,6 @@ export function PlanCopyPane({
   const [isExpenseSelected, setIsExpenseSelected] = useState(false);
   // コピー元に掛ける率（%）。既定は100%
   const [percentage, setPercentage] = useState('100');
-  // コピー元の説明（前月計画コピー／本部計画コピーで出し分け）
-  const copySourceDescription = showStoreSelection
-    ? COPY_SOURCE_DESCRIPTION.headquarters
-    : COPY_SOURCE_DESCRIPTION.previousMonth;
-
   // 開くたびに初期状態へリセット。
   // 開いたままコピー種別が切り替わる場合（計画コピー⇄本部計画コピー）も、
   // 別ペインを開き直したのと同じ扱いにするため title／showStoreSelection を依存に含める
@@ -237,7 +222,6 @@ export function PlanCopyPane({
         open={open}
         onClose={onClose}
         title={title}
-        description={copySourceDescription}
         initialWidth={showStoreSelection ? 44 : 26}
         footer={
           <div className="flex items-center gap-2">
@@ -276,10 +260,6 @@ export function PlanCopyPane({
         }
       >
         <div className="flex h-full flex-col gap-4">
-          {/* コピー元の説明（RightPane の description は画面に出ないため本文に表示する） */}
-          <p className="rounded bg-blue-50 px-3 py-2 text-sm text-gray-700">
-            {copySourceDescription}
-          </p>
           {/* ステップインジケータ。番号・ラベルの押下でも「次へ」「戻る」と同じように
               対象のステップへ切り替わる（入力が足りず「次へ」を押せないステップより
               先へは進めない）。 */}
@@ -337,10 +317,7 @@ export function PlanCopyPane({
 
           {/* ① 販売店（チェーン）選択 */}
           {currentStep === 'store' && (
-            <div className="flex min-h-0 flex-1 flex-col gap-2">
-              <p className="text-sm text-gray-700">
-                コピー元の本部計画を持つ販売店を1件選択してください。
-              </p>
+            <div className="flex min-h-0 flex-1 flex-col">
               <div
                 className="chain-select-grid min-h-80 flex-1"
                 style={{ width: '100%' }}
@@ -446,17 +423,7 @@ export function PlanCopyPane({
                   />
                 </dl>
               </div>
-
-              <p className="text-sm text-gray-700">
-                コピー元の何%で函数を入力しますか？
-                <br />
-                <span className="text-gray-500">
-                  {showStoreSelection
-                    ? '例）本部計画の3割で組み立てたい場合は「30」を入力。'
-                    : '例）前月計画の9割で組み立てたい場合は「90」を入力。'}
-                </span>
-              </p>
-              <div className="flex items-center justify-center gap-2 py-4">
+              <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-700">コピー元の</span>
                 <Input
                   type="text"

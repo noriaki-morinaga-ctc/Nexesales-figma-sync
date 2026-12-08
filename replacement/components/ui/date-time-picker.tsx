@@ -152,7 +152,7 @@ export function DateTimePicker({
   onChange,
   disabled = false,
   invalid = false,
-  placeholder = '日時を選択',
+  placeholder = '',
   defaultTime = DEFAULT_TIME,
   minDate,
 }: DateTimePickerProps) {

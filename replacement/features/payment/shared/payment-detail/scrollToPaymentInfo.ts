@@ -9,9 +9,27 @@ export function scrollToPaymentInfo(): void {
   // 回の切替・下ペインを閉じたあとの描画が済む次の次のフレームで動かす
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>(`[${PAYMENT_INFO_TOP_ATTR}]`)
-        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const el = document.querySelector<HTMLElement>(
+        `[${PAYMENT_INFO_TOP_ATTR}]`
+      );
+      if (!el) return;
+      // 画面内のスクロール領域（いちばん近い縦にスクロールする親）だけを動かす。
+      // scrollIntoView は外側のページまでスクロールし、グローバルメニューが画面の上へ押し出されるため使わない
+      let scroller: HTMLElement | null = el.parentElement;
+      while (scroller) {
+        const { overflowY } = window.getComputedStyle(scroller);
+        if (
+          (overflowY === 'auto' || overflowY === 'scroll') &&
+          scroller.scrollHeight > scroller.clientHeight
+        ) {
+          break;
+        }
+        scroller = scroller.parentElement;
+      }
+      if (!scroller) return;
+      const delta =
+        el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollBy({ top: delta, behavior: 'smooth' });
     })
   );
 }

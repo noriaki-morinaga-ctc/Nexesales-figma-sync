@@ -203,7 +203,7 @@ export default function TransferDetail() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-gray-100">
+    <div className="flex h-full w-full overflow-hidden">
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
@@ -361,7 +361,6 @@ export default function TransferDetail() {
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
         title="コメント履歴"
-        description=""
       >
         <div className="space-y-3">
           {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}

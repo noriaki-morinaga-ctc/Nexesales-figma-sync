@@ -477,11 +477,7 @@ function SlotPreviewOverlay({ slot, onClose }: SlotPreviewOverlayProps) {
             onClick={onClose}
           >
             <FileQuestion className="h-8 w-8" aria-hidden="true" />
-            <p className="text-sm text-center">
-              プレビュー非対応。
-              <br />
-              原本をダウンロードして確認してください。
-            </p>
+            <p className="text-sm text-center">プレビュー非対応</p>
             {slot.originalUrl && (
               <a
                 href={slot.originalUrl}
@@ -703,7 +699,7 @@ function EvidenceFileBox({
     ? `${slot.fileName}（クリックしてプレビュー）`
     : isConverting
       ? 'PDF変換中です'
-      : `${slot.fileName}（プレビュー非対応。原本をダウンロードして確認してください）`;
+      : `${slot.fileName}（プレビュー非対応）`;
   const memo = slot.memo ?? '';
   return (
     <div className="rounded-md border border-gray-200 px-1 pt-1 pb-1.5">
@@ -2680,13 +2676,10 @@ export const EvidenceUploadPane = forwardRef<
             検印後（検印済の承認者）は、例外としてペイン内の［登録］で確定する（決定 No.7）。表示タブの削除も確定するため、両方のタブに出す */}
         {showFooter && (
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-200 bg-white px-6 py-3">
-            {!isSealedRegistrant && (
-              <p className="mr-auto text-xs text-gray-600">
-                選択した資料は、支払詳細の［保存］で登録します。
-              </p>
-            )}
-            {/* 検印後に［登録］で確定していない変更があるとき（［登録］が活性になる条件と同じ）は、
-                通常時の案内と同じ位置・大きさ・書き方で、赤字（デザイントークンのエラー表示の色 --destructive）で知らせる
+            {/* 通常時の「選択した資料は、支払詳細の［保存］で登録します。」は操作の説明のため出さない
+                （マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+                検印後に［登録］で確定していない変更があるとき（［登録］が活性になる条件と同じ）は、
+                未確定の変更があることを赤字（デザイントークンのエラー表示の色 --destructive）で知らせる
                 （決定 No.7）。どちらのタブでも出す */}
             {isSealedRegistrant && hasPendingInput && (
               <p className="mr-auto text-xs text-destructive">

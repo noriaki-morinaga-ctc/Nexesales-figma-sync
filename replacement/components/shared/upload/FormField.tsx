@@ -25,8 +25,8 @@ export function FormField({
   const labelClassName = `${FORM_LABEL_CLASS} whitespace-nowrap flex items-center`;
   const labelContent = (
     <>
-      {label}
       {required && <RequiredBadge />}
+      {label}
     </>
   );
   return (

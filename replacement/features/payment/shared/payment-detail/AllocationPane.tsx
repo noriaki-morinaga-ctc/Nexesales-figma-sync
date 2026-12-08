@@ -81,6 +81,7 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import {
   CARD_TITLE_CLASS,
@@ -433,7 +434,8 @@ export const AllocationPane = forwardRef<
 
   // 列状態（列幅・並び順・ソート）の永続化（→ 02 §7）。
   const destColumnStateProps = useGridColumnState(
-    'paymentAllocate.dest.columnState.v1',
+    // v1→v2：コードと名称を別の列に分けた（〇〇コードの列を追加。UX-199）
+    'paymentAllocate.dest.columnState.v2',
     {
       onGridReady: (event: any) => revealDest.captureApi(event.api),
     }
@@ -693,7 +695,7 @@ export const AllocationPane = forwardRef<
           cellClass: 'cell-right',
           cellStyle: editableAmountStyle,
         },
-        {
+        ...codeNameColumns('一次店コード', {
           // 一次店：全件から選択。選択すると配下でなくなった三次店・販売店をクリアする。
           headerName: '一次店',
           field: 'primaryStore',
@@ -704,11 +706,10 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: PRIMARY_STORE_OPTIONS,
-            placeholder: '一次店を選択',
           },
           onCellValueChanged: handlePrimaryStoreChanged,
-        },
-        {
+        }),
+        ...codeNameColumns('三次店コード', {
           // 三次店：当該行の一次店の配下に絞り込む。選択すると一次店を自動設定する。
           headerName: '三次店',
           field: 'tertiaryStore',
@@ -719,11 +720,10 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: (params: any) => ({
             comboOptions: tertiaryOptionsFor(params.data?.primaryStore ?? ''),
-            placeholder: '三次店を選択',
           }),
           onCellValueChanged: handleTertiaryStoreChanged,
-        },
-        {
+        }),
+        ...codeNameColumns('販売店コード', {
           // 販売店：当該行の一次店・三次店の配下に絞り込む。選択すると一次店・三次店を自動設定する。
           headerName: '販売店',
           field: 'store',
@@ -737,11 +737,10 @@ export const AllocationPane = forwardRef<
               params.data?.primaryStore ?? '',
               params.data?.tertiaryStore ?? ''
             ),
-            placeholder: '販売店を選択',
           }),
           onCellValueChanged: handleStoreChanged,
-        },
-        {
+        }),
+        ...codeNameColumns('費用負担部署コード', {
           // 費用負担部署：当該行の販売店・担当者との組合せが支払として存在するものだけに絞り込む。
           // 選択すると組合せに無い販売店・担当者はクリアし、担当者が一意なら自動設定する。
           headerName: '費用負担部署',
@@ -757,11 +756,10 @@ export const AllocationPane = forwardRef<
               params.data?.staff ?? '',
               src.targetPeriod
             ),
-            placeholder: '費用負担部署を選択',
           }),
           onCellValueChanged: handleDeptChanged,
-        },
-        {
+        }),
+        ...codeNameColumns('営業担当者コード', {
           // 担当者：当該行の販売店・費用負担部署との組合せが支払として存在するものだけに絞り込む。
           // 選択すると費用負担部署が一意に定まり自動設定される。
           headerName: '営業担当者',
@@ -777,10 +775,9 @@ export const AllocationPane = forwardRef<
               params.data?.dept ?? '',
               src.targetPeriod
             ),
-            placeholder: '担当者を選択',
           }),
           onCellValueChanged: handleStaffChanged,
-        },
+        }),
         {
           // 管理区分（コード＝区分値）。名称 mgmtClass から区分値を導出表示。名称＋区分値の2行コンボで選択。
           headerName: '管理区分',
@@ -796,7 +793,6 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: managementClassComboOptions(),
-            placeholder: '管理区分を選択',
           },
           onCellValueChanged: handleMgmtClassChanged,
         },
@@ -813,7 +809,6 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: managementClassComboOptions(),
-            placeholder: '管理区分名称を選択',
           },
           onCellValueChanged: handleMgmtClassChanged,
         },
@@ -836,7 +831,6 @@ export const AllocationPane = forwardRef<
                   isManagementCodeInClass(c, params.data.mgmtClass)
               )
             ),
-            placeholder: '管理コードを選択',
           }),
           onCellValueChanged: handleMgmtCodeChanged,
         },
@@ -863,7 +857,6 @@ export const AllocationPane = forwardRef<
                   isManagementCodeInClass(c, params.data.mgmtClass)
               )
             ),
-            placeholder: '管理コード名称を選択',
           }),
           onCellValueChanged: handleMgmtCodeChanged,
         },
@@ -882,7 +875,6 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: campaignClassComboOptions(),
-            placeholder: '施策区分を選択',
           },
           onCellValueChanged: handleCampaignClassChanged,
         },
@@ -899,7 +891,6 @@ export const AllocationPane = forwardRef<
           ...COMBO_CELL_EDITOR_POPUP,
           cellEditorParams: {
             comboOptions: campaignClassComboOptions(),
-            placeholder: '施策区分名称を選択',
           },
           onCellValueChanged: handleCampaignClassChanged,
         },
@@ -922,7 +913,6 @@ export const AllocationPane = forwardRef<
                   isCampaignCodeInClass(c, params.data.measureClass)
               )
             ),
-            placeholder: '施策コードを選択',
           }),
           onCellValueChanged: handleCampaignCodeChanged,
         },
@@ -950,7 +940,6 @@ export const AllocationPane = forwardRef<
                   isCampaignCodeInClass(c, params.data.measureClass)
               )
             ),
-            placeholder: '施策コード名称を選択',
           }),
           onCellValueChanged: handleCampaignCodeChanged,
         },

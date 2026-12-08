@@ -29,7 +29,6 @@ import {
 } from '@/features/master/distribution-retailer-master/masterOptions';
 import { salesTypeOf } from '@/features/master/distribution-retailer-master/utilsPlanUnit';
 import {
-  CHOICE_PLACEHOLDER,
   type EditPaneSectionProps,
   PaneField,
   editPaneFieldId,
@@ -80,7 +79,6 @@ export function EditPaneKeyFields({
             options={RETAILER_COMBO_OPTIONS}
             value={draft.retailerCode}
             onChange={(v) => onChange({ retailerCode: v })}
-            placeholder={CHOICE_PLACEHOLDER}
           />
         )}
       </PaneField>
@@ -126,7 +124,6 @@ export function EditPaneKeyFields({
             )}
             value={draft.channelCode}
             onChange={(v) => onChange({ channelCode: v })}
-            placeholder={CHOICE_PLACEHOLDER}
           />
         )}
       </PaneField>
@@ -151,7 +148,6 @@ export function EditPaneKeyFields({
             options={TERTIARY_COMBO_OPTIONS}
             value={draft.tertiaryWholesalerCode}
             onChange={(v) => onChange({ tertiaryWholesalerCode: v })}
-            placeholder={CHOICE_PLACEHOLDER}
           />
         )}
       </PaneField>
@@ -193,7 +189,6 @@ export function EditPaneKeyFields({
             options={PRIMARY_COMBO_OPTIONS}
             value={draft.primaryWholesalerCode}
             onChange={(v) => onChange({ primaryWholesalerCode: v })}
-            placeholder={CHOICE_PLACEHOLDER}
           />
         )}
       </PaneField>
@@ -216,7 +211,6 @@ export function EditPaneKeyFields({
             options={tradeRoutes.map((r) => ({ value: r.code, label: r.name }))}
             value={draft.tradeRouteCode}
             onChange={(v) => onChange({ tradeRouteCode: v })}
-            placeholder={CHOICE_PLACEHOLDER}
             searchable={false}
           />
         ) : (

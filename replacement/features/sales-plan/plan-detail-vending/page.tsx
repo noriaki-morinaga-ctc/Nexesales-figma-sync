@@ -28,6 +28,9 @@ import {
   GRID_EMPTY_TEXT,
   useGridColumnState,
   useFitColumnsToGridWidth,
+  useFitGridHeightToRows,
+  viewportGridHeight,
+  autoSizeColumnsWithTwoLineHeaders,
   readSavedColumnState,
   saveGridColumnState,
   GRID_NO_FILTER_COLUMN_TYPES,
@@ -103,6 +106,12 @@ const CELL_CLASS_RULES = {
 // 列構成を変えたら末尾のバージョンを上げる（旧状態だと新列が末尾に回るため）。
 // ※ 初回アクセスの自動列幅調整は「保存済みの列設定が無いこと」を条件に実行するため、
 //   既定の列幅を変えたときもバージョンを上げて旧設定を破棄する。
+// 経費計画の表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部の余白と、カードの見出し・余白）。
+// カードの見出しから表の下端までが画面にちょうど収まる値（UX-203。実測で決めた値）。
+// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
+const EXPENSE_PLAN_GRID_OFFSET_REM = 10;
+// 経費計画の行の数の見積もり（測る前の高さに使う。測った後は表示している行の数で決まる）
+const EXPENSE_PLAN_ROW_COUNT_ESTIMATE = 19;
 const SALES_PLAN_COLUMN_STATE_KEY = 'salesPlanVending.salesPlan.columnState.v8';
 const EXPENSE_PLAN_COLUMN_STATE_KEY =
   'salesPlanVending.expensePlan.columnState.v3';
@@ -154,7 +163,6 @@ const gridOverrideStyles = (prefix: string) => `
   .${prefix} .ag-header-cell-menu-button { display: none !important; }
   /* データ行は themeBalham 本来の表示を継承し、レイアウト（横余白）のみ指定する。 */
   .${prefix} .ag-cell { padding: 0 0.5rem; transition: background-color 0.2s ease; }
-  /* ホバーは手売りと同じく共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
   .${prefix} .ag-cell-left-pinned { background-color: inherit !important; }
   .${prefix} .ag-cell-right { text-align: right; justify-content: flex-end; }
   .${prefix} .ag-cell-left { text-align: left !important; justify-content: flex-start !important; display: flex !important; align-items: center !important; }
@@ -361,6 +369,12 @@ export default function PlanDetailVending() {
   // 既定のレイアウトと同じく、値に合わせて自動調整する（見出しは折り返す → skipHeader）
   const salesPlanFit = useFitColumnsToGridWidth({ skipHeader: true });
   const expensePlanFit = useFitColumnsToGridWidth({ skipHeader: true });
+  // 経費計画の表の高さ：行の数に合わせ（全行を出す）、画面に収まらないときは上の入れ物の maxHeight で止める（UX-203）
+  const expensePlanHeight = useFitGridHeightToRows({
+    rowCount: EXPENSE_PLAN_ROW_COUNT_ESTIMATE,
+    maxRows: Number.MAX_SAFE_INTEGER,
+    minRows: 1,
+  });
   const salesPlanColumnStateProps = useGridColumnState(
     SALES_PLAN_COLUMN_STATE_KEY,
     { autoSize: false, onGridReady: salesPlanFit.onGridReady }
@@ -376,21 +390,21 @@ export default function PlanDetailVending() {
   // ※ リセットは列定義どおりの幅（colDef.width）と表示/非表示に戻すだけで、
   //   自動サイズ調整は行われないため、ここで明示的に掛け直す。
   const applySalesPlanDefaultLayout = useCallback((api: GridApi) => {
-    // 列の幅は値に合わせて自動調整する（skipHeader=true。長い見出しは wrapHeaderText で折り返すため
-    // 見出しの幅は数えない。基準 OS 150%＝幅 1280px でも横幅に入りきるように → UX-062）。
+    // 列の幅は値に合わせて自動調整する（長い見出しは wrapHeaderText で折り返す。基準 OS 150%＝幅 1280px でも
+    // 横幅に入りきるように → UX-062）。見出しが2段に収まる幅を下限にする（縦に折り返さない → UX-204）。
     // 1. 初期非表示列も一時的に表示して自動調整する（後から再表示したときの幅を確保しておくため）。
     api.applyColumnState({
       state: salesPlanHiddenColsState(false),
       applyOrder: false,
     });
-    api.autoSizeAllColumns(true);
+    autoSizeColumnsWithTwoLineHeaders(api);
     // 2. 初期非表示列を隠す（＝列定義の hide: true と同じ状態に戻す）
     api.applyColumnState({
       state: salesPlanHiddenColsState(true),
       applyOrder: false,
     });
     // 3. 非表示を反映した状態で再度自動調整する（可視列だけが対象。非表示列は 1. の幅が保持される）。
-    api.autoSizeAllColumns(true);
+    autoSizeColumnsWithTwoLineHeaders(api);
     // 確定した既定の列設定を保存する。以降はこれを起点に、
     // ユーザーの列幅変更・列の表示/非表示が引き継がれる。
     saveGridColumnState(SALES_PLAN_COLUMN_STATE_KEY, api);
@@ -398,7 +412,7 @@ export default function PlanDetailVending() {
 
   // 経費計画グリッドの既定レイアウト（初期非表示列は無いため自動調整のみ）。
   const applyExpensePlanDefaultLayout = useCallback((api: GridApi) => {
-    api.autoSizeAllColumns(true);
+    autoSizeColumnsWithTwoLineHeaders(api);
     saveGridColumnState(EXPENSE_PLAN_COLUMN_STATE_KEY, api);
   }, []);
 
@@ -2285,7 +2299,7 @@ export default function PlanDetailVending() {
                     if (!e.visible || !e.columns?.length) return;
                     const shownCols = e.columns;
                     setTimeout(() => {
-                      e.api.autoSizeColumns(shownCols, false);
+                      autoSizeColumnsWithTwoLineHeaders(e.api, shownCols);
                       saveGridColumnState(SALES_PLAN_COLUMN_STATE_KEY, e.api);
                     }, 0);
                   }}
@@ -2348,11 +2362,18 @@ export default function PlanDetailVending() {
             }
           >
             <div className="p-2">
-              {/* 経費計画グリッド。行数が固定（経費項目＋データ種の区切り行）のため、
-                  AG Grid 公式の domLayout="autoHeight" でグリッドの内容高さに合わせ、
-                  カード下部に余白が出ないようにする（高さは指定しない）。 */}
+              {/* 経費計画グリッド。行数が固定（経費項目＋データ種の区切り行）のため、高さは行の数に合わせ、
+                  カード全体（見出し〜表の下端）が画面に収まらないときだけ画面に収まる高さで止めて、表の中で縦にスクロールする
+                  （useFitGridHeightToRows＋viewportGridHeight。UX-203。JS で決める値のため inline style）。 */}
               {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
-              <div className="expense-plan-grid w-full">
+              <div
+                ref={expensePlanHeight.containerRef}
+                className="expense-plan-grid w-full"
+                style={{
+                  ...expensePlanHeight.containerStyle,
+                  maxHeight: viewportGridHeight(EXPENSE_PLAN_GRID_OFFSET_REM),
+                }}
+              >
                 <style>{`
                   ${gridOverrideStyles('expense-plan-grid')}
                   /* 経費項目の字下げは列定義の cellStyle（utilsExpensePlanColumns）で、
@@ -2407,8 +2428,8 @@ export default function PlanDetailVending() {
                   getRowId={getPlanRowId}
                   // 列は見出しをドラッグして入れ替えられる（計画・支払の明細で同じ → 02 §7「列の入れ替え」・UX-086）
                   stopEditingWhenCellsLoseFocus={true}
-                  // カードの高さをグリッドの内容高さに合わせる（行数固定のため）
-                  domLayout="autoHeight"
+                  // 高さは行の数に合わせ、画面に収まらないときは表の中でスクロールする（上の入れ物）
+                  {...expensePlanHeight.gridProps}
                   tooltipShowDelay={300}
                   tooltipHideDelay={10000}
                   // 数式ガイドはシングルクリックのまま維持（ガイドON時のみ動作）。
@@ -2427,7 +2448,7 @@ export default function PlanDetailVending() {
                     if (!e.visible || !e.columns?.length) return;
                     const shownCols = e.columns;
                     setTimeout(() => {
-                      e.api.autoSizeColumns(shownCols, false);
+                      autoSizeColumnsWithTwoLineHeaders(e.api, shownCols);
                       saveGridColumnState(EXPENSE_PLAN_COLUMN_STATE_KEY, e.api);
                     }, 0);
                   }}

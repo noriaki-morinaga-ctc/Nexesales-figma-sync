@@ -16,6 +16,7 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  withRequiredHeader,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -65,7 +66,6 @@ import {
 import {
   buildEdiMarkerColumn,
   ediPriceCellStyle,
-  isEdiPriceRedFill,
   planPriceEdiTooltip,
   withAddedRowRequired,
   withEdiPriceDiffFill,
@@ -85,6 +85,8 @@ interface DetailColumnDeps {
 const isPlanRowEditable = (params: any): boolean =>
   !params.data?._isHeader && !params.node?.rowPinned;
 
+// 表の必須の列（サマリ商品・商品区分・販促区分）は withRequiredHeader で見出しの末尾に赤字の「※」
+//（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
 export const buildDetailColumnDefs = ({
   formulaHL,
   isCellChanged,
@@ -198,7 +200,7 @@ export const buildDetailColumnDefs = ({
 
   const columnDefs: (ColDef | ColGroupDef)[] = [
     // 行頭マーカー：実販EDIの突合の状態（自動・手動・追加）と追加の行のドラッグハンドル（補足8-7）。
-    // 左端の列のため、コピー由来カラーバーもこの列に付ける。
+    // 左端の列のため、コピー由来カラーバーとその凡例（見出しのツールチップ）もこの列に付ける。
     buildEdiMarkerColumn(whiteCellStyle),
     {
       headerName: 'メタブランド',
@@ -221,7 +223,7 @@ export const buildDetailColumnDefs = ({
       filter: true,
       headerTooltip: '容器容量G[自動表示]サマリ商品に紐づく容器容量Gを取得表示',
     },
-    {
+    withRequiredHeader({
       // 定番商品=グレー（一般卸メッシュを使用）、新商品/特殊/ギフト=黄（セレクトボックス）
       headerName: 'サマリ商品',
       field: 'summaryProduct',
@@ -234,7 +236,6 @@ export const buildDetailColumnDefs = ({
       cellEditorParams: {
         // 明細追加フォームと同一の共通マスタ（サマリ商品名）から選択肢を生成
         comboOptions: summaryProductComboOptions(SUMMARY_PRODUCT_VALUES),
-        placeholder: 'サマリ商品名を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
@@ -269,7 +270,7 @@ export const buildDetailColumnDefs = ({
         syncState: syncRowBySection,
         rowIdOf: linkedRowKeyOf(['plan', 'planPrice', 'price', 'margin']),
       }),
-    },
+    }),
     // コード値・区分値の列（PJルール：名称と別列で保持。既定は非表示で列メニューから表示できる）
     codeColumns.metaBrandCode,
     codeColumns.containerCapacityCode,
@@ -307,7 +308,7 @@ export const buildDetailColumnDefs = ({
       },
     },
     codeColumns.productCategoryCode,
-    {
+    withRequiredHeader({
       headerName: '商品区分',
       field: 'productCategory',
       width: 88,
@@ -323,7 +324,6 @@ export const buildDetailColumnDefs = ({
           value,
           label: value,
         })),
-        placeholder: '商品区分を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,
@@ -335,9 +335,9 @@ export const buildDetailColumnDefs = ({
         if (params.newValue === params.oldValue) return;
         params.context.changeProductCategory(params.data, params.newValue);
       },
-    },
+    }),
     codeColumns.promotionCode,
-    {
+    withRequiredHeader({
       // 販促区分：特殊商品・ギフトは区分名で固定のため非活性（グレー・編集不可）、他区分は活性（黄）。
       headerName: '販促区分',
       field: 'promotion',
@@ -358,7 +358,6 @@ export const buildDetailColumnDefs = ({
           comboOptions: promotionComboOptions(
             cat === '特殊商品' ? ['特殊商品'] : getPromotionLabels(cat)
           ),
-          placeholder: '販促区分を選択',
         };
       },
       // 特殊商品は選択肢データが無いため「特殊商品」を表示（それ以外は入力値）
@@ -378,7 +377,7 @@ export const buildDetailColumnDefs = ({
           params.context.updateGiftProduct(updatedData);
         }
       },
-    },
+    }),
     {
       // ギフトは上旬/中旬/下旬の3行1セット。販売期間は全区分で非活性（グレー・自動表示）。
       // セル結合対象外（行ごとに表示）。
@@ -568,11 +567,6 @@ export const buildDetailColumnDefs = ({
           cellClass: 'cell-right',
           // 反映済み＝薄い緑／計画納価が空欄（追加の行）＝赤の塗り（補足8-7 図1-1・1-2）
           cellStyle: ediPriceCellStyle(whiteCellStyle),
-          // 行ホバー中は共通の薄いブルーになり白の文字が読めないため、文字を赤にする（DetailTable の <style>）
-          cellClassRules: {
-            'cell-edi-mismatch': (params: any) =>
-              !params.node?.rowPinned && isEdiPriceRedFill(params.data),
-          },
           // 合計行は単価のため集計せず空欄（ediPriceValue 側で '' を返す）。
           valueGetter: (params: any) => ediPriceValue(params),
           // 納価-EDI反映＝小数第2位。合計行は空欄。

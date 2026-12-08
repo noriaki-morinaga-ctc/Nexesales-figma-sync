@@ -60,6 +60,9 @@ export function setupAgGrid(): void {
     // セルにマウスを乗せるとコピーのボタンを出す（→ grid/CellHoverCopy・UX-137）。画面で onCellMouseOver／
     // onCellMouseOut／onCellSelectionChanged を渡すときは、その中で cellHoverCopyHandlers の同じ名前の関数も呼ぶ（渡すとこれが効かない）
     ...cellHoverCopyHandlers,
+    // マウスの移動に付いてくる行のハイライト（行ホバー）を付けない（公式。UI/UX分科会 第3回 決定20・UI/UX UX-196）。
+    // マウスの位置を示すだけで役に立たず、クリックしたセルの枠と2つあるように見えるため。クリックしたセルの枠はそのまま
+    suppressRowHoverHighlight: true,
     // 列フィルタの種類を値の型で決める（数値・日付は専用フィルタ、文字は選択式。→ grid/gridCommon）
     dataTypeDefinitions: GRID_DATA_TYPE_DEFINITIONS,
     columnTypes: GRID_COLUMN_TYPES,
@@ -72,9 +75,10 @@ export function setupAgGrid(): void {
     // 列幅で省略されたときだけツールチップを出す（画面設計標準 4.2 ⑥）。
     // 計算式をツールチップで見せるグリッドは、画面側で tooltipShowMode="standard" にする
     tooltipShowMode: 'whenTruncated',
-    // 列幅の自動調整で測った幅に足す余白（AG Grid の既定は 20px）。半角1文字分（約6px）狭くして 14px にする
-    //（UI/UX UX-145。計画一覧のコメント #14「自動調整をもう半角くらい狭く」→ 02 §7「列状態の永続化」）。画面で渡さない
-    autoSizePadding: 14,
+    // 列幅の自動調整で測った幅に足す余白（AG Grid の既定は 20px）。0 にして値にぴったり合わせる。
+    // 測る幅はセルを複製したもので、セルの左右の余白（テーマの cellHorizontalPadding）を含むため、文字は切れない
+    //（→ 02 §7「列状態の永続化」）。画面で渡さない
+    autoSizePadding: 0,
     // 自動調整で決まった列幅（列の標準幅）を覚える。表内のプルダウンの選択肢の幅に使う（→ grid/columnStandardWidth・UX-124）。
     // 画面で onColumnResized を渡すとこれは効かないため、その画面でも recordAutoSizedColumnWidths を呼ぶ
     onColumnResized: recordAutoSizedColumnWidths,

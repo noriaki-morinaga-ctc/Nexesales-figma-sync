@@ -164,7 +164,6 @@ export function TradeSystemPeriodRow({
                 tradeSystem: v as TradeSystemPeriodDraft['tradeSystem'],
               })
             }
-            placeholder="選択してください"
             searchable={false}
           />
         )}

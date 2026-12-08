@@ -29,9 +29,10 @@ import { viewportGridHeight } from '@/components/grid';
 import { BASIC_INFO_BODY_CLASS } from '@/styles/commonStyles';
 
 // 請求EDI明細（画面のいちばん下の表）の高さで画面の縦幅から引く分（rem。アプリのヘッダー・
-// 画面下部のボタンの列・カードの下の余白）。最下部までスクロールした状態で、表が画面に
-// ちょうど収まる値（UX-099。実測で決めた値）。
-const DETAIL_GRID_OFFSET_REM = 9.5;
+// 画面下部のボタンの列・カードの下の余白）。カードの見出しから表の横スクロールバーまでが画面に
+// ちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203。実測で決めた値）。
+// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
+const DETAIL_GRID_OFFSET_REM = 9.75;
 
 export default function BillingEdiDetail() {
   const navigate = useAppNavigation();

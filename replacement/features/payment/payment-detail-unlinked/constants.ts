@@ -18,7 +18,7 @@ export const QUOTE_TARGET_MONTH_TO = QUOTE_TARGET_MONTH_FROM;
 
 // 本画面の設定（列状態の保存キー・データ元の既定・当月の支払No・案内文）
 export const QUOTE_SELECTION_CONFIG: QuoteSelectionConfig = {
-  columnStateKey: '支払詳細C紐づけなし.引用明細選択.columnState.v3',
+  columnStateKey: '支払詳細C紐づけなし.引用明細選択.columnState.v4',
   defaultDataSource: null,
   currentPaymentNo: 'C2400NTO5',
   guidanceNote:

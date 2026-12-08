@@ -71,7 +71,6 @@ export function UploadCard<T extends string>({
             options={targetOptions}
             value={uploadTarget}
             onChange={(value) => onUploadTargetChange(value as T)}
-            placeholder="選択してください"
             searchable={false}
           />
         </FormField>
@@ -107,7 +106,7 @@ export function UploadCard<T extends string>({
         )}
 
         {/* アップロードボタン */}
-        <div className="pt-1 flex flex-col items-end gap-1">
+        <div className="flex justify-end pt-1">
           <button
             type="button"
             onClick={onUploadClick}
@@ -117,9 +116,6 @@ export function UploadCard<T extends string>({
             <Upload className="h-4 w-4" aria-hidden="true" />
             アップロード
           </button>
-          <p className="text-xs text-gray-500">
-            処理状況は右側の履歴で確認してください
-          </p>
         </div>
       </div>
     </section>

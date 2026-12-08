@@ -3,17 +3,16 @@
 // ・タイトル行の左（titleActions）：表示の切替（商品区分 ｜ 反映済を除く・不採用を除く）
 // ・タイトル行の右（headerActions）：販売計画(コピー元)（カード全体への操作）
 // ・本文の先頭：その表に対する条件（対象期間）を、販売計画(集計)と同じ灰色の帯に置く。
-// ・表のすぐ上の行の右：凡例 ｜ ＋明細追加（右端）（UI/UX UX-135）
+// ・表のすぐ上の行の右：＋明細追加（右端）（UI/UX UX-135）。凡例は左端の列の見出しのツールチップ（UX-190）
 import type { ReactNode } from 'react';
 import { FileSearch } from 'lucide-react';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { CopySourceLegend } from '@/components/grid';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   SegmentToggle,
   type SegmentToggleOption,
 } from '@/components/shared/common/SegmentToggle';
-import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   BUTTON_BASE,
   BUTTON_STYLES,
@@ -115,17 +114,15 @@ export function SimulationDetailCard({
     >
       <div className="p-4">
         {/* 表のすぐ上の1行：左に条件の帯（対象期間。詳細の対象期間で、集計の対象期間とは連動しない）、
-            右に 凡例 ｜ ＋明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135。ユーザー指示で1行にまとめた） */}
+            右に ＋明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135。ユーザー指示で1行にまとめた） */}
         <div className="flex items-center gap-2 pb-3">
           <div className={`flex ${CONDITION_BAR_CLASS}`}>
             <div className="flex items-center px-3">{period}</div>
           </div>
-          {/* 行の追加経路（コピー由来）を示すカラーバー凡例。ここから右寄せ */}
-          <CopySourceLegend className="ml-auto" />
-          <HeaderDivider />
+          {/* 行の追加経路（コピー由来）を示すカラーバーの凡例は、対象年月の列の見出しのツールチップで出す（UX-190）。ここから右寄せ */}
           <button
             onClick={onAddRow}
-            className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
+            className={`ml-auto ${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
             aria-label="＋明細追加"
           >
             ＋明細追加

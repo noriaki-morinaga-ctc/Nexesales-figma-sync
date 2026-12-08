@@ -154,7 +154,6 @@ export function BranchNumberPane({
       open={open}
       onClose={onClose}
       title="枝番 登録・変更"
-      description="枝番の登録と、名称の変更を行います"
       initialWidth={36}
       dirty={edit !== null && edit.name !== edit.initialName}
     >
@@ -193,8 +192,8 @@ export function BranchNumberPane({
                 htmlFor={`${PANE_ID_PREFIX}-new-name`}
                 className={`${FORM_LABEL_CLASS} whitespace-nowrap`}
               >
-                枝番
                 <RequiredBadge />
+                枝番
               </label>
               {renderNameInput(`${PANE_ID_PREFIX}-new-name`)}
             </div>

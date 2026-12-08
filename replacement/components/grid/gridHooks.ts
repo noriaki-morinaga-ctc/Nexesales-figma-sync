@@ -8,6 +8,7 @@ import type { CellClassRules, ColumnState } from 'ag-grid-community';
 import { readStoredJson, writeStoredJson } from '@/utils/common/browserStorage';
 import { recordAutoSizedColumnWidths } from './columnStandardWidth';
 import { cellHoverCopyHandlers } from './CellHoverCopy';
+import { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
 
 // ─────────────────────────────────────────────────────────────────────────
 // useChangedCells：編集セルの「変更ハイライト（黄）」共通仕様の中核フック（→ 02 §7.2）。
@@ -145,8 +146,8 @@ export function withMissingColumnsInDefOrder(
 interface UseGridColumnStateOptions {
   // 保存済み状態が無い初回のみ内容フィット（autoSize）する。不要な画面は false。
   autoSize?: boolean;
-  // 自動調整で見出しの文字を見ない（値に合わせ、見出しは GRID_WRAP_HEADER_COL_DEF で折り返す。
-  // 公式 autoSizeStrategy の skipHeader。UI/UX UX-163 → 02 §7「見出しの高さ」）
+  // 見出しを折り返す表（GRID_WRAP_HEADER_COL_DEF）の初回の自動調整：値に合わせ、見出しが2段に収まる幅を
+  // 下限にする（autoSizeColumnsWithTwoLineHeaders。UI/UX UX-163・UX-204 → 02 §7「見出しの折り返しと列の幅」）
   autoSizeSkipHeader?: boolean;
   // 画面独自の onGridReady があれば渡す（復元処理の後に連結実行される）。
   onGridReady?: (event: any) => void;
@@ -191,6 +192,20 @@ export function useGridColumnState(
             applyOrder: true,
           });
         }
+        // 見出しを折り返す表の初回の自動調整：値に合わせ、見出しが2段に収まる幅を下限にする
+        //（公式 autoSizeStrategy の skipHeader では見出しが縦に折り返されるため → UX-204）
+        if (autoSize && autoSizeSkipHeader && !savedColumnState) {
+          const runAutoSize = () =>
+            setTimeout(() => {
+              if (event.api.isDestroyed()) return;
+              autoSizeColumnsWithTwoLineHeaders(event.api);
+              saveColumnState(event.api);
+            }, 0);
+          // 行を最初から渡す表は、onGridReady の前に最初の行の描画（firstDataRendered）が済んでいることがあるため、
+          // 行があればその場で、無ければ最初の行の描画を待って調整する（UX-207）
+          if (event.api.getDisplayedRowCount() > 0) runAutoSize();
+          else event.api.addEventListener('firstDataRendered', runAutoSize);
+        }
         // 画面独自の onGridReady を後続実行
         onGridReady?.(event);
       },
@@ -209,12 +224,10 @@ export function useGridColumnState(
       onColumnVisible: (event: any) => saveColumnState(event.api),
       // 保存済み状態が無い場合のみ初期表示時に自動列幅調整（公式：autoSizeStrategy）。
       // 保存済みがある場合はその列幅を優先するため自動調整を無効化する。
+      // 見出しを折り返す表（autoSizeSkipHeader）は onGridReady の中で自動調整する（上）。
       autoSizeStrategy:
-        autoSize && !hasSavedStateOnMount
-          ? ({
-              type: 'fitCellContents',
-              skipHeader: autoSizeSkipHeader,
-            } as const)
+        autoSize && !autoSizeSkipHeader && !hasSavedStateOnMount
+          ? ({ type: 'fitCellContents' } as const)
           : undefined,
     }),
     [

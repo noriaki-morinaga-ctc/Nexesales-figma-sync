@@ -971,7 +971,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // Undo履歴を維持するため props の参照を安定させる（→ 02 §7.1）
     const gridColumnDefs = useMemo(
-      () => withHeaderTooltips(columnDefs),
+      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+      () => withHeaderTooltips(columnDefs, ['企画', '確度', '企画名']),
       [columnDefs]
     );
     const gridDefaultColDef = useMemo<ColDef>(
@@ -1187,7 +1188,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           };
         }
 
-        // 通常の行は背景色を設定せず、CSSのホバー効果を優先
+        // 通常の行は背景色を設定しない
         return {};
       }, [])
     );
@@ -1235,14 +1236,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           }
         >
           {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-            減算値 11.25rem = ヘッダ・フッタ・カード下余白の固定高。最下部までスクロールした
-            状態でグリッド本体が画面高にちょうど収まる値（カード見出し・ツールバーは
-            スクロールアウトしてよい方針）。 */}
+            減算値 15.75rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
+            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
           <div
             ref={gridContainerRef}
             className="sales-detail-grid"
             style={{
-              height: viewportGridHeight(11.25),
+              height: viewportGridHeight(15.75),
               minHeight: '25rem',
               width: '100%',
             }}
@@ -1275,19 +1275,12 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                     .sales-detail-grid .ag-cell.gift-actions-bottom {
                       border-bottom: 1px solid var(--grid-grid-line) !important;
                     }
-                    /* ホバーは共通（grid.css）の上下の青い線と左端の青い帯。背景は塗らない（UX-117） */
-                    /* マイナス値の赤字表示を維持（ホバー時も） */
+                    /* マイナス値の赤字表示を維持 */
                     .sales-detail-grid .ag-cell[style*="color: rgb(220, 38, 38)"] {
-                      color: var(--grid-decrease-text) !important;
-                    }
-                    .sales-detail-grid .ag-row-hover:not(.ag-full-width-row):not(.ag-row-pinned) .ag-cell[style*="color: rgb(220, 38, 38)"] {
                       color: var(--grid-decrease-text) !important;
                     }
                     .sales-detail-grid .ag-row-pinned-top {
                       border-top: 2px solid var(--grid-pinned-row-border);
-                    }
-                    .sales-detail-grid .ag-row-pinned-top .ag-cell:hover {
-                      background-color: var(--grid-total) !important; /* 合計行（薄青）はホバーエフェクトを維持 */
                     }
                     /* 編集中のセルはクリーム色を強調 */
                     .sales-detail-grid .ag-cell-inline-editing[style*="background-color: rgb(255, 255, 255)"] {

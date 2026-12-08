@@ -72,13 +72,8 @@ export default function MarketingFileUpload({
     // 画面が低いときは右ペインのグリッドを潰さず <main> 全体を縦スクロールさせる。
     <div className="min-w-300 h-full min-h-160 flex flex-col">
       <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
-        {/* 画面名はヘッダー（システム名の右）に表示し、本文には説明だけを置く */}
+        {/* 画面名はヘッダー（システム名の右）に表示する。画面の説明文は出さない（→ UI/UX分科会 第3回 決定16・UX-191） */}
         <ScreenTitle title="ファイルアップロード画面" />
-        <div className="px-3 py-1.5 mb-1 shrink-0">
-          <span className="text-xs text-gray-600">
-            自販機関連データの登録・取得・結果確認を行います
-          </span>
-        </div>
 
         {/* 2ペイン */}
         <div className="flex-1 min-h-0 grid grid-cols-[37.5rem_minmax(0,1fr)] gap-3">
@@ -148,7 +143,6 @@ export default function MarketingFileUpload({
                     options={u.storeCandidates.retailerOptions}
                     value={u.storeFilter.retailer}
                     onChange={u.handleRetailerChange}
-                    placeholder="コード または 名称で検索..."
                     clearable
                   />
                 </FormField>
@@ -161,7 +155,6 @@ export default function MarketingFileUpload({
                     options={u.storeCandidates.tertiaryStoreOptions}
                     value={u.storeFilter.tertiaryStore}
                     onChange={u.handleTertiaryStoreChange}
-                    placeholder="コード または 名称で検索..."
                     clearable
                   />
                 </FormField>
@@ -174,7 +167,6 @@ export default function MarketingFileUpload({
                     options={u.storeCandidates.primaryStoreOptions}
                     value={u.storeFilter.primaryStore}
                     onChange={u.handlePrimaryStoreChange}
-                    placeholder="コード または 名称で検索..."
                     clearable
                   />
                 </FormField>
@@ -195,7 +187,6 @@ export default function MarketingFileUpload({
                   onChange={(value) =>
                     u.handleDownloadTargetChange(value as UploadTargetType)
                   }
-                  placeholder="選択してください"
                   searchable={false}
                 />
               </FormField>

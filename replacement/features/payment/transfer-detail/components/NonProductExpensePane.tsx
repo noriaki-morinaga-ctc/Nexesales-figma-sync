@@ -52,6 +52,7 @@ import {
   splitNoCellClassRules,
   splitGroupRowClassRules,
   redrawSplitRows,
+  codeNameColumns,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
@@ -905,8 +906,8 @@ const applyExpenseFormulas = (api: any): ExpenseSummary => {
 };
 
 // 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・カードの下の余白）。
-// 最下部までスクロールした状態で、表が画面にちょうど収まる値（UX-099。実測で決めた値）。
-const TRANSFER_GRID_OFFSET_REM = 10.25;
+// カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UX-203。実測で決めた値）。
+const TRANSFER_GRID_OFFSET_REM = 17.75;
 
 export const NonProductExpensePane = forwardRef<
   NonProductExpensePaneHandle,
@@ -1203,7 +1204,7 @@ export const NonProductExpensePane = forwardRef<
   const reveal = useRevealNewRows();
 
   const gridColumnStateProps = useGridColumnState(
-    'allocateDetail.expense.columnState.v7',
+    'allocateDetail.expense.columnState.v8',
     {
       onGridReady: (event: any) => {
         gridApiRef.current = event.api;
@@ -1494,7 +1495,7 @@ export const NonProductExpensePane = forwardRef<
     // 商流は 販売店 → 三次店 → 一次店 の順（検印済み明細のグリッドと同じ並び）。
     // 列の並び・関係・候補は費用振替の「振替先明細」に合わせる。
     const branchCols: ColDef[] = [
-      {
+      ...codeNameColumns('販売店コード', {
         // 販売店：当該行の一次店・三次店の配下に絞り込む。選択すると一次店・三次店を自動設定する。
         headerName: '販売店',
         colId: 'store',
@@ -1510,11 +1511,10 @@ export const NonProductExpensePane = forwardRef<
             String(p.data?.splitPrimaryStore ?? ''),
             String(p.data?.splitTertiaryStore ?? '')
           ),
-          placeholder: '販売店を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('store'),
-      },
-      {
+      }),
+      ...codeNameColumns('三次店コード', {
         // 三次店：当該行の一次店の配下に絞り込む。選択すると一次店を自動設定する。
         headerName: '三次店',
         colId: 'tertiaryStore',
@@ -1529,11 +1529,10 @@ export const NonProductExpensePane = forwardRef<
           comboOptions: tertiaryOptionsFor(
             String(p.data?.splitPrimaryStore ?? '')
           ),
-          placeholder: '三次店を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('tertiaryStore'),
-      },
-      {
+      }),
+      ...codeNameColumns('一次店コード', {
         // 一次店：全件から選択。選択すると配下でなくなった三次店・販売店をクリアする。
         headerName: '一次店',
         colId: 'primaryStore',
@@ -1546,11 +1545,10 @@ export const NonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: PRIMARY_STORE_OPTIONS,
-          placeholder: '一次店を選択',
         },
         onCellValueChanged: handleStoreOrgCascade('primaryStore'),
-      },
-      {
+      }),
+      ...codeNameColumns('費用負担部署コード', {
         // 費用負担部署：当該行の販売店・担当者との組合せが支払として存在するものだけに絞り込む。
         headerName: '費用負担部署',
         colId: 'dept',
@@ -1567,11 +1565,10 @@ export const NonProductExpensePane = forwardRef<
             String(p.data?.splitStaff ?? ''),
             basicInfoRef.current?.targetMonth ?? ''
           ),
-          placeholder: '費用負担部署を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('dept'),
-      },
-      {
+      }),
+      ...codeNameColumns('営業担当者コード', {
         // 担当者：当該行の販売店・費用負担部署との組合せが支払として存在するものだけに絞り込む。
         headerName: '営業担当者',
         colId: 'staff',
@@ -1588,10 +1585,9 @@ export const NonProductExpensePane = forwardRef<
             String(p.data?.splitDept ?? ''),
             basicInfoRef.current?.targetMonth ?? ''
           ),
-          placeholder: '担当者を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('staff'),
-      },
+      }),
       {
         // 管理区分（コード＝区分値）。行は名称（mgmtClassName）とコード（mgmtClass）を持ち、
         // 名称＋区分値の2行コンボで選択する（表示はコード）。
@@ -1609,7 +1605,6 @@ export const NonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
-          placeholder: '管理区分を選択',
         },
         onCellValueChanged: refreshRow,
       },
@@ -1629,7 +1624,6 @@ export const NonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
-          placeholder: '管理区分名称を選択',
         },
         onCellValueChanged: refreshRow,
       },
@@ -1656,7 +1650,6 @@ export const NonProductExpensePane = forwardRef<
                 isManagementCodeInClass(c, p.data.mgmtClassName)
             )
           ),
-          placeholder: '管理コードを選択',
         }),
         onCellValueChanged: refreshRow,
       },
@@ -1682,7 +1675,6 @@ export const NonProductExpensePane = forwardRef<
                 isManagementCodeInClass(c, p.data.mgmtClassName)
             )
           ),
-          placeholder: '管理コード名称を選択',
         }),
         onCellValueChanged: refreshRow,
       },
@@ -1705,7 +1697,6 @@ export const NonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
-          placeholder: '施策区分を選択',
         },
         onCellValueChanged: refreshRow,
       },
@@ -1725,7 +1716,6 @@ export const NonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
-          placeholder: '施策区分名称を選択',
         },
         onCellValueChanged: refreshRow,
       },
@@ -1752,7 +1742,6 @@ export const NonProductExpensePane = forwardRef<
                 isCampaignCodeInClass(c, p.data.measureClass)
             )
           ),
-          placeholder: '施策コードを選択',
         }),
         onCellValueChanged: refreshRow,
       },
@@ -1778,7 +1767,6 @@ export const NonProductExpensePane = forwardRef<
                 isCampaignCodeInClass(c, p.data.measureClass)
             )
           ),
-          placeholder: '施策コード名称を選択',
         }),
         onCellValueChanged: refreshRow,
       },
@@ -2092,7 +2080,7 @@ export const NonProductExpensePane = forwardRef<
         </div>
 
         {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            最下部までスクロールした状態で表が画面（ヘッダーとボタンの列のあいだ）にちょうど収まる高さ。
+            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。
             下ペインを開いている間はペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない */}
         <div
           className="expense-grid"

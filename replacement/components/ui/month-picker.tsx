@@ -43,8 +43,8 @@ export function MonthPicker({
   const monthNum = toComparable(value);
   const hasValue = monthNum != null;
   const selectedMonth = monthNum ?? 1;
-  // 表示ラベル：必須なら常に月を表示（未選択時は既定1月）、任意で未選択なら placeholder
-  const triggerLabel = hasValue || required ? `${selectedMonth}月` : '月を選択';
+  // 表示ラベル：必須なら常に月を表示（未選択時は既定1月）、任意で未選択なら空欄（プレースホルダーは出さない → UX-192）
+  const triggerLabel = hasValue || required ? `${selectedMonth}月` : '';
 
   // 選択可能範囲（min/max）の判定
   const minVal = toComparable(min);

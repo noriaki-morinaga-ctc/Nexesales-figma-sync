@@ -16,6 +16,8 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  withLegendHeader,
+  copySourceLegendItems,
 } from '@/components/grid';
 import { DeltaCell } from '@/components/ui/delta-cell';
 import {
@@ -274,22 +276,27 @@ export const buildDetailColumnDefs = ({
   const codeColumns = planDetailCodeColumns(whiteCellStyle);
 
   const columnDefs: (ColDef | ColGroupDef)[] = [
-    {
-      headerName: '対象年月',
-      field: 'targetMonth',
-      ...GRID_MONTH_TEXT_FILTER,
-      width: 104,
-      cellClass: 'ag-cell-left',
-      // 自動表示の白背景に、行の追加経路を示すカラーバー（左罫線）を合成
-      cellStyle: (params: any) => ({
-        ...(whiteCellStyle(params) || {}),
-        ...copySourceLeftBorder(params.data?._copySource),
-      }),
-      // 合計行は対象年月＋企画（先頭の列）を結合して「合計」と表示
-      colSpan: (params: any) => (params.node?.rowPinned ? 2 : 1),
-      // 編集不可（自動表示）。読み取り専用のため editor 設定は持たない。
-      editable: false,
-    },
+    // 凡例（左端の帯＝販売計画(コピー元)・明細コピー・新規追加）は帯を描く左端の列の見出しのツールチップで出す
+    //（UI/UX分科会 第3回 決定15・UX-190）
+    withLegendHeader<ColDef>(
+      {
+        headerName: '対象年月',
+        field: 'targetMonth',
+        ...GRID_MONTH_TEXT_FILTER,
+        width: 104,
+        cellClass: 'ag-cell-left',
+        // 自動表示の白背景に、行の追加経路を示すカラーバー（左罫線）を合成
+        cellStyle: (params: any) => ({
+          ...(whiteCellStyle(params) || {}),
+          ...copySourceLeftBorder(params.data?._copySource),
+        }),
+        // 合計行は対象年月＋企画（先頭の列）を結合して「合計」と表示
+        colSpan: (params: any) => (params.node?.rowPinned ? 2 : 1),
+        // 編集不可（自動表示）。読み取り専用のため editor 設定は持たない。
+        editable: false,
+      },
+      copySourceLegendItems()
+    ),
     {
       headerName: '企画',
       field: 'campaign',
@@ -400,7 +407,6 @@ export const buildDetailColumnDefs = ({
           value,
           label: value,
         })),
-        placeholder: '商品区分を選択',
       },
       ...COMBO_CELL_EDITOR_POPUP,
       filter: true,

@@ -1,6 +1,4 @@
 // グリッド共通の小さな表示コンポーネント群。
-// - CopySourceLegend：コピー由来カラーバーの凡例
-// - CellColorLegend：セル背景色の凡例
 // - GridDisplayedRowsStatusPanel：件数表示用の共通カスタムステータスパネル（非表示の列・列選択も出す）
 // - HiddenColumnsNotice：非表示の列の数と「列選択」（件数表示の無い表はカードの見出しの行に置く）
 // - RowActionMenu：明細グリッド右端の操作列（三点リーダー）
@@ -18,126 +16,19 @@ import {
   DropdownMenuContent,
 } from '@/components/ui/dropdown-menu';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
-import { COPY_SOURCE_COLORS } from '@/styles/gridStyles';
 
-// コピー由来カラーバーの凡例。明細グリッドのタイトル付近に配置し、
-// 左端の色帯（青＝コピー元ペイン／緑＝行コピー／橙＝新規追加）の意味を示す。
-// showNew=false で「新規追加」凡例を省略できる（新規行に帯を付けない画面向け）。
-interface CopySourceLegendProps {
-  // コピー元ペイン（青）の凡例を表示するか（既定: 表示）。
-  // 参照ペインを持たない画面（販売計画(詳細)の量販/卸）では false にする。
-  showReference?: boolean;
-  // コピー元ペイン（青）の凡例ラベル。画面のコピー元ボタン文言に合わせる。
-  referenceLabel?: string;
-  // 行コピー（緑）の凡例ラベル。グリッドのコピーアイコンで複製した行を示す。
-  detailLabel?: string;
-  // 新規追加（オレンジ）の凡例を表示するか（既定: 表示）
-  showNew?: boolean;
-  // 追加クラス（余白調整など）
-  className?: string;
-}
-
-interface LegendItemProps {
-  color: string;
-  label: string;
-}
-
-// 1項目（色帯＋ラベル）
-function LegendItem({ color, label }: LegendItemProps) {
-  return (
-    <span className="flex items-center gap-1 whitespace-nowrap">
-      <span
-        className="inline-block h-3.5 w-1 rounded-sm"
-        style={{ backgroundColor: color }}
-        aria-hidden="true"
-      />
-      <span>{label}</span>
-    </span>
-  );
-}
-
-export function CopySourceLegend({
-  showReference = true,
-  referenceLabel = '販売計画(コピー元)',
-  detailLabel = '明細コピー',
-  showNew = true,
-  className = '',
-}: CopySourceLegendProps) {
-  return (
-    <div
-      className={`flex items-center gap-3 text-sm text-gray-600 ${className}`}
-    >
-      {showReference && (
-        <LegendItem
-          color={COPY_SOURCE_COLORS.reference}
-          label={referenceLabel}
-        />
-      )}
-      <LegendItem color={COPY_SOURCE_COLORS.detail} label={detailLabel} />
-      {showNew && (
-        <LegendItem color={COPY_SOURCE_COLORS.new} label="新規追加" />
-      )}
-    </div>
-  );
-}
-
-// セル背景色の凡例1件分。色は GRID_COLORS の値を渡す（hex は画面へ直書きしない）。
+// 凡例1件分（列の見出しのツールチップ withLegendHeader で出す → LegendHeader・UX-190）。色は GRID_COLORS の値を渡す（hex は画面へ直書きしない）。
 export interface CellColorLegendItem {
   // セルの背景色（icon を渡すときは省略する）
   color?: string;
   // 色の代わりに出すアイコン（行の色ではなくアイコンで示す印。例：移した明細 → UI/UX UX-183）
   icon?: LucideIcon;
-  // アイコンのクラス（大きさ・色）
-  iconClassName?: string;
+  // true のとき、セルの色ではなく左端の帯（細い縦の線）の見本にする（コピー由来の帯など）
+  band?: boolean;
   // セルの枠線色。入力変更セルのように背景＋枠で示す配色で指定する。
   borderColor?: string;
-  // 色の意味（「：」に続けて表示する）
+  // 色の意味（見本の右に出す）
   label: string;
-}
-
-interface CellColorLegendProps {
-  items: CellColorLegendItem[];
-  className?: string;
-}
-
-// セル背景色の凡例。明細グリッドの見出し付近に置き、色が何を表すかを示す。
-// 表示は「サンプル → 説明」の順（年間集計・年間計画作成の凡例と同じ体裁）。
-// 色だけに頼らず必ず説明文を添える（→ 06 色以外の手がかり）。
-export function CellColorLegend({
-  items,
-  className = '',
-}: CellColorLegendProps) {
-  return (
-    <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 ${className}`}
-    >
-      {items.map((item) => (
-        <span
-          key={item.label}
-          className="flex items-center gap-1 whitespace-nowrap"
-        >
-          {item.icon ? (
-            <item.icon
-              className={item.iconClassName ?? 'h-4 w-4 text-gray-500'}
-              aria-hidden="true"
-            />
-          ) : (
-            <span
-              className="inline-block h-4 w-6 rounded-xs border border-gray-300"
-              style={{
-                backgroundColor: item.color,
-                ...(item.borderColor
-                  ? { boxShadow: `inset 0 0 0 2px ${item.borderColor}` }
-                  : {}),
-              }}
-              aria-hidden="true"
-            />
-          )}
-          <span>：{item.label}</span>
-        </span>
-      ))}
-    </div>
-  );
 }
 
 // グリッド件数表示用の共通カスタムステータスパネル

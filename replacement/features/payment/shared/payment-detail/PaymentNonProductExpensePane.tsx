@@ -33,8 +33,7 @@ import {
   useRevealNewRows,
   useChangedCells,
   useLinkedCellUndo,
-  CellColorLegend,
-  CopySourceLegend,
+  withLegendHeader,
   copySourceLeftBorder,
   GRID_NUMBER_FILTER,
   asCellStyle,
@@ -45,6 +44,8 @@ import {
   splitNoCellClassRules,
   splitGroupRowClassRules,
   redrawSplitRows,
+  withRequiredColumns,
+  codeNameColumns,
 } from '@/components/grid';
 import {
   markCopySource,
@@ -121,7 +122,6 @@ import {
 } from '@/utils/payment/payment-detail/netUnapprovedLink';
 import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
-import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import type {
   ExpenseBasicInfo,
@@ -183,8 +183,7 @@ import {
   PLAN_TARGET_ROW_SELECTION,
   TAX_CLASS_COMBO_OPTIONS,
   MATCH_TYPE_COMBO_OPTIONS,
-  TRANSFERRED_LEGEND_ITEM,
-  EXPENSE_COLOR_LEGEND,
+  expenseLegendItems,
   INITIAL_SUMMARY,
 } from './nonProductExpenseConstants';
 import {
@@ -235,11 +234,15 @@ interface PaymentNonProductExpensePaneProps {
   // 既定は付けない（従来どおり）。支払詳細(追加口請求書有)・(追加口請求書無)で指定する
   //（→ 販売計画側の表現を踏襲。02 §10.1 コピー由来カラーバー）。
   showCopySourceBand?: boolean;
+  // 表の高さで画面の縦幅から引く分（rem）。省略時は PAYMENT_EXPENSE_GRID_OFFSET_REM。
+  // カードの見出しの行・合計表などの高さが違う画面は、その画面で実測した値を渡す。
+  gridOffsetRem?: number;
 }
 
-// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・カードの下の余白）。
-// 最下部までスクロールした状態で、表が画面にちょうど収まる値（UX-099。実測で決めた値）。
-const PAYMENT_EXPENSE_GRID_OFFSET_REM = 10.25;
+// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・カードの見出し・
+// 合計表〔閉じた状態〕と明細追加の行・余白）。カードの見出しから表の横スクロールバーまでが
+// 画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-201・UX-203。明細追加を合計の行へ上げた UX-209。実測で決めた値）。
+const PAYMENT_EXPENSE_GRID_OFFSET_REM = 15.25;
 
 // チェックボックス列（計画選択）の幅（px）。見出しの「全選択」「全解除」のボタンが収まる最小限（UX-159）。
 const PLAN_TARGET_COLUMN_WIDTH = 72;
@@ -278,6 +281,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     onEdited,
     onBreakdownChange,
     showCopySourceBand = false,
+    gridOffsetRem = PAYMENT_EXPENSE_GRID_OFFSET_REM,
   }: PaymentNonProductExpensePaneProps,
   ref
 ) {
@@ -1324,29 +1328,33 @@ export const PaymentNonProductExpensePane = forwardRef<
         cellRenderer: BranchCollapseCellRenderer,
         cellStyle: widgetStyle,
       },
-      {
-        headerName: 'No.',
-        field: 'lineNo',
-        ...GRID_NUMBER_FILTER,
-        width: 80,
-        // 初めの幅は中身に合わせて詰める（枝番は閉じている）ため、開いたときの「└1-1」が切れない最小幅（UX-168）
-        minWidth: 72,
-        // 左端の列にコピー・明細追加の帯を重ねる（_copySource を持たない行は何も付かない）。
-        // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
-        cellClass: 'cell-left',
-        // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
-        cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
-        cellStyle: (p: any) => ({
-          ...groupStyle(p),
-          ...copySourceLeftBorder(p.data?._copySource),
-        }),
-        // 追加口から「拡売費処理」で移してきた明細は、番号の右にアイコンを出す
-        // （行の色〔薄い紫〕はやめた。Figma 支払詳細(追加口請求書有) #67・UI/UX UX-183）
-        ...movedNoColumnProps(
-          (data) => isTransferredRow({ data }),
-          MOVED_FROM_ENTRY_LABEL
-        ),
-      },
+      withLegendHeader(
+        {
+          headerName: 'No.',
+          field: 'lineNo',
+          ...GRID_NUMBER_FILTER,
+          width: 80,
+          // 初めの幅は中身に合わせて詰める（枝番は閉じている）ため、開いたときの「└1-1」が切れない最小幅（UX-168）
+          minWidth: 72,
+          // 左端の列にコピー・明細追加の帯を重ねる（_copySource を持たない行は何も付かない）。
+          // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
+          cellClass: 'cell-left',
+          // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
+          cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
+          cellStyle: (p: any) => ({
+            ...groupStyle(p),
+            ...copySourceLeftBorder(p.data?._copySource),
+          }),
+          // 追加口から「拡売費処理」で移してきた明細は、番号の右にアイコンを出す
+          // （行の色〔薄い紫〕はやめた。Figma 支払詳細(追加口請求書有) #67・UI/UX UX-183）
+          ...movedNoColumnProps(
+            (data) => isTransferredRow({ data }),
+            MOVED_FROM_ENTRY_LABEL
+          ),
+        },
+        // 凡例は No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）
+        expenseLegendItems({ hasNetGroup, showCopySourceBand })
+      ),
       {
         // データ元：当該明細の作成元（請求EDI／AIC入力／手入力）。
         // 表示のみの非活性列（灰背景）。グループ合計行・総合計行は空白。
@@ -1397,7 +1405,6 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: META_BRAND_COMBO_OPTIONS,
-          placeholder: 'メタブランドを選択',
         },
       },
       {
@@ -1418,7 +1425,6 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: summaryProductComboOptionsFor(
             params.data?.planExpContent
           ),
-          placeholder: 'サマリ商品を選択',
         }),
         // サマリ商品を選ぶとメタブランドを自動で入れる。
         onCellValueChanged: handleSummaryProductChanged,
@@ -1544,14 +1550,13 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: MATCH_TYPE_COMBO_OPTIONS,
-          placeholder: '照合支払区分を選択',
         },
       },
       // ── 商流・組織（販売店〜担当者）──────────────────────
       // 親行は画面の基本情報（販売店・三次店・一次店・部署・
       // 営業担当者）の値を非活性（灰・グレー文字）で表示し、分割の枝番行のみ
       // 分割先ごとの値を選択できる。連動・候補は費用分割の分割先明細と同じ。
-      {
+      ...codeNameColumns('販売店コード', {
         // 販売店：商流（一次店・三次店）の配下に絞り込み、費用負担部署が選択済みなら
         // その部署に紐づく販売店だけに絞り込む（販売店:費用負担部署 ＝ N:N）。
         headerName: '販売店',
@@ -1574,12 +1579,11 @@ export const PaymentNonProductExpensePane = forwardRef<
                   (o) => o.value === STORE_NONE || linked.includes(o.value)
                 )
               : options,
-            placeholder: '販売店を選択',
           };
         },
         onCellValueChanged: handleStoreOrgCascade('store'),
-      },
-      {
+      }),
+      ...codeNameColumns('三次店コード', {
         // 三次店：当該行の一次店の配下に絞り込む。選択すると一次店を自動設定する。
         headerName: '三次店',
         field: 'splitTertiaryStore',
@@ -1593,11 +1597,10 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: tertiaryOptionsFor(
             params.data?.splitPrimaryStore ?? ''
           ),
-          placeholder: '三次店を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('tertiaryStore'),
-      },
-      {
+      }),
+      ...codeNameColumns('一次店コード', {
         // 一次店：全件から選択。選択すると配下でなくなった三次店・販売店をクリアする。
         headerName: '一次店',
         field: 'splitPrimaryStore',
@@ -1609,11 +1612,10 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: PRIMARY_STORE_OPTIONS,
-          placeholder: '一次店を選択',
         },
         onCellValueChanged: handleStoreOrgCascade('primaryStore'),
-      },
-      {
+      }),
+      ...codeNameColumns('費用負担部署コード', {
         // 費用負担部署：当該行の販売店に紐づく候補へ絞り込む。
         headerName: '費用負担部署',
         field: 'splitDept',
@@ -1625,11 +1627,10 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: (params: any) => ({
           comboOptions: deptOptionsFor(params.data?.splitStore ?? ''),
-          placeholder: '費用負担部署を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('dept'),
-      },
-      {
+      }),
+      ...codeNameColumns('営業担当者コード', {
         // 担当者：当該行の販売店・費用負担部署に紐づく候補へ絞り込む。
         headerName: '営業担当者',
         field: 'splitStaff',
@@ -1644,10 +1645,9 @@ export const PaymentNonProductExpensePane = forwardRef<
             params.data?.splitStore ?? '',
             params.data?.splitDept ?? ''
           ),
-          placeholder: '担当者を選択',
         }),
         onCellValueChanged: handleStoreOrgCascade('staff'),
-      },
+      }),
       {
         // 管理区分は名称（mgmtClass）を保持し、区分値は名称から導出表示する
         //（費用分割の分割先明細と同一モデル。区分値・名称は列側で相互導出）。
@@ -1667,7 +1667,6 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassOptions,
-          placeholder: '管理区分を選択',
         },
         // 管理区分の変更時、該当しない管理コードはクリアする。
         onCellValueChanged: handleMgmtClassChanged,
@@ -1686,7 +1685,6 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassOptions,
-          placeholder: '管理区分名称を選択',
         },
         onCellValueChanged: handleMgmtClassChanged,
       },
@@ -1706,7 +1704,6 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: managementCodeComboOptions(
             managementCodeCandidates(params.data?.mgmtClass ?? '')
           ),
-          placeholder: '管理コードを選択',
         }),
         // 管理コードの選択で対応する管理区分を自動セットする。
         onCellValueChanged: handleMgmtCodeChanged,
@@ -1732,7 +1729,6 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: managementCodeNameComboOptions(
             managementCodeCandidates(params.data?.mgmtClass ?? '')
           ),
-          placeholder: '管理コード名称を選択',
         }),
         onCellValueChanged: handleMgmtCodeChanged,
       },
@@ -1755,7 +1751,6 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: campaignClassComboOptions(
             EXPENSE_CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
           ),
-          placeholder: '施策区分を選択',
         },
         // 施策区分の変更時、該当しない施策コードはクリアする。
         onCellValueChanged: handleCampaignClassChanged,
@@ -1777,7 +1772,6 @@ export const PaymentNonProductExpensePane = forwardRef<
           comboOptions: campaignClassComboOptions(
             EXPENSE_CAMPAIGN_CLASS_OPTIONS.map((o) => o.value)
           ),
-          placeholder: '施策区分名称を選択',
         },
         // 施策区分名称の変更時、該当しない施策コードはクリアする。
         onCellValueChanged: handleCampaignClassChanged,
@@ -1802,7 +1796,6 @@ export const PaymentNonProductExpensePane = forwardRef<
                 isCampaignCodeInClass(o.value, params.data.measureClass)
             ).map((o) => o.value)
           ),
-          placeholder: '施策コードを選択',
         }),
         // 施策コードの変更時、対応する施策区分を自動セットする。
         onCellValueChanged: handleCampaignCodeChanged,
@@ -1834,7 +1827,6 @@ export const PaymentNonProductExpensePane = forwardRef<
             label: campaignCodeNameOf(o.value),
             code: `施策コード: ${o.value}`,
           })),
-          placeholder: '施策コード名称を選択',
         }),
         // 施策コード名称の変更時、対応する施策区分を自動セットする。
         onCellValueChanged: handleCampaignCodeChanged,
@@ -1878,7 +1870,6 @@ export const PaymentNonProductExpensePane = forwardRef<
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: TAX_CLASS_COMBO_OPTIONS,
-          placeholder: '税区分を選択',
         },
       },
       {
@@ -1920,6 +1911,16 @@ export const PaymentNonProductExpensePane = forwardRef<
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 列定義は最初の描画で1回だけ作る（作り直すと列幅・並びが戻る）。中の関数が読むのは描画で変わらない値（変更ハイライトの判定・makeHandler・ref・画面ごとに固定の variant）だけ
     []
+  );
+  // 表の必須の列（見出しの末尾に赤字の「※」→ UI/UX分科会 第3回 決定24・UX-197）。
+  // 照合支払区分は請求書を受け取る画面だけ必須（紐付けなし〔no-store-link〕は条件付きの必須のため付けない）
+  const requiredColumnDefs = useMemo(
+    () =>
+      withRequiredColumns(
+        columnDefs,
+        variant === 'no-store-link' ? [] : ['照合支払区分']
+      ),
+    [columnDefs, variant]
   );
 
   const defaultColDef: ColDef = useMemo(
@@ -2152,15 +2153,6 @@ export const PaymentNonProductExpensePane = forwardRef<
     );
   };
 
-  // セルの色の凡例。移動を示す薄い紫は、明細を移す操作を持つ画面でのみ出す。
-  const colorLegendItems = useMemo(
-    () =>
-      hasNetGroup
-        ? [TRANSFERRED_LEGEND_ITEM, ...EXPENSE_COLOR_LEGEND]
-        : EXPENSE_COLOR_LEGEND,
-    [hasNetGroup]
-  );
-
   const gridContext = {
     // 画面差分（操作メニューの出し分けに使う）。
     hasNetGroup,
@@ -2277,8 +2269,10 @@ export const PaymentNonProductExpensePane = forwardRef<
       <>
         {/* 合計サマリーバー（Excel「拡売費合計」に準拠）。
           「合計」＋総合計（支払金額／計画金額）＋未承認NET拡売費／その他拡売費の各（支払金額／計画金額）。
-          合計バーの右の余白には、明細の操作メニューで行える分割・追加口処理の説明を置く。 */}
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          分割・追加口処理の操作の説明は出さない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+          明細追加は同じ行の右端（下そろえ）に置き、ボタンだけの行を作らず縦をつめる（UX-209。
+          合計表を開いて行が埋まったときは次の行の右端に回る） */}
+        <div className="mb-2 flex flex-wrap items-end gap-x-6 gap-y-2">
           {/* 支払詳細(追加口請求書有／追加口請求書無)は、合計サマリーバーの代わりに合計表を出す
               （Excel「拡売費カード」B13:K16）。 */}
           {hasBreakdownTable ? (
@@ -2350,46 +2344,15 @@ export const PaymentNonProductExpensePane = forwardRef<
               ))}
             </div>
           )}
-          {/* 分割・追加口処理の説明（明細の右端の操作メニューから行う操作）。 */}
-          <div className="flex-1 text-sm leading-normal text-gray-700 min-w-96">
-            <p>
-              分割：明細の下に枝番付きの行（1-1、1-2…）を足します。分割先の商流・
-              費用負担部署・担当者と負担金額を、枝番付きの行に直接入力してください。
-            </p>
-            {/* 追加口処理は未承認NET一覧の操作メニューにのみ置くため、
-                区分を持たない画面（請求書無）では説明も出さない。 */}
-            {hasNetGroup && (
-              <p>
-                追加口処理：この明細を拡売費から外し、追加口明細へ移します。追加口から
-                「拡売費処理」で移してきた明細は、元の追加口明細へ戻ります。
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-            セルの色の凡例は、どの色が何を表すかを一覧の直前で示す。
-            帯を付ける画面では、左端の帯（拡売費コピー／新規追加）の凡例を並べる。
-            拡売費計画引用は帯を付けず、従来どおりセルの青背景で示すため、青（コピー元）の凡例は出さない。
-            ラベルは計画詳細(マージン率固定・NET入力)の拡売費計画と同じ「拡売費コピー」にそろえる。 */}
-        <div className="mb-2 flex items-center justify-end gap-2">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <CellColorLegend items={colorLegendItems} />
-            {showCopySourceBand && (
-              <CopySourceLegend
-                showReference={false}
-                detailLabel="拡売費コピー"
-              />
-            )}
-          </div>
-          <HeaderDivider />
-          {/* 明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
+          {/* 表のすぐ上・右寄せ：明細追加（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+              凡例は No. 列の見出しのツールチップで出す（expenseLegendItems。UX-190）。
+              明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
               未承認NETへの明細追加は行わず、追加口明細の「追加口NET」「支払NET」の
               金額を修正することで対応する（拡売費側へ自動連動する）。 */}
           <button
             onClick={() => onOpenAddExpense?.()}
             disabled={activeExpenseGroup === 'net'}
-            className="btn-toolbar-outline"
+            className="btn-toolbar-outline ml-auto"
             aria-label="明細追加"
           >
             <Plus className="h-4 w-4" />
@@ -2398,12 +2361,12 @@ export const PaymentNonProductExpensePane = forwardRef<
         </div>
 
         {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            最下部までスクロールした状態で表が画面（ヘッダーとボタンの列のあいだ）にちょうど収まる高さ。
+            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。
             下ペインを開いている間はペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない */}
         <div
           className="expense-grid"
           style={{
-            height: viewportGridHeight(PAYMENT_EXPENSE_GRID_OFFSET_REM),
+            height: viewportGridHeight(gridOffsetRem),
             minHeight: '25rem',
             width: '100%',
           }}
@@ -2435,7 +2398,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           <AgGridReact
             rowData={displayRows}
             getRowId={getExpenseRowId}
-            columnDefs={columnDefs}
+            columnDefs={requiredColumnDefs}
             defaultColDef={defaultColDef}
             getContextMenuItems={gridFilterContextMenuItems}
             onRowDataUpdated={(e) => {

@@ -70,7 +70,7 @@ interface ExpenseBlockFieldsProps {
   disabled?: boolean;
 }
 
-// 必須バッジ。非活性の間はグレー表示にする（RequiredBadge は ui 配下のため外側で切り替える）。
+// 必須の印（項目名の前の赤字「※」）。非活性の間はグレー表示にする（RequiredBadge は ui 配下のため外側で切り替える）。
 const requiredBadge = (disabled: boolean) =>
   disabled ? (
     <span className="grayscale opacity-50">
@@ -96,7 +96,6 @@ interface ComboFieldSpec {
   options: SingleComboboxOption[];
   value: string;
   onChange: (value: string) => void;
-  placeholder: string;
   disabled?: boolean;
 }
 
@@ -108,19 +107,18 @@ const comboField = ({
   options,
   value,
   onChange,
-  placeholder,
   disabled = false,
 }: ComboFieldSpec) => (
   <div className="space-y-1.5" key={label}>
     <Label className="text-sm font-medium text-gray-700">
-      {label} {required && requiredBadge(disabled)}
+      {required && requiredBadge(disabled)}
+      {label}
     </Label>
     <div className={reqRing(error)}>
       <SingleCombobox
         options={options}
         value={value}
         onChange={onChange}
-        placeholder={placeholder}
         disabled={disabled}
         clearable
       />
@@ -192,7 +190,6 @@ export function ExpenseBlockFields({
             val('ManagementCode')
           )
         ),
-      placeholder: '管理区分を選択',
     },
     {
       label: '管理区分名称',
@@ -202,7 +199,6 @@ export function ExpenseBlockFields({
       value: val('ManagementClass'),
       onChange: (v) =>
         applyPatch(fillFromManagementClass(v, val('ManagementCode'))),
-      placeholder: '管理区分名称を選択',
     },
     {
       label: '管理コード',
@@ -211,7 +207,6 @@ export function ExpenseBlockFields({
       options: managementCodeComboOptions(managementCodeList),
       value: val('ManagementCode'),
       onChange: (v) => applyPatch(fillFromManagementCode(v)),
-      placeholder: '管理コードを選択',
     },
     {
       label: '管理コード名称',
@@ -221,7 +216,6 @@ export function ExpenseBlockFields({
       value: managementCodeNameOf(val('ManagementCode')),
       onChange: (v) =>
         applyPatch(fillFromManagementCode(managementCodeOfName(v))),
-      placeholder: '管理コード名称を選択',
     },
   ];
 
@@ -231,9 +225,6 @@ export function ExpenseBlockFields({
       !val('CampaignClass') ||
       isCampaignCodeInClass(o.value, val('CampaignClass'))
   ).map((o) => o.value);
-
-  // 施策は任意入力のため、プレースホルダへ「（任意）」を付ける。
-  const optionalSuffix = campaignRequired ? '' : '（任意）';
 
   // 施策区分・施策コードの4項目（管理側と同じく区分値／名称の対）。
   const campaignFields: ComboFieldSpec[] = [
@@ -247,7 +238,6 @@ export function ExpenseBlockFields({
         applyPatch(
           fillFromCampaignClass(campaignClassNameOf(v), val('CampaignCode'))
         ),
-      placeholder: `施策区分を選択${optionalSuffix}`,
     },
     {
       label: '施策区分名称',
@@ -257,7 +247,6 @@ export function ExpenseBlockFields({
       value: val('CampaignClass'),
       onChange: (v) =>
         applyPatch(fillFromCampaignClass(v, val('CampaignCode'))),
-      placeholder: `施策区分名称を選択${optionalSuffix}`,
     },
     {
       label: '施策コード',
@@ -266,7 +255,6 @@ export function ExpenseBlockFields({
       options: campaignCodeComboOptions(campaignCodeList),
       value: val('CampaignCode'),
       onChange: (v) => applyPatch(fillFromCampaignCode(v)),
-      placeholder: `施策コードを選択${optionalSuffix}`,
     },
     {
       label: '施策コード名称',
@@ -275,12 +263,11 @@ export function ExpenseBlockFields({
       options: campaignCodeNameComboOptions(campaignCodeList),
       value: campaignCodeNameOf(val('CampaignCode')),
       onChange: (v) => applyPatch(fillFromCampaignCode(campaignCodeOfName(v))),
-      placeholder: `施策コード名称を選択${optionalSuffix}`,
     },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* 管理区分・管理コード（区分値／名称の対を必ず隣り合わせる。幅に関わらず常に2列） */}
       <div className="grid grid-cols-2 gap-3">
         {managementFields.map((f) => comboField({ ...f, disabled }))}
@@ -292,10 +279,11 @@ export function ExpenseBlockFields({
       </div>
 
       {/* 計画金額・計上年月（1行2列） */}
-      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-gray-700">
-            計画金額 {required && requiredBadge(disabled)}
+            {required && requiredBadge(disabled)}
+            計画金額
           </Label>
           <NumericInput
             value={val('PlannedAmount')}
@@ -310,7 +298,8 @@ export function ExpenseBlockFields({
 
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-gray-700">
-            計上年月 {required && requiredBadge(disabled)}
+            {required && requiredBadge(disabled)}
+            計上年月
           </Label>
           <div className={reqRing(monthErr)}>
             <MonthYearPicker
@@ -332,7 +321,6 @@ export function ExpenseBlockFields({
         <Textarea
           value={val('Description')}
           onChange={(e) => set('Description', e.target.value)}
-          placeholder="摘要を入力（任意）"
           disabled={disabled}
           className="w-full bg-white border-gray-400 shadow-sm focus:ring-2 focus:ring-blue-500"
         />

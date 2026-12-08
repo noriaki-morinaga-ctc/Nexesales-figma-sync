@@ -603,7 +603,6 @@ export const buildSimulationDetailColumnParts = ({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassCodeComboOptions(),
-          placeholder: '管理区分を選択',
         },
         onCellValueChanged: handleMgmtClassChanged,
       },
@@ -618,7 +617,6 @@ export const buildSimulationDetailColumnParts = ({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: managementClassComboOptions(),
-          placeholder: '管理区分名称を選択',
         },
         onCellValueChanged: handleMgmtClassChanged,
       },
@@ -640,7 +638,6 @@ export const buildSimulationDetailColumnParts = ({
                 (c) => !cls || isManagementCodeInClass(c, cls)
               )
             ),
-            placeholder: '管理コードを選択',
           };
         },
         onCellValueChanged: handleMgmtCodeChanged,
@@ -671,7 +668,6 @@ export const buildSimulationDetailColumnParts = ({
                 (c) => !cls || isManagementCodeInClass(c, cls)
               )
             ),
-            placeholder: '管理コード名称を選択',
           };
         },
         onCellValueChanged: handleMgmtCodeChanged,
@@ -695,7 +691,6 @@ export const buildSimulationDetailColumnParts = ({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassCodeComboOptions(),
-          placeholder: '施策区分を選択',
         },
         onCellValueChanged: handleCampaignClassChanged,
       },
@@ -710,7 +705,6 @@ export const buildSimulationDetailColumnParts = ({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: campaignClassComboOptions(),
-          placeholder: '施策区分名称を選択',
         },
         onCellValueChanged: handleCampaignClassChanged,
       },
@@ -732,7 +726,6 @@ export const buildSimulationDetailColumnParts = ({
                 (c) => !cls || isCampaignCodeInClass(c, cls)
               )
             ),
-            placeholder: '施策コードを選択',
           };
         },
         onCellValueChanged: handleCampaignCodeChanged,
@@ -762,7 +755,6 @@ export const buildSimulationDetailColumnParts = ({
                 (c) => !cls || isCampaignCodeInClass(c, cls)
               )
             ),
-            placeholder: '施策コード名称を選択',
           };
         },
         onCellValueChanged: handleCampaignCodeChanged,

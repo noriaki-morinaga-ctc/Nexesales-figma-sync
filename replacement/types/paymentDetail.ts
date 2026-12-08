@@ -61,6 +61,8 @@ export interface PlanFieldValues {
 export interface PendingPaymentRound {
   count: string;
   isNew: boolean;
+  // 入力中の内容があるか（確認の文に「入力中の内容は破棄されます」を足すか）
+  hasInput?: boolean;
 }
 
 // 支払回数のタブに出す、回ごとの要約（無い項目は出さない。UI/UX UX-168 → 02 §10.4 PaymentRoundBar）。

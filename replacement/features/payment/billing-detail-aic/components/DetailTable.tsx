@@ -27,7 +27,6 @@ import type {
 } from 'ag-grid-community';
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { EditableComboboxCellEditor } from '@/components/ui/editable-combobox-cell-editor';
 import { MonthYearCellEditor } from '@/components/ui/month-year-cell-editor';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
@@ -36,7 +35,8 @@ import {
   GRID_STATUS_BAR,
   GRID_BASE_PROPS,
   GRID_COLORS,
-  CopySourceLegend,
+  withLegendHeader,
+  copySourceLegendItems,
   copySourceLeftBorder,
   editableBg,
   useChangedCells,
@@ -52,6 +52,7 @@ import {
   RowActions,
   rowActionsColumnWidths,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import { parseFormulaNumber } from '@/components/grid/gridCommon';
 import {
@@ -182,7 +183,7 @@ export function DetailTable({
   const reveal = useRevealNewRows();
 
   const gridColumnStateProps = useGridColumnState(
-    'billingDetailAic.columnState.v2',
+    'billingDetailAic.columnState.v3',
     {
       onGridReady: (event) => {
         reveal.captureApi(event.api);
@@ -421,26 +422,31 @@ export function DetailTable({
 
   const columnDefs = useMemo<(ColDef<BillingDetailRow> | ColGroupDef)[]>(
     () => [
-      {
-        headerName: 'No.',
-        colId: 'no',
-        // 明細行の連番
-        valueGetter: (params) =>
-          params.context?.rowNoById?.get(params.data?.id ?? '') ?? '',
-        width: 56,
-        minWidth: 56,
-        sortable: false,
-        filter: false,
-        resizable: false,
-        suppressMovable: true,
-        cellClass: 'cell-left',
-        // 行の追加経路（明細コピー＝緑／明細追加＝オレンジ）を左端の帯で示す
-        //（→ 計画詳細と同じ共通表現）
-        cellStyle: (params) => ({
-          ...readonlyStyle,
-          ...copySourceLeftBorder(params.data?._copySource),
-        }),
-      },
+      // 凡例（左端の帯）は No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定15・UX-190）。
+      // 本画面で帯が付くのは明細コピー（緑）と明細追加（橙）のため、参照ペイン（青）は入れない
+      withLegendHeader<ColDef<BillingDetailRow>>(
+        {
+          headerName: 'No.',
+          colId: 'no',
+          // 明細行の連番
+          valueGetter: (params) =>
+            params.context?.rowNoById?.get(params.data?.id ?? '') ?? '',
+          width: 72,
+          minWidth: 72,
+          sortable: false,
+          filter: false,
+          resizable: false,
+          suppressMovable: true,
+          cellClass: 'cell-left',
+          // 行の追加経路（明細コピー＝緑／明細追加＝オレンジ）を左端の帯で示す
+          //（→ 計画詳細と同じ共通表現）
+          cellStyle: (params) => ({
+            ...readonlyStyle,
+            ...copySourceLeftBorder(params.data?._copySource),
+          }),
+        },
+        copySourceLegendItems({ showReference: false })
+      ),
       // データ元は入力単位の属性として基本情報に表示する（決定23 2026-08-18）。
       // 同じ請求元企業事業所でも請求EDIとAIC入力は別の入力単位になるため、
       // 1つの入力単位の明細はすべて同じデータ元になり、明細の列としては持たない。
@@ -589,7 +595,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
-          placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -604,7 +609,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: productOptions,
-          placeholder: 'サマリ商品を選択（コード下4桁でも検索可）',
         },
         onCellValueChanged: handleProductChanged,
         cellClass: 'cell-left',
@@ -706,7 +710,6 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerCodeOptions,
-          placeholder: '過去の入力リストから選択',
         },
         onCellValueChanged: handleCustomerCodeChanged,
         cellClass: 'cell-left',
@@ -720,14 +723,13 @@ export function DetailTable({
         ...COMBO_CELL_EDITOR_POPUP,
         cellEditorParams: {
           comboOptions: customerOptions,
-          placeholder: '過去の入力リストから選択',
         },
         onCellValueChanged: handleCustomerChanged,
         cellClass: 'cell-left',
         cellStyle: inputStyle,
         width: 192,
       },
-      {
+      ...codeNameColumns('営業担当者コード', {
         headerName: '営業担当者',
         field: 'staffName',
         // 担当者は販売店が決まれば一意に決まるため、どのケースでも非活性
@@ -736,7 +738,7 @@ export function DetailTable({
           '販売店が決まると商流販売店変換マスタから自動で表示する（変更不可）',
         cellClass: 'cell-left',
         cellStyle: readonlyStyle,
-      },
+      }),
       // 商流販売店は「販売店→三次店→一次店」の順に並べる。
       // AIC入力の入力単位は紐づけ表で導出できない明細があるため画面で選べるようにし、
       // 請求EDI取込分は紐づけ表からの自動反映のみとして参照専用にする。
@@ -750,7 +752,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: storeOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -767,7 +768,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: tertiaryStoreOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -784,7 +784,6 @@ export function DetailTable({
         cellEditorPopup: true,
         cellEditorParams: {
           comboOptions: primaryStoreOptions,
-          placeholder: '選択、または名称を入力',
         },
         onCellValueChanged: handleStoreChanged,
         cellClass: 'cell-left',
@@ -1135,18 +1134,10 @@ export function DetailTable({
       </div>
 
       {/* 合計サマリーバーと明細グリッドの間に置く、表のすぐ上の行（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-          左：Excel／OCR の値はセル範囲を選択して貼り付けできる案内（公式クリップボード機能。
-          対象列を列挙せず、編集可能な列全般に使える旨を包括的に示す）。
-          右：コピー由来カラーバーの凡例 ｜ 明細追加（右端）。
-          本画面で帯が付くのは明細コピー（緑）と明細追加（橙）のため、参照ペイン（青）の凡例は出さない。 */}
+          右：明細追加（右端）。凡例は No. 列の見出しのツールチップで出す（UX-190）。
+          貼り付けの操作の説明は出さない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。 */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-1.5">
-        <span className="text-xs text-gray-500">
-          Excel／OCR などの表データは、貼り付け先のセルを選択して Ctrl+V
-          で編集可能な列にまとめて取り込めます（複数行・複数列に対応）。
-        </span>
         <div className="ml-auto flex items-center gap-2">
-          <CopySourceLegend showReference={false} />
-          <HeaderDivider />
           <button
             onClick={handleAddRow}
             disabled={readOnly}
@@ -1168,7 +1159,7 @@ export function DetailTable({
         }
       >
         {/* 商流未設定の行：1行全体を赤背景にする。各セルの cellStyle 背景（白/灰）を
-            上書きするため全セルを対象にする（ホバー時も警告色を優先して残す）。 */}
+            上書きするため全セルを対象にする。 */}
         <style>{`
           .billing-detail-grid .ag-row.billing-row-alert .ag-cell {
             background-color: var(--billing-alert-bg) !important;

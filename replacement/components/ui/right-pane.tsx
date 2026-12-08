@@ -21,7 +21,6 @@ interface RightPaneProps {
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  description?: string;
   initialWidth?: number; // rem単位
   minWidth?: number; // rem単位
   maxWidth?: number; // rem単位
@@ -67,7 +66,6 @@ export function RightPane({
   onClose,
   title,
   children,
-  description,
   footer,
   initialWidth = 30,
   minWidth = 20,
@@ -234,7 +232,7 @@ export function RightPane({
                 {title}
               </SheetPrimitive.Title>
               <SheetPrimitive.Description className="sr-only">
-                {description || title}
+                {title}
               </SheetPrimitive.Description>
 
               {/* 折り畳み時：左端中央のタブ（押下で展開） */}
@@ -274,13 +272,10 @@ export function RightPane({
                   <SheetTitle className={SCREEN_TITLE_CLASS}>{title}</SheetTitle>
                 </div>
                 {/*
-                  説明文は画面に表示しない（表示不要となったため）。
-                  ただし Radix Dialog は Description を要求するため、
-                  スクリーンリーダー向けに sr-only で保持する。
+                  操作の説明文は持たない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+                  Radix Dialog は Description を要求するため、スクリーンリーダー向けにタイトルを sr-only で持つ。
                 */}
-                <SheetDescription className="sr-only">
-                  {description || title}
-                </SheetDescription>
+                <SheetDescription className="sr-only">{title}</SheetDescription>
 
                 {/* ×ボタン */}
                 <button

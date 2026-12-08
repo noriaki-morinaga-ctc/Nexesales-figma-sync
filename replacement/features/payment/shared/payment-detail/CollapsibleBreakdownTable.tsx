@@ -9,6 +9,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/components/ui/utils';
 import { formatBreakdownAmount } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import type { DataSource } from '@/constants/dataSource';
+import { AmountChip } from './AmountChip';
 import {
   PaymentAmountBreakdownTable,
   type PaymentAmountBreakdownItem,
@@ -27,10 +28,6 @@ interface CollapsibleBreakdownTableProps {
   defaultOpen?: boolean;
 }
 
-// 閉じているときの金額1つ（項目名＋金額）
-const CHIP_CLASS =
-  'inline-flex items-baseline gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs whitespace-nowrap text-gray-600';
-const CHIP_VALUE_CLASS = 'text-base font-bold tabular-nums';
 // 金額（合計表は 0 を「-」にするが、ここは合計の1つの値のため 0 も数字で出す。マイナスは ▲）
 const formatChipAmount = (value: number): string =>
   Math.round(value) === 0 ? '0' : formatBreakdownAmount(value);
@@ -48,35 +45,22 @@ export function CollapsibleBreakdownTable({
   const hasBill = !item.isBillUnavailable;
 
   return (
-    <div className={cn('space-y-2', className)}>
+    // 開いているときは置き場所の行の幅いっぱいを取る（横に並ぶ行〈拡売費カードの明細追加の行〉の中でも縮まず、
+    // 合計表に横スクロールを出さない。UX-210）。閉じているときは中身の幅
+    <div className={cn('space-y-2', className, isOpen && 'w-full basis-full')}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="sr-only">{ariaLabel}</span>
+        {/* 閉じているときの金額（項目名＋金額の枠 → AmountChip） */}
         {hasBill && (
-          <span className={CHIP_CLASS}>
-            請求
-            <span className={cn(CHIP_VALUE_CLASS, 'text-gray-900')}>
-              {formatChipAmount(bill.total)}
-            </span>
-          </span>
+          <AmountChip label="請求" value={formatChipAmount(bill.total)} />
         )}
-        <span className={CHIP_CLASS}>
-          支払
-          <span className={cn(CHIP_VALUE_CLASS, 'text-gray-900')}>
-            {formatChipAmount(pay.total)}
-          </span>
-        </span>
+        <AmountChip label="支払" value={formatChipAmount(pay.total)} />
         {hasBill && !item.isDiffUnavailable && (
-          <span className={CHIP_CLASS}>
-            差額（請求−支払）
-            <span
-              className={cn(
-                CHIP_VALUE_CLASS,
-                diff === 0 ? 'text-green-700' : 'text-red-700'
-              )}
-            >
-              {formatChipAmount(diff)}
-            </span>
-          </span>
+          <AmountChip
+            label="差額（請求−支払）"
+            value={formatChipAmount(diff)}
+            valueClassName={diff === 0 ? 'text-green-700' : 'text-red-700'}
+          />
         )}
         <button
           type="button"

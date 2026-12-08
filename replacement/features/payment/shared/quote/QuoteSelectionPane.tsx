@@ -35,6 +35,7 @@ import {
   GRID_MONTH_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import { addMonths, toYearMonth } from '@/utils/common/yearMonth';
 import {
@@ -1144,8 +1145,9 @@ const buildQuoteRows = (
 // ── セルの体裁 ──────────────────────────────────────────────
 // 参照専用の一覧のため、明細行・枝番行は編集不可色（灰）で統一する。
 const READONLY_CELL_STYLE = editableBg(false);
-// 伝票行は拡売費一覧のグループ合計行と同じ合計行のスタイル（白・太字・下の濃い線）にして、明細行と見分けられるようにする。
-const VOUCHER_CELL_STYLE = totalCellStyle();
+// 伝票行は白・太字にして、明細行（灰）と見分けられるようにする。
+// 合計行の下の濃い線は付けない（白・灰の塗り分けで伝票と明細のまとまりが分かるため。UI/UX分科会 第3回 決定18）。
+const VOUCHER_CELL_STYLE = totalCellStyle({ boxShadow: 'none' });
 
 type QuoteCellParams = { data?: QuoteGridRow; value?: unknown };
 
@@ -1322,7 +1324,7 @@ export interface QuoteSelectionConfig {
   defaultDataSource: '請求EDI' | 'AIC入力' | null;
   // 本画面の支払明細書（基本情報の支払No＝当月）
   currentPaymentNo: 'C2400NTO3' | 'C2400NTO5';
-  // 案内文の最後の文（引用した明細の計画金額の扱い）
+  // 一覧の上に出す、引用した明細の計画金額の扱い
   guidanceNote: string;
 }
 
@@ -1548,13 +1550,13 @@ export function QuoteSelectionPane({
         cellStyle: ownCellStyle,
       },
       // ── 伝票情報（伝票行のみ値を持つ） ────────────────
-      {
+      ...codeNameColumns('支払先コード', {
         headerName: '支払先',
         colId: 'payee',
         width: 192,
         valueGetter: voucherValueGetter('payee'),
         cellStyle: ownCellStyle,
-      },
+      }),
       {
         headerName: '対象年月',
         colId: 'targetMonth',
@@ -1692,41 +1694,41 @@ export function QuoteSelectionPane({
       },
       // ── 商流・組織（販売店〜担当者）──────────────────────
       // 明細行は画面の基本情報の値、枝番行は分割先ごとの値を表示する。
-      {
+      ...codeNameColumns('販売店コード', {
         headerName: '販売店',
         colId: 'store',
         width: 160,
         valueGetter: storeOrgValueGetter('splitStore', 'store'),
         cellStyle: ownCellStyle,
-      },
-      {
+      }),
+      ...codeNameColumns('三次店コード', {
         headerName: '三次店',
         colId: 'tertiaryStore',
         width: 160,
         valueGetter: storeOrgValueGetter('splitTertiaryStore', 'tertiaryStore'),
         cellStyle: ownCellStyle,
-      },
-      {
+      }),
+      ...codeNameColumns('一次店コード', {
         headerName: '一次店',
         colId: 'primaryStore',
         width: 176,
         valueGetter: storeOrgValueGetter('splitPrimaryStore', 'primaryStore'),
         cellStyle: ownCellStyle,
-      },
-      {
+      }),
+      ...codeNameColumns('費用負担部署コード', {
         headerName: '費用負担部署',
         colId: 'dept',
         width: 160,
         valueGetter: storeOrgValueGetter('splitDept', 'dept'),
         cellStyle: ownCellStyle,
-      },
-      {
+      }),
+      ...codeNameColumns('営業担当者コード', {
         headerName: '営業担当者',
         colId: 'staff',
         width: 128,
         valueGetter: storeOrgValueGetter('splitStaff', 'staff'),
         cellStyle: ownCellStyle,
-      },
+      }),
       // ── 管理区分・施策区分（区分値と名称の2列構成）────────────
       {
         // 管理区分は名称を保持し、区分値（コード）は名称から導出表示する（拡売費一覧と同一）。
@@ -1849,14 +1851,12 @@ export function QuoteSelectionPane({
     []
   );
 
-  // 一覧のみの構成（カード枠は持たない）。どの操作で何が起きるかが押す前に分かるよう、
-  // グリッドの上に操作の流れを書く（拡売費計画引用・販売計画選択の下ペインと同じ体裁）。
+  // 一覧のみの構成（カード枠は持たない）。
   return (
     <div className="flex h-full flex-col gap-3">
+      {/* 操作の流れの説明は出さない（マニュアルに書く → UI/UX分科会 第3回 決定16・UX-191）。
+          引用した明細の計画金額の扱い（結果）だけ出す */}
       <p className="text-sm leading-normal text-gray-700">
-        引用元にする伝票の行の「引用」を押すと、
-        その伝票の明細すべて（費用分割の枝番行を含む）を新しい支払回へ引用します。
-        伝票の行を押すと、伝票の明細を開いて確認できます。
         {config.guidanceNote}
       </p>
       <div className="quote-selection-grid min-h-0 w-full flex-1">

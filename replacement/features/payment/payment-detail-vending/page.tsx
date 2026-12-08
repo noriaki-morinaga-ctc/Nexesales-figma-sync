@@ -34,9 +34,9 @@ import {
   useLinkedCellUndo,
   useRevealNewRows,
   GRID_NO_FILTER_COLUMN_TYPES,
-  CellColorLegend,
   viewportGridHeight,
   redrawSplitRows,
+  withRequiredColumns,
 } from '@/components/grid';
 import {
   FORM_LABEL_CLASS,
@@ -49,10 +49,7 @@ import { Input } from '@/components/ui/input';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
+import {} from '@/components/ui/resizable-panel';
 
 // コメント履歴（右ペイン）。支払詳細の各画面で共通の履歴・体裁を使う。
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
@@ -86,14 +83,11 @@ import {
   AMORTIZATION_INFO_COL_IDS,
   AMORTIZATION_JOURNAL_COL_IDS,
   PAYMENT_DESTINATION_PANE_OPTIONS,
-  SUMMARY_CARD_DEFAULT_HEIGHT,
-  SUMMARY_CARD_MIN_HEIGHT,
   DETAIL_GRID_OFFSET_REM,
   PAYMENT_ROUND_OPTIONS,
   NON_EDITABLE_CELL_BG,
   ID_COLUMN_DEF,
   SPLIT_GROUP_ROW_CLASS_RULES,
-  DETAIL_COLOR_LEGEND,
   SPLIT_COLLAPSE_COLUMN_DEF,
 } from './constants';
 import {
@@ -141,6 +135,9 @@ import {
 import { buildSummaryData, buildSummaryColumnDefs } from './utilsSummary';
 import { applyEvidenceCommit, buildSampleRounds } from './utilsEvidence';
 import { BasicInfoCard } from './components/BasicInfoCard';
+import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/FromOtherDeptList';
+import { SummaryInArea } from '@/features/payment/shared/payment-detail/SummaryInArea';
+import { useSummaryDetailHeight } from '@/features/payment/shared/payment-detail/summaryViewHeight';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
 import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
 import { QuoteSourcePane } from './components/QuoteSourcePane';
@@ -160,6 +157,33 @@ import {
   StatusLabel,
   PAYMENT_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
+
+// 表の必須の列（見出しの末尾に赤字の「※」。基本設計書の項目一覧の必須〔○〕に合わせる → UI/UX分科会 第3回 決定24・UX-197）
+// 経費明細
+// 支払情報サマリ（詳細）の行の ID＝管理区分名称（合計・営業経費・各経費項目・長期前払費用など、行ごとに重ならない）。
+// データが作り直されても同じ行として扱わせ、折り返して高くなった行（長期前払費用自販機関係費の集計対象の勘定科目）の
+// 高さを測り直さないようにする（ID が無いと行を作り直し、1段の高さで描いてから高くするため、表がちらつく）
+const getSummaryRowId = (params: GetRowIdParams) =>
+  (params.data as ExpenseSummaryData).expenseItem;
+
+const DETAIL_REQUIRED_COLUMNS = [
+  '管理区分',
+  '管理区分名称',
+  '管理コード',
+  '管理コード名称',
+  '税区分',
+  '費用負担部署',
+];
+// ロケ契約料前払金（償却情報・償却仕訳情報の列は、経費明細と同じ名前の列と分けるため colId で指す）
+const PREPAYMENT_REQUIRED_COLUMNS = [
+  '税区分',
+  '費用負担部署',
+  'amortAccrualDate',
+  'amortStartDate',
+  'amortEndDate',
+  'amortMgmtCodeCode',
+  'amortMgmtCodeName',
+];
 
 export default function PaymentDetailVending() {
   // 画面の切り替え（→ ui/use-app-navigation）
@@ -288,6 +312,8 @@ export default function PaymentDetailVending() {
   // 支払情報サマリカード内の表示切替（トグル）。手売りと同じ 詳細｜分割（IN）｜振替（IN）（UI/UX UX-185）。
   // 詳細＝管理項目別合計値グリッド／分割・振替＝他部門から分割・振替を受けた経費明細
   const [summaryView, setSummaryView] = useState<SummaryView>('詳細');
+  // 「詳細」の表の高さ（分割（IN）・振替（IN）を同じ高さにする。UX-202）
+  const summaryDetailHeight = useSummaryDetailHeight();
 
   // 管理項目別合計値グリッドの金額単位（円／千円）。金額列のみ千円換算する。
   // 金額の桁が大きいため既定は千円（支払詳細(追加口請求書有)の支払情報サマリと同じ）。
@@ -316,12 +342,6 @@ export default function PaymentDetailVending() {
     }),
     []
   );
-
-  // 支払情報サマリの分割（IN）・振替（IN）の表の高さ（px）。詳細（管理項目別合計値）は行の数に合わせる（UI/UX UX-188）。
-  const summaryResize = useResizableHeight({
-    defaultHeight: SUMMARY_CARD_DEFAULT_HEIGHT,
-    minHeight: SUMMARY_CARD_MIN_HEIGHT,
-  });
 
   // 支払明細情報カードのグリッド表示切替（青枠ボタン群）。
   // 'payment'＝経費明細グリッド／'prepayment'＝ロケ契約料前払金グリッド。
@@ -1120,18 +1140,21 @@ export default function PaymentDetailVending() {
   // 管理項目別合計値の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
   const summaryFit = useFitColumnsToGridWidth();
   const summaryGridColumnStateProps = useGridColumnState(
-    'paymentApproval.expenseSummary.columnState.v2',
+    'paymentApproval.expenseSummary.columnState.v3',
     { onGridReady: summaryFit.onGridReady }
   );
 
   // 経費明細グリッド：分割先固有列も本体列と同じ階層に並べる（2階層化しない）。
   const columnDefsWithTooltip = useMemo(
     () =>
-      withHeaderTooltips([
-        SPLIT_COLLAPSE_COLUMN_DEF,
-        ID_COLUMN_DEF,
-        ...columnDefs,
-      ]),
+      withRequiredColumns(
+        withHeaderTooltips([
+          SPLIT_COLLAPSE_COLUMN_DEF,
+          ID_COLUMN_DEF,
+          ...columnDefs,
+        ]),
+        DETAIL_REQUIRED_COLUMNS
+      ),
     [columnDefs]
   );
 
@@ -1176,10 +1199,9 @@ export default function PaymentDetailVending() {
       AMORTIZATION_INFO_COL_IDS,
       '償却情報'
     );
-    return groupColumnsByIds(
-      grouped,
-      AMORTIZATION_JOURNAL_COL_IDS,
-      '償却仕訳情報'
+    return withRequiredColumns(
+      groupColumnsByIds(grouped, AMORTIZATION_JOURNAL_COL_IDS, '償却仕訳情報'),
+      PREPAYMENT_REQUIRED_COLUMNS
     );
   }, [prepaymentColumnDefs]);
 
@@ -1303,7 +1325,7 @@ export default function PaymentDetailVending() {
             height: auto;
           }
           /* 以下の1行ハイライトはいずれも、各セルの cellStyle 背景（白/グレー）を
-             上書きするため全セルを対象にする。ホバーは共通（grid.css）の上下の青い線と左端の青い帯（UX-117） */
+             上書きするため全セルを対象にする。 */
           /* 計画差異が大きい行（ロケ運転費）：赤背景 */
           .expense-summary-grid .ag-row.expense-summary-alert .ag-cell {
             background-color: var(--expense-alert-bg) !important;
@@ -1383,13 +1405,17 @@ export default function PaymentDetailVending() {
               <React.Fragment key="summary">
                 {/* 管理項目別合計値グリッド。列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、
                     高さは行の数に合わせる（domLayout="autoHeight"。UI/UX UX-188） */}
-                <div className="expense-summary-grid w-full">
+                <div
+                  ref={summaryDetailHeight.detailRef}
+                  className="expense-summary-grid w-full"
+                >
                   {/* 規約例外（集計表）：表示項目（管理区分）ごとの行が決まっている集計表（支払情報サマリ）のため、件数表示（statusBar）は付けない */}
                   <AgGridReact
                     className="grid-summary-table"
                     ref={summaryGridRef}
                     onRowDataUpdated={reveal.onRowDataUpdated}
                     rowData={summaryData}
+                    getRowId={getSummaryRowId}
                     columnDefs={summaryColumnDefsWithTooltip}
                     defaultColDef={summaryDefaultColDef}
                     // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
@@ -1413,65 +1439,28 @@ export default function PaymentDetailVending() {
                 </div>
               </React.Fragment>
             ) : (
-              <React.Fragment key={summaryView}>
-                {/* 合計金額サマリーバー（支払明細情報カードのサマリーバーとスタイルを揃える） */}
-                <div className="flex items-center gap-2 pb-2">
-                  <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
-                    <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
-                      合計金額
-                    </span>
-                    <div className="flex items-stretch divide-x divide-gray-200">
-                      {fromOtherView.summaryItems.map((item) => (
-                        <div
-                          key={item.label}
-                          className="flex w-40 flex-col items-end px-3"
-                        >
-                          <span className="text-xs text-gray-500 whitespace-nowrap">
-                            {item.label}
-                          </span>
-                          <span
-                            className={`text-sm font-bold whitespace-nowrap ${
-                              item.emphasize ? 'text-blue-700' : 'text-gray-900'
-                            }`}
-                          >
-                            {item.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* グリッド高さは管理項目別合計値と同じくリサイズハンドルの調整値に追従する */}
-                <div
-                  className="expense-item-grid w-full"
-                  style={{ height: summaryResize.height }}
-                >
-                  <AgGridReact
-                    rowData={fromOtherView.rowData}
-                    columnDefs={fromOtherView.columnDefs}
-                    defaultColDef={GRID_DEFAULT_COL_DEF}
-                    // 先頭の「No.」は列定義の番号の列で出す（→ buildSplitFromOtherColumnDefs）
-                    getRowId={getRowId}
-                    statusBar={GRID_STATUS_BAR}
-                    // 列状態（列幅・並び順・ソート）の保存／復元（共通フック）
-                    {...fromOtherView.columnStateProps}
-                    // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
-                    {...GRID_BASE_PROPS}
-                  />
-                </div>
-              </React.Fragment>
+              // 分割（IN）・振替（IN）：合計と表をカードにそのまま入れる（共通の FromOtherDeptList。
+              // UI/UX分科会 第3回 決定9〜11・UX-193）。高さは「詳細」の表と同じにする（UX-202）
+              <SummaryInArea heightRem={summaryDetailHeight.heightRem}>
+                <FromOtherDeptList
+                  key={summaryView}
+                  // 先頭の税抜合計は、追加口明細の合計と同じく「合計」と出す（支払明細情報のサマリーバーは「合計金額」のまま）
+                  totals={fromOtherView.summaryItems.map(
+                    ({ label, value }, i) => ({
+                      label: i === 0 ? '合計' : label,
+                      value,
+                    })
+                  )}
+                  rowData={fromOtherView.rowData}
+                  columnDefs={fromOtherView.columnDefs}
+                  defaultColDef={GRID_DEFAULT_COL_DEF}
+                  // 先頭の「No.」は列定義の番号の列で出す（→ buildSplitFromOtherColumnDefs）
+                  getRowId={getRowId}
+                  columnStateProps={fromOtherView.columnStateProps}
+                />
+              </SummaryInArea>
             )}
           </div>
-
-          {/* リサイズハンドル：上下ドラッグで分割（IN）・振替（IN）の表の高さを調整する。
-              計画詳細(NET固定)＝ PlanAggregationPane と同じ共通部品を使う。
-              詳細（管理項目別合計値）は行の数に高さを合わせるため付けない（UI/UX UX-188） */}
-          {summaryView !== '詳細' && (
-            <div className="relative h-2">
-              <ResizeHandle onMouseDown={summaryResize.handleMouseDown} />
-            </div>
-          )}
         </CollapsibleCard>
 
         {/* 支払明細エリア（支払情報サマリカードの下） */}
@@ -1544,7 +1533,6 @@ export default function PaymentDetailVending() {
                             options={PAYMENT_DESTINATION_PANE_OPTIONS}
                             value={paymentDestination}
                             onChange={setPaymentDestination}
-                            placeholder="コード または 名称で検索..."
                           />
                         ),
                       },
@@ -1645,8 +1633,10 @@ export default function PaymentDetailVending() {
                 />
               }
             >
-              {/* 本文の先頭＝合計金額サマリーバー */}
-              <div className="flex px-3 pt-3 pb-2">
+              {/* 本文の先頭の行：左に合計金額サマリーバー、右端に明細追加（表のすぐ上・右寄せ → 02 §6「カードの見出しの行の左右」・UX-135）。
+                  ボタンだけの行を作らず、縦をつめる（UX-208）。
+                  編集したセル（黄）・入力できないセル（灰）の凡例は、見れば分かるため出さない（UI/UX分科会 第3回 決定14・UX-190） */}
+              <div className="flex items-end justify-between gap-2 px-3 pt-3 pb-2">
                 <div className="flex items-center gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
                   <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
                     合計金額
@@ -1671,13 +1661,6 @@ export default function PaymentDetailVending() {
                     ))}
                   </div>
                 </div>
-              </div>
-
-              {/* 表のすぐ上の行（右寄せ）：色の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135） */}
-              <div className="flex items-center justify-end gap-2 px-3 pb-2">
-                {/* 色の凡例（手売りの支払詳細と同じ部品 → 02 CellColorLegend・UX-084） */}
-                <CellColorLegend items={DETAIL_COLOR_LEGEND} />
-                <HeaderDivider />
                 {/* 明細追加（ラベルは表示中グリッドで切り替える） */}
                 <button
                   className="btn-toolbar-outline"
@@ -1697,7 +1680,7 @@ export default function PaymentDetailVending() {
               <div
                 className="expense-item-grid w-full px-3 pt-0 pb-2"
                 // 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-                // 最下部までスクロールした状態で表が画面にちょうど収まる高さ。下ペインを開いている間は
+                // カードの見出しから表の横スクロールバーまでが画面に収まる高さ（UX-203）。下ペインを開いている間は
                 // ペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない
                 style={{
                   height: viewportGridHeight(DETAIL_GRID_OFFSET_REM),

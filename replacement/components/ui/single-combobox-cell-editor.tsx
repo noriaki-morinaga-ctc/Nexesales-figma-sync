@@ -14,14 +14,12 @@ import { getComboCellEditorWidth } from './combo-cell-editor-width';
 // コード／名称どちらでも絞り込んで選択できる。表内のプルダウン項目はこのエディタに統一する。
 // 使用例:
 //   cellEditor: SingleComboboxCellEditor,
-//   cellEditorParams: { comboOptions, placeholder: '管理区分を選択' },
+//   cellEditorParams: { comboOptions },
 //   cellEditorPopup: true,
 //   cellEditorPopupPosition: 'under',
 export interface SingleComboboxCellEditorParams {
   /** 選択肢（value／label／code／badge） */
   comboOptions: SingleComboboxOption[];
-  /** プレースホルダー（今は一覧だけを出すため表示しない。列定義の互換のため残す） */
-  placeholder?: string;
   /** クリア（選択解除）可否（既定: true） */
   clearable?: boolean;
   /** 入力駆動の絞り込み（未入力時は候補を出さない・既定: false） */

@@ -16,21 +16,19 @@ import {
   Stamp,
   ArrowLeft,
 } from 'lucide-react';
-import { AgGridReact } from 'ag-grid-react';
 import type { ColDef, ColGroupDef } from 'ag-grid-community';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
   GRID_DEFAULT_COL_DEF,
-  GRID_STATUS_BAR,
-  GRID_BASE_PROPS,
   GRID_COLORS,
   withHeaderTooltips,
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
   useGridColumnState,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 // 管理区分の「名称→区分値」導出（拡売費明細・支払情報サマリと共通）。
 import { managementClassCode } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
@@ -56,6 +54,7 @@ import type {
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
 import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
+import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/FromOtherDeptList';
 
 // 支払回数の選択肢の初期値（＋支払回数追加で最大回数＋1を末尾へ足す）。
 const INVOICE_COUNT_OPTIONS = ['1', '2', '3'];
@@ -72,7 +71,6 @@ import {
 } from './constants';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import {
-  CARD_CLASS,
   PANE_HEADER_LABEL_CLASS,
   PANE_HEADER_NOTE_CLASS,
   PANE_HEADER_VALUE_CLASS,
@@ -228,13 +226,11 @@ const SPLIT_RO_RIGHT_STYLE = {
   textAlign: 'right' as const,
 };
 
-// 合計サマリーバーの表示項目（支払金額の総合計）。拡売費一覧と同形式。
-const SPLIT_SUMMARY_ITEMS = [
+// 分割（IN）・振替（IN）の合計（支払金額の総合計。金額の枠1つで1行に出す → FromOtherDeptList。UI/UX分科会 第3回 決定11・UX-193）
+const buildSplitTotals = (rows: { payAmount: number }[]) => [
   {
-    label: '支払金額',
-    value: formatInt(
-      SPLIT_FROM_OTHER_ROWS.reduce((s, r) => s + r.payAmount, 0)
-    ),
+    label: '合計',
+    value: formatInt(rows.reduce((s, r) => s + r.payAmount, 0)),
   },
 ];
 
@@ -363,18 +359,18 @@ const buildSplitFromOtherColDefs = (
           width: 80,
           cellStyle: SPLIT_RO_RIGHT_STYLE,
         },
-        {
+        ...codeNameColumns('部署コード', {
           headerName: '部署',
           field: 'srcDept',
           width: 160,
           cellStyle: SPLIT_RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('営業担当者コード', {
           headerName: '営業担当者',
           field: 'srcStaff',
           width: 128,
           cellStyle: SPLIT_RO_STYLE,
-        },
+        }),
       ],
     },
   ]);
@@ -490,73 +486,40 @@ export default function PaymentDetailUnlinked() {
   // 分割（IN）／振替（IN）選択時に支払情報サマリカード内へ表示する
   // 列幅・並び・ソートの状態を保存／復元する（→ 02 §7 列状態の永続化）。分割・振替は別グリッドのため保存先も分ける
   const splitFromOtherColumnStateProps = useGridColumnState(
-    '支払詳細C紐づけなし.他部門から分割.columnState'
+    '支払詳細C紐づけなし.他部門から分割.columnState.v2'
   );
   const transferFromOtherColumnStateProps = useGridColumnState(
-    '支払詳細C紐づけなし.他部門から振替.columnState'
+    '支払詳細C紐づけなし.他部門から振替.columnState.v2'
   );
 
   // 「他部門から分割（振替）された経費明細」一覧（参照専用グリッド）。
   // 本画面は追加口を持たないため拡売費の一覧のみを表示する。
   // 分割・振替は同じ内容だが行データ・行IDを分けて別グリッドとして管理する。
-  const splitFromOtherContent = (
-    gridHeight: number,
-    tab: '分割' | '振替' = '分割'
-  ) => {
+  const splitFromOtherContent = (tab: '分割' | '振替' = '分割') => {
     const isTransfer = tab === '振替';
     const rows = isTransfer ? TRANSFER_FROM_OTHER_ROWS : SPLIT_FROM_OTHER_ROWS;
     const colDefs = isTransfer
       ? TRANSFER_FROM_OTHER_COL_DEFS
       : SPLIT_FROM_OTHER_COL_DEFS;
     const rowIdPrefix = isTransfer ? 'trn-exp' : 'spl-exp';
+    // 合計と表を支払情報サマリのカードにそのまま入れる（共通の FromOtherDeptList。UI/UX分科会 第3回 決定9〜11・UX-193）。
+    // 分割・振替で作り直す（列の状態をそれぞれ復元する）
     return (
-      <div className={`${CARD_CLASS} overflow-hidden`}>
-        <div className="px-3 pt-3">
-          <h3 className="text-base font-bold text-gray-900">拡売費</h3>
-        </div>
-        {/* 合計サマリーバー（拡売費一覧と同形式・支払金額の総合計） */}
-        <div className="px-3 pt-2 pb-2">
-          <div className="inline-flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-            {/* 合計ラベル（全高・左揃え） */}
-            <div className="flex shrink-0 items-center border-r border-gray-200 px-4 text-left text-sm font-bold whitespace-nowrap text-gray-900">
-              合計
-            </div>
-            {/* 総合計（支払金額） */}
-            {SPLIT_SUMMARY_ITEMS.map((item) => (
-              <div
-                key={item.label}
-                className="flex min-w-42 flex-col items-end justify-center border-r border-gray-200 px-3 py-1 last:border-r-0"
-              >
-                <span className="text-xs whitespace-nowrap text-gray-500">
-                  {item.label}
-                </span>
-                <span className="text-sm font-bold whitespace-nowrap text-blue-700">
-                  {item.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div
-          className="expense-item-grid w-full px-3 pt-0 pb-3"
-          style={{ height: gridHeight }}
-        >
-          <AgGridReact
-            {...(isTransfer
-              ? transferFromOtherColumnStateProps
-              : splitFromOtherColumnStateProps)}
-            rowData={rows}
-            columnDefs={colDefs}
-            defaultColDef={SPLIT_FROM_OTHER_DEFAULT_COL_DEF}
-            // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
-            columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
-            getRowId={(params) => `${rowIdPrefix}-${params.data.no}`}
-            statusBar={GRID_STATUS_BAR}
-            {...GRID_BASE_PROPS}
-          />
-        </div>
-      </div>
+      <FromOtherDeptList
+        key={rowIdPrefix}
+        totals={buildSplitTotals(rows)}
+        rowData={rows}
+        columnDefs={colDefs}
+        defaultColDef={SPLIT_FROM_OTHER_DEFAULT_COL_DEF}
+        // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
+        columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
+        getRowId={(params) => `${rowIdPrefix}-${params.data.no}`}
+        columnStateProps={
+          isTransfer
+            ? transferFromOtherColumnStateProps
+            : splitFromOtherColumnStateProps
+        }
+      />
     );
   };
 
@@ -698,7 +661,7 @@ export default function PaymentDetailUnlinked() {
   return (
     // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
     <div
-      className="flex h-full w-full overflow-hidden bg-gray-100"
+      className="flex h-full w-full overflow-hidden"
       {...rounds.inputHandlers}
     >
       {/* 左ペイン：メインコンテンツ */}
@@ -788,6 +751,8 @@ export default function PaymentDetailUnlinked() {
                       // コピー・明細追加した行を左端の帯で示し、凡例を出す
                       //（一番下に追加されても分かるようにする。他の支払詳細画面と同じ）。
                       showCopySourceBand
+                      // カードの見出しの行に合計の表示があり既定より高いため、カード全体が画面に収まる値を実測で渡す（UX-203・UX-209）
+                      gridOffsetRem={16.25}
                       // 支払回数のタブの支払金額・請求方法に使う（UX-168）
                       onBreakdownChange={handleExpenseBreakdownChange}
                     />
@@ -945,7 +910,8 @@ export default function PaymentDetailUnlinked() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>計画書インポート</DialogTitle>
-              <DialogDescription>
+              {/* 説明文は出さない（→ UI/UX分科会 第3回 決定16・UX-191）。読み上げ用にだけ持つ */}
+              <DialogDescription className="sr-only">
                 販売計画表Excelファイルをアップロードします。
               </DialogDescription>
             </DialogHeader>
@@ -999,7 +965,6 @@ export default function PaymentDetailUnlinked() {
         open={isPlanSelectionPaneShown}
         onClose={() => setIsPlanSelectionPaneShown(false)}
         title="拡売費計画引用"
-        description="支払明細に紐づける計画明細を選択します"
         initialHeightRatio={0.5}
         minHeight={18}
         headerContent={
@@ -1028,7 +993,7 @@ export default function PaymentDetailUnlinked() {
         open={isQuoteSelectionPaneShown}
         onClose={() => setIsQuoteSelectionPaneShown(false)}
         title="支払引用追加"
-        // 説明文の代わりに、タイトル直下（固定ヘッダー内）へ検索条件
+        // タイトルの右（固定ヘッダー内）へ検索条件
         //（対象年月 From-To・支払先）を配置する。
         // ヘッダーはスクロールしないため常に見える。
         headerContent={

@@ -65,10 +65,7 @@ export function CommentDraftField({
           rows={3}
           className="w-full resize-y rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
         />
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-gray-500">
-            追加せずに申請・承認・差戻しなどをすると、操作と一緒に送ります
-          </p>
+        <div className="flex justify-end">
           <button
             type="button"
             className="btn-action-base btn-action-blue shrink-0"

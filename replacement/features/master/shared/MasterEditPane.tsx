@@ -202,11 +202,11 @@ export function MasterEditPane({
             </label>
             {isMultiCreateField(field, mode) ? (
               <MultiCombobox
+                placeholder=""
                 id={restId}
                 options={toComboOptions(radioRestOptions(field))}
                 value={splitMultiValue(value)}
                 onChange={(v) => onChange(field.key, joinMultiValue(v))}
-                placeholder="選択してください"
                 disabled={disabled}
               />
             ) : (
@@ -215,20 +215,10 @@ export function MasterEditPane({
                 options={toComboOptions(radioRestOptions(field))}
                 value={value}
                 onChange={(v) => onChange(field.key, v)}
-                placeholder={
-                  field.kind === 'combo'
-                    ? 'コード または 名称で検索...'
-                    : '選択してください'
-                }
                 ariaRequired={field.required}
                 disabled={disabled}
                 searchable={field.kind === 'combo'}
               />
-            )}
-            {isMultiCreateField(field, mode) && (
-              <p className="text-xs text-gray-500">
-                複数選択できます。選んだ{field.label}ごとに 1 件ずつ登録します。
-              </p>
             )}
           </div>
         )}
@@ -258,11 +248,11 @@ export function MasterEditPane({
       // 複数選択して、選んだ値ごとに 1 件ずつ登録する（登録・コピー登録。入力値は区切り文字でつないだ文字列で持つ。Q&A QC-016）
       return (
         <MultiCombobox
+          placeholder=""
           id={id}
           options={toComboOptions(field.options)}
           value={splitMultiValue(value)}
           onChange={(v) => onChange(field.key, joinMultiValue(v))}
-          placeholder="選択してください"
           disabled={disabled}
         />
       );
@@ -278,7 +268,7 @@ export function MasterEditPane({
             value={value}
             onChange={(v) => onChange(field.key, v)}
             // 任意の判断軸は未設定＝「指定なし」を表示し、クリアで未設定に戻せる
-            placeholder={field.emptyLabel ?? 'コード または 名称で検索...'}
+            placeholder={field.emptyLabel}
             clearable={!field.required}
             ariaRequired={field.required}
             disabled={disabled}
@@ -292,7 +282,7 @@ export function MasterEditPane({
             options={toComboOptions(field.options)}
             value={value}
             onChange={(v) => onChange(field.key, v)}
-            placeholder={field.emptyLabel ?? '選択してください'}
+            placeholder={field.emptyLabel}
             clearable={!field.required}
             ariaRequired={field.required}
             disabled={disabled}
@@ -381,7 +371,6 @@ export function MasterEditPane({
       open={open}
       onClose={onClose}
       title={paneTitle}
-      description={`${def.entityLabel}マスタの${actionLabel}を行います`}
       // 幅の広い入力欄（複数行・40 文字以上）を持つ画面は広げて開く（Q&A QM-034）
       initialWidth={paneWidthOf(def)}
       // 未保存の入力があれば、×・Esc・別のペインを開くときに破棄の確認を出す（画面設計標準 3.4）
@@ -413,11 +402,6 @@ export function MasterEditPane({
             </ul>
           </div>
         )}
-        {mode === 'create' && (
-          <p className="text-xs text-gray-500">
-            登録後は入力内容をクリアし、続けて登録できます。終了するときは右上の×で閉じてください。
-          </p>
-        )}
         <div className={PANE_FORM_CLASS}>
           {formFields(def).map((field) => (
             <Fragment key={field.key}>
@@ -427,26 +411,20 @@ export function MasterEditPane({
                   id={`${def.routeId}-form-${field.key}-label`}
                   className={PANE_LABEL_CLASS}
                 >
-                  {field.label}
                   {!field.readOnly && field.required && <RequiredBadge />}
+                  {field.label}
                 </span>
               ) : (
                 <label
                   htmlFor={`${def.routeId}-form-${field.key}`}
                   className={PANE_LABEL_CLASS}
                 >
-                  {field.label}
                   {field.required && <RequiredBadge />}
+                  {field.label}
                 </label>
               )}
               <div className="flex min-w-0 flex-col gap-1">
                 {renderControl(field)}
-                {isMultiCreateField(field, mode) && !isRadioField(field) && (
-                  <p className="text-xs text-gray-500">
-                    複数選択できます。選んだ{field.label}ごとに 1
-                    件ずつ登録します。
-                  </p>
-                )}
                 {field.note && (
                   <p className="text-xs text-gray-500">{field.note}</p>
                 )}

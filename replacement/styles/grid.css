@@ -37,27 +37,9 @@
   padding: 0.25rem 0.5rem;
 }
 
-/* AG Grid 行ホバー効果。ホバー色は gridTheme.ts の rowHoverColor へ移管（公式 Theming API）。
-   ここではテーマparamに無いトランジション（フェード）のみ補う。 */
-.ag-row:not(.ag-full-width-row):not(.ag-row-pinned) {
-  transition: background-color 150ms ease-in-out;
-}
-
-/* 行ホバー（全グリッド共通。UX-117 → 02 §7「行ホバー」）：背景は塗らず（セルの編集可否の白・灰を変えない）、
-   行の上下に青い線、先頭の列の左端に青い帯（0.25rem）を出す。セルの inset の影で描く（行の背景は
-   セルの背景に隠れるため）。色は --grid-row-hover-line（GRID_COLORS.rowHoverLine）。 */
-.ag-row-hover:not(.ag-full-width-row):not(.ag-row-pinned) .ag-cell {
-  box-shadow:
-    inset 0 1px 0 var(--grid-row-hover-line),
-    inset 0 -1px 0 var(--grid-row-hover-line);
-}
-.ag-row-hover:not(.ag-full-width-row):not(.ag-row-pinned)
-  .ag-cell[aria-colindex='1'] {
-  box-shadow:
-    inset 0.25rem 0 0 var(--grid-row-hover-line),
-    inset 0 1px 0 var(--grid-row-hover-line),
-    inset 0 -1px 0 var(--grid-row-hover-line);
-}
+/* 行ホバー（マウスの移動に付いてくる行のハイライト）は付けない（全グリッド共通。UI/UX分科会 第3回 決定20・UI/UX UX-196）。
+   公式の suppressRowHoverHighlight を共通の設定（grid/gridSetup）で付けるため、ここで行・セルのホバーの色を書かない。
+   クリックしたセルの枠（フォーカス）は AG Grid 標準のまま。 */
 
 /* ============================================
    AG Grid チェックボックス中央配置
@@ -250,8 +232,7 @@
    共通フック useRevealNewRows が AG Grid 公式の flashCells で行を光らせ、そのあいだ行に
    data-reveal-source（行の _copySource）を付ける。色は左端の帯の色を薄くした色
    （--grid-copy-flash-*＝COPY_SOURCE_FLASH_COLORS）。帯の無い行は AG Grid 標準の色のまま。
-   光っている1秒間は行ホバー（共通の .ag-row-hover … .ag-cell と、画面の <style> の
-   .〇〇-grid .ag-row-hover:not(…):not(…) .ag-cell[style*=…]〈詳細度はクラス・属性6つ〉）より優先させるため、
+   光っている1秒間は、画面の <style> のセルの色の指定（.〇〇-grid .ag-cell[style*=…] など）より優先させるため、
    クラスを重ねて詳細度を上げる（クラス・属性8つ）。 */
 .ag-root-wrapper
   .ag-row.ag-row.ag-row[data-reveal-source='new']
@@ -473,10 +454,7 @@
 /* 非活性（承認待ち以外の行）はチェックボックス列のセル全体を灰色で塗りつぶす。
    クラスは selectionColumnDef の cellClass（AG Grid 公式）で付与している。
    !important はセル独自の背景（cellStyle）に勝たせるため（本ファイルの
-   .ag-cell.ag-cell-changed 等と同じ方針）。
-   ただし行ホバーの一律上書き（.ag-row-hover:not(…):not(…) .ag-cell）は
-   詳細度が高く同じく !important のため、ホバー中は全グリッド共通の薄い青が
-   優先される（＝全グリッド共通のホバー仕様どおり。意図した挙動）。 */
+   .ag-cell.ag-cell-changed 等と同じ方針）。 */
 .sales-plan-list-grid .ag-cell.cell-selection-disabled {
   background-color: var(--grid-selection-disabled-bg) !important;
 }
@@ -650,9 +628,9 @@
    分割のまとまり（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
    No. 列の左端の帯（親＝濃い青・枝番＝薄い青）、枝番の No. は「└」で字下げ、
    開いている分割の親行の上と最後の枝番行の下に太い線（splitNoCellClassRules・splitGroupRowClassRules）。
-   行ホバーの線（セルの box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
+   セルの影（box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
    ============================================ */
-/* 帯は背景の画像で描く（セルの背景色〈cellStyle〉・行ホバーの線〈box-shadow〉とぶつからない） */
+/* 帯は背景の画像で描く（セルの背景色〈cellStyle〉・セルの影〈box-shadow〉とぶつからない） */
 .ag-cell.cell-split-parent,
 .ag-cell.cell-split-branch {
   background-repeat: no-repeat;
@@ -700,4 +678,31 @@
 }
 .ag-row.row-split-end::after {
   bottom: 0;
+}
+
+/* 表の必須の列：見出しの名前の末尾に赤字の「※」（UI/UX分科会 第3回 決定24・UI/UX UX-197 → 02 §7「必須の列の見出し（※）」）。
+   印のクラスは列の定義に withRequiredHeader（grid/RequiredHeader）で付ける。色は必須の印（RequiredBadge）と同じ赤。
+   印の文字は --grid-required-mark（gridStyles.ts の GRID_REQUIRED_MARK。CSS に全角の記号を書かない → 01・UX-123） */
+.ag-header-cell.header-required .ag-header-cell-text::after,
+.ag-header-group-cell.header-required .ag-header-group-text::after {
+  content: var(--grid-required-mark);
+  margin-left: 0.125rem;
+  font-weight: 700;
+  color: var(--grid-required-empty-border);
+}
+
+/* 支払詳細の合計表（PaymentAmountBreakdownTable。UX-206）。行（項目×請求・支払・差額）が必ずあるため、
+   公式の domLayout="autoHeight" が「行が無いとき」のために持つ表の本体の最小の高さ（150px）を外し、
+   行が少ない（開閉式の合計表は3行）ときに表の下に空きを作らない（→ 02 §7「集計表の幅と高さ」） */
+.payment-amount-breakdown-grid .ag-layout-auto-height .ag-center-cols-viewport,
+.payment-amount-breakdown-grid
+  .ag-layout-auto-height
+  .ag-center-cols-container {
+  min-height: 0;
+}
+/* 項目名の結合したセル（公式のセル結合 spanRows）は左右の余白が 0 になるため、ほかのセルと同じ余白を付ける
+   （左寄せ・縦の中央は列の cellClass の共通クラス cell-left-vmiddle） */
+.payment-amount-breakdown-grid .ag-spanned-cell {
+  padding-left: var(--ag-cell-horizontal-padding);
+  padding-right: var(--ag-cell-horizontal-padding);
 }

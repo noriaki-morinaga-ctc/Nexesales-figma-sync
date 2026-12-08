@@ -281,10 +281,7 @@ export const AddExpensePane = forwardRef<
         />
       </FieldGroup>
 
-      <FieldGroup
-        title="商流・組織"
-        description="明細行は画面の基本情報の値を表示します（分割先の行でのみ変更できます）。"
-      >
+      <FieldGroup title="商流・組織">
         <ReadOnlyField
           id="add-exp-store"
           label="販売店"

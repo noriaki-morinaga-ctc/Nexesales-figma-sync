@@ -63,21 +63,15 @@ setupAgGrid();
  *   - `payment-detail-vending` … 支払詳細(自販機)
  *   - `payment-detail-with-invoice` … 支払詳細(追加口請求書有)
  *   - `payment-detail-without-invoice` … 支払詳細(追加口請求書無)
- *   - `payment-detail-other` … 支払詳細(その他)（★廃止）
  *   - `payment-detail-unlinked` … 支払詳細(商流販売店紐づけなし)
- *   - `payment-detail-quote` … 支払詳細(引用)
- *   - `payment-detail-quote-entry` … 支払詳細(引用) 入力
  *   - `transfer-detail` … 振替詳細
- *   - `quote-list` … 引用一覧（★廃止）
  *   - `location-contract-amortization-list` … ロケ契約(償却)一覧
- *   - `location-contract-fee-list` … ロケ契約料一覧（★廃止）
  *   - `billing-edi-list` … 請求EDI取込一覧
  *   - `billing-edi-detail` … 請求EDI取込結果詳細
  *   - `billing-list` … 請求一覧
  *   - `billing-detail-edi` … 請求詳細(請求EDI)
  *   - `billing-detail-aic` … 請求詳細(AIC入力)
  *   - `unamortized-project-billing-list` … 未償却案件請求一覧
- *   - `unamortized-project-billing` … 未償却案件請求（★廃止）
  * - 予算
  *   - `budget-reference-registration` … 予算参照登録
  * - マスタ

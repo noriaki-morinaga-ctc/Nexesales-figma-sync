@@ -110,8 +110,7 @@ export function AggregationFilter({
 
           {excludePairs.length === 0 ? (
             <p className="rounded-md bg-gray-50 px-3 py-3 text-xs text-gray-400">
-              除外ペアは未登録です。「＋ 除外ペアを追加」で、集計対象から外す
-              メタブランド × 容器容量G の組合せを指定できます。
+              除外ペアは未登録です。
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -137,7 +136,6 @@ export function AggregationFilter({
                     options={brandOptions}
                     value={pair.brand}
                     onChange={(val) => handleChangePair(idx, 'brand', val)}
-                    placeholder="メタブランド"
                     clearable
                   />
                   <div className="flex items-center gap-1.5">
@@ -149,7 +147,6 @@ export function AggregationFilter({
                         onChange={(val) =>
                           handleChangePair(idx, 'capacity', val)
                         }
-                        placeholder="容器容量G"
                         clearable
                       />
                     </div>
@@ -226,7 +223,7 @@ export function AggregationFilter({
           </Table>
         ) : (
           <p className="rounded-md bg-gray-50 px-3 py-3 text-xs text-gray-400">
-            メタブランドと容器容量Gを1つ以上選択してください。
+            メタブランド・容器容量Gが選ばれていません。
           </p>
         )}
       </div>

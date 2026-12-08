@@ -333,8 +333,7 @@ export function PlanUnitView({
               className="mb-2 shrink-0 text-sm text-gray-700"
               data-hidden-member-note
             >
-              計画期間の外の商流販売店が {hiddenMemberCount}{' '}
-              件あります（全期間表示をオンにすると表示します）。
+              計画期間の外の商流販売店が {hiddenMemberCount} 件あります。
             </p>
           )}
           <div className="plan-unit-class-grid flex-1 min-h-0 w-full">

@@ -35,6 +35,13 @@ export const BUTTON_BASE =
 // リンク（text-blue-600）と同じ明るい青だとリンクと誤解されるため、リンクより濃い紺にする（UI/UX UX-009・UX-010）。
 export const FORM_LABEL_CLASS = 'text-sm font-bold text-blue-900';
 
+// 右ペインの入力項目の並び（項目名は入力欄の上）。ペインの本文の幅（@container）に合わせて、狭いと1列・既定の幅で2列・広げたら3列
+//（UI/UX分科会 第3回 決定7・UX-198 → 05「右ペインの入力項目の並び」）。項目の間は縦 gap-y-3 でそろえ、縦をコンパクトにする
+export const PANE_FIELD_GRID_CLASS =
+  'grid grid-cols-1 gap-x-4 gap-y-3 @sm:grid-cols-2 @2xl:grid-cols-3';
+// 右ペインの入力項目の並びで、1行を使い切る項目（摘要・説明など）
+export const PANE_FIELD_FULL_CLASS = '@sm:col-span-2 @2xl:col-span-3';
+
 // 一覧画面の検索条件の並び（全画面で同じ5列にし、画面が違っても同じ画面幅なら項目の幅・縦の線をそろえる）。
 // 各項目は「ラベル＋入力欄（flex-1 min-w-0）」の flex 行にし、範囲指定も開始～終了をセットで1項目分に置く（→ 05）。
 export const SEARCH_GRID_CLASS = 'grid grid-cols-5 gap-x-5 gap-y-2.5';
@@ -102,13 +109,14 @@ export const BASIC_INFO_WIDE_CELL_CLASS = 'col-span-2';
 export const SCREEN_TITLE_CLASS = 'text-lg font-bold text-gray-900';
 // カード（白地の箱）：白・角丸・枠 card-border・影 shadow-card（UI/UX分科会 決定事項21＝宮澤案。UX-031）。
 // 開閉するカードは CollapsibleCard（この定数を使う）。開閉しないカードを画面で組むときもこれを使う。
-// 支払詳細の選んでいる支払回の内容（支払情報から明細の終わりまで）を囲む枠。上の支払回数のタブの
-// 白い帯（PaymentRoundBar）が枠の上の辺になり、その回の内容が1つのまとまりだと分かるようにする
+// 支払詳細の選んでいる支払回の内容（支払情報から明細の終わりまで）を囲む枠。選んでいる支払回数のタブ
+// （PaymentRoundBar）から下の枠までをひと続きに囲み、その回の内容が1つのまとまりだと分かるようにする
 // （UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案）。
-// 線はカードと同じ細い灰色、背景は画面と同じ（青い線・薄い青の背景はやめた。UI/UX UX-187。Figma #19）。
-// 上の辺は帯の下の線を使うため付けない（border-t-0）。
+// 線は細い薄い青・背景はごく薄い青にし、元の青の太線・薄い青の背景より弱くする
+// （UI/UX分科会 第3回 決定2・UI/UX UX-194）。選んでいるタブも同じ線・背景にする（PaymentRoundBar）。
+// 上の辺はタブの並びの下の線を使うため付けない（border-t-0）。
 export const PAYMENT_ROUND_FRAME_CLASS =
-  'rounded-b-lg border border-t-0 border-card-border p-3';
+  'rounded-b-lg border border-t-0 border-blue-300 bg-blue-50/50 p-3';
 export const CARD_CLASS =
   'bg-white rounded-lg border border-card-border shadow-card';
 // カード／セクションタイトル：1rem(16px) 太字 紺（brand-navy-900。UX-031）
