@@ -327,12 +327,18 @@ export const GridHiddenColumnsStatusPanel = (props: CustomStatusPanelProps) => (
 // 明細グリッドの右端に置く行操作メニュー（三点リーダー＝ケバブメニュー）。
 // メニュー項目（DropdownMenuItem／DropdownMenuCheckboxItem）は利用側が children で渡す。
 //
-// マウスホバーで開き、三点リーダーとメニューの両方からポインタが外れたら閉じる。
-// トリガーからメニューへポインタを移す間に一瞬どちらからも外れるため、
-// 閉じるまでに猶予（ROW_MENU_CLOSE_DELAY_MS）を置いてから閉じる。
-// 乗せて開く範囲はセル全体（左右の余白も含む）にし、乗せて開いたあとに「︙」を押しても閉じない
-// （Figma 支払詳細(追加口請求書有) #69・UI/UX UX-184）。
-const ROW_MENU_CLOSE_DELAY_MS = 200;
+// マウスを乗せた瞬間に開き、三点リーダーとメニューの両方から外れたら閉じる（待たない。
+// Figma 支払詳細(追加口請求書有) #69「マウスオーバーと同時に表示・非表示」・UI/UX UX-215）。
+// ・メニューは「︙」のすぐ左に、上端をそろえて隙間なく出す。「︙」は表の右端の列のため、メニューへは左へ動かすだけで
+//   ほかの行の「︙」を通らず、別の行のメニューに入れ替わらない（下に出すと、途中で下の行の「︙」をかすめて入れ替わった）。
+// ・「︙」からメニューへ移る境目で一瞬どちらからも外れるため、閉じるまでにごく短い猶予（ROW_MENU_CLOSE_DELAY_MS）を置く。
+// ・開くメニューは常に1つ（ほかの行のメニューは閉じる）。拡大・すべり込みのアニメーションは付けず、すぐ出してすぐ消す。
+// ・乗せて開く範囲はセル全体（左右の余白も含む）にし、乗せて開いたあとに「︙」を押しても閉じない（UI/UX UX-184）。
+// ・マウスで開いたときは、閉じたあとに「︙」へフォーカスを戻さない（キーボード操作の青い枠が残るため）。
+//   キーボード（Tab→Enter）で開いたときは既定どおり、開くとメニューへ、閉じると「︙」へフォーカスを移す（→ 06）。
+const ROW_MENU_CLOSE_DELAY_MS = 100;
+// いま開いている行の操作メニューを閉じる関数（アプリで1つ。別の行のメニューを開くときに閉じる）
+let closeOpenRowMenu: (() => void) | null = null;
 
 interface RowActionMenuProps {
   // メニュー項目。
@@ -346,10 +352,9 @@ export function RowActionMenu({
   title = '操作',
 }: RowActionMenuProps) {
   const [open, setOpen] = useState(false);
-  // ホバーで開いたかどうか。ホバーで開いたときはメニューへフォーカスを移さない
-  //（ポインタを動かしただけでフォーカスがグリッドから奪われないようにする）。
-  // キーボード操作（Tab→Enter）で開いたときは既定どおりフォーカスを移す。
-  const openedByHoverRef = useRef(false);
+  // キーボードで開いたかどうか。マウス（乗せる・押す）で開いたときは、開いてもメニューへ、
+  // 閉じても「︙」へフォーカスを移さない（ポインタを動かしただけでフォーカスがグリッドから奪われず、青い枠も残らない）。
+  const openedByKeyboardRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   // 乗せて開く範囲（セル全体）。ここを押したときはメニューの外を押したとみなさない
   const hoverAreaRef = useRef<HTMLDivElement>(null);
@@ -360,9 +365,21 @@ export function RowActionMenu({
     closeTimerRef.current = null;
   }, []);
 
+  // 開いたら、ほかの行で開いているメニューを閉じ、自分を「開いているメニュー」として覚える
+  const closeNow = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    if (!open) return;
+    if (closeOpenRowMenu && closeOpenRowMenu !== closeNow) closeOpenRowMenu();
+    closeOpenRowMenu = closeNow;
+    return () => {
+      if (closeOpenRowMenu === closeNow) closeOpenRowMenu = null;
+    };
+  }, [open, closeNow]);
+
+  // 乗せた瞬間に開く
   const openByHover = useCallback(() => {
     clearCloseTimer();
-    openedByHoverRef.current = true;
+    openedByKeyboardRef.current = false;
     setOpen(true);
   }, [clearCloseTimer]);
 
@@ -390,26 +407,28 @@ export function RowActionMenu({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="rounded p-1 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            // フォーカスの青い枠はキーボード操作のときだけ（focus-visible）
+            className="rounded p-1 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             aria-label="操作メニュー"
             title={title}
-            // ポインタ・キーボードでの操作はホバー以外の経路として扱う。
             // 開いている（乗せて開いた）ときに押しても、開閉の切り替えで閉じないようにする
             //（Radix は既定の動作を止めると開閉を切り替えない）。
             onPointerDown={(event) => {
-              if (open) {
-                event.preventDefault();
-                return;
-              }
-              openedByHoverRef.current = false;
+              openedByKeyboardRef.current = false;
+              if (open) event.preventDefault();
             }}
-            onKeyDown={() => (openedByHoverRef.current = false)}
+            onKeyDown={() => (openedByKeyboardRef.current = true)}
           >
             <EllipsisVertical className="h-4 w-4" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          align="end"
+          // 「︙」のすぐ左に、上端をそろえて隙間なく出す（ほかの行の「︙」を通らずにメニューへ移れる）
+          side="left"
+          align="start"
+          sideOffset={0}
+          // すぐ出してすぐ消す（拡大・すべり込みのアニメーションを付けない）
+          className="data-[state=closed]:animate-none! data-[state=open]:animate-none!"
           onMouseEnter={clearCloseTimer}
           onMouseLeave={closeAfterDelay}
           // 開いたまま「︙」（セル）を押したときは、メニューの外を押したとして閉じない
@@ -418,11 +437,15 @@ export function RowActionMenu({
               event.preventDefault();
             }
           }}
+          // マウスで開いたときは、閉じたあとに「︙」へフォーカスを戻さない（青い枠が残るため）
+          onCloseAutoFocus={(event) => {
+            if (!openedByKeyboardRef.current) event.preventDefault();
+          }}
           // Radix の DropdownMenuContent の型には無いが、実行時は中の MenuContent にそのまま渡って効く
-          // （ホバーで開いたときに先頭の項目へフォーカスを移さない）
+          // （マウスで開いたときに先頭の項目へフォーカスを移さない）
           // @ts-expect-error onOpenAutoFocus は公開の型に無い
           onOpenAutoFocus={(event) => {
-            if (openedByHoverRef.current) event.preventDefault();
+            if (!openedByKeyboardRef.current) event.preventDefault();
           }}
         >
           {children}

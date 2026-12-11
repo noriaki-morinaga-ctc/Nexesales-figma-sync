@@ -60,6 +60,9 @@ export { useRevealNewRows } from './useRevealNewRows';
 export { viewportGridHeight } from './gridHeight';
 export type { GridFilterLockContext } from './gridFilterClearMenu';
 export { cellHoverCopyHandlers, CellHoverCopyButton } from './CellHoverCopy';
+export { CheckboxCellClick } from './CheckboxCellClick';
+export { useSpannedCellRangeDrag } from './useSpannedCellRangeDrag';
+export type { RowSpanRange } from './useSpannedCellRangeDrag';
 export type {
   UseRevealNewRows,
   UseRevealNewRowsOptions,
@@ -123,6 +126,7 @@ export {
 } from './GridComponents';
 export type { CellColorLegendItem } from './GridComponents';
 export {
+  GridLegend,
   LegendInnerHeader,
   withLegendHeader,
   copySourceLegendItems,

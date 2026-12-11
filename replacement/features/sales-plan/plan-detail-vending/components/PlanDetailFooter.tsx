@@ -34,7 +34,11 @@ export function PlanDetailFooter({
   onBack,
 }: PlanDetailFooterProps) {
   return (
-    <div className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10">
+    <div
+      // data-screen-footer：画面下部のアクションバーの目印（プルダウンの一覧をこの上端までに収める。UI/UX UX-219）
+      data-screen-footer
+      className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
+    >
       <div className="flex flex-wrap gap-3 justify-between">
         <div className="flex flex-wrap gap-3">
           <button

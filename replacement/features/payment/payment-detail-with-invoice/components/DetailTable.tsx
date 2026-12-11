@@ -40,6 +40,7 @@ import {
   useChangedCells,
   useRevealNewRows,
   withLegendHeader,
+  GridLegend,
   RowActions,
   rowActionsColumnWidths,
   GRID_NUMBER_TEXT_FILTER,
@@ -79,6 +80,7 @@ import {
 } from '@/features/payment/payment-detail-with-invoice/utilsEntryRows';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 import * as MovedRow from '@/features/payment/shared/payment-detail/MovedRowNoCell';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 
 export interface DetailTableHandle {
   // 拡売費一覧の「追加口処理」ボタンから呼ばれ、「拡売費処理／に移動」で外した明細を
@@ -123,15 +125,14 @@ interface DetailTableProps {
 }
 
 // 赤表示の行（サマリ商品の計画で請求NET＜計画NET・計画に無い明細）の背景（配色は共通トークン）。
-// 行全体は薄い赤、担当者が直す・確かめる列だけ濃い赤で強調する（UI/UX UX-149）。
+// 行全体は薄い赤、担当者が直す・確かめる列だけセルの内側の赤い枠で強調する（UI/UX UX-149・UX-214）。
 const OVER_BILLED_ROW_BG = GRID_COLORS.entryAlertRowBg;
-const OVER_BILLED_CELL_BG = GRID_COLORS.entryAlertCellBg;
 
 // 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、
 // カードの見出し・合計表（閉じた状態）・明細追加の行・余白）。カードの見出しから
 // 表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1。実測で決めた値）。
 const ENTRY_CARD_GRID_OFFSET_REM = 18.25;
-// 赤表示の行で濃い赤にする列：支払NET（追加口分）・支払NET（全体）・拡売費バラ単価（NET未承認）・照合支払区分。
+// 赤表示の行で赤い枠で囲む列（濃い赤で塗るのは大げさなため枠にした → Figma 支払詳細(追加口請求書有) #2・UI/UX UX-214）：支払NET（追加口分）・支払NET（全体）・拡売費バラ単価（NET未承認）・照合支払区分。
 // 適用1・2は強調しなくても書き漏れない想定のため強調しない（Figma 支払詳細(追加口請求書有) コメントの結論）。
 const OVER_BILLED_EMPHASIS_FIELDS: ReadonlySet<string> = new Set([
   'addNet',
@@ -139,16 +140,24 @@ const OVER_BILLED_EMPHASIS_FIELDS: ReadonlySet<string> = new Set([
   'expUnit',
   'matchType',
 ]);
-// 赤表示の行のセルの背景（強調する列は濃い赤、それ以外は薄い赤）
-const overBilledBgOf = (params: { colDef?: { field?: string } }): string =>
-  OVER_BILLED_EMPHASIS_FIELDS.has(String(params.colDef?.field ?? ''))
-    ? OVER_BILLED_CELL_BG
-    : OVER_BILLED_ROW_BG;
 
-// 追加口明細の凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
+// 赤表示の行で、赤い枠で囲む列のセルか（defaultColDef の cellClassRules で使う）
+const isOverBilledFrameCell = (params: {
+  data?: AdditionalEntryData;
+  colDef: { field?: string };
+}): boolean =>
+  !params.data?.isTotal &&
+  isOverBilled(params.data) &&
+  OVER_BILLED_EMPHASIS_FIELDS.has(String(params.colDef.field ?? ''));
+
+// 追加口明細の No. 列に付く印の凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
 // 編集したセル（黄）・入力できないセル（灰）は見れば分かるため入れない。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
 const ENTRY_COLOR_LEGEND: CellColorLegendItem[] = [
   MovedRow.movedRowLegendItem(MovedRow.MOVED_FROM_EXPENSE_LABEL), // 行の色でなく No. 列のアイコン（UX-183）
+];
+// 追加口明細の表全体に関わる凡例（行全体を赤くする）。表のすぐ上の行に常に出す
+//（グリッド全体に対する凡例は常時表示。第3回 議事録へのコメント・UX-211）。
+const ENTRY_GRID_LEGEND: CellColorLegendItem[] = [
   {
     color: OVER_BILLED_ROW_BG,
     label: '請求NETが計画NETを下回る明細（サマリ商品の計画）・計画に無い明細',
@@ -656,7 +665,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'right',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params), textAlign: 'right' }
+          ? { backgroundColor: OVER_BILLED_ROW_BG, textAlign: 'right' }
           : isCellChanged(params)
             ? changedCellStyle({ textAlign: 'right' })
             : {
@@ -673,7 +682,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'right',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params), textAlign: 'right' }
+          ? { backgroundColor: OVER_BILLED_ROW_BG, textAlign: 'right' }
           : {
               backgroundColor: GRID_COLORS.readonly,
               textAlign: 'right',
@@ -685,7 +694,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       params.data?.isTotal
         ? totalCellStyle()
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params) }
+          ? { backgroundColor: OVER_BILLED_ROW_BG }
           : { backgroundColor: GRID_COLORS.readonly }
     );
 
@@ -695,7 +704,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       params.data?.isTotal
         ? totalCellStyle()
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params) }
+          ? { backgroundColor: OVER_BILLED_ROW_BG }
           : isCellChanged(params)
             ? changedCellStyle()
             : { backgroundColor: GRID_COLORS.editable }
@@ -710,7 +719,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'center',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params), textAlign: 'center' }
+          ? { backgroundColor: OVER_BILLED_ROW_BG, textAlign: 'center' }
           : isCellChanged(params)
             ? changedCellStyle({ textAlign: 'center' })
             : {
@@ -727,7 +736,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             textAlign: 'center',
           }
         : isOverBilled(params.data)
-          ? { backgroundColor: overBilledBgOf(params), textAlign: 'center' }
+          ? { backgroundColor: OVER_BILLED_ROW_BG, textAlign: 'center' }
           : {
               backgroundColor: GRID_COLORS.editable,
               textAlign: 'center',
@@ -995,7 +1004,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         },
         withRequiredHeader({
           // 照合支払区分（見出し）／※差がある場合のみ（項目名）。必須の列のため、まとまりの見出しの末尾に赤字の「※」
-          //（withRequiredHeader。最終NET も同じ → UI/UX分科会 第3回 決定24・UX-197）。
+          //（withRequiredHeader。最終NET も同じ → UI/UX分科会 第3回 決定23・UX-197）。
           // 差が発生した明細のみ手動で選択する。
           headerName: '照合支払区分',
           children: [
@@ -1137,6 +1146,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         cellClassRules: {
           // 共通の決まり（値が無いセルを灰色の「-」にする cell-empty など）を引き継ぐ（→ UI/UX UX-080）
           ...GRID_DEFAULT_COL_DEF.cellClassRules,
+          // 赤表示の行の、担当者が直す・確かめる列を赤い枠で囲む（→ grid.css・UI/UX UX-214）
+          'cell-entry-alert-frame': isOverBilledFrameCell,
           'formula-ref-highlight': (params) => {
             // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
             const field = (params.colDef as ColDef).field;
@@ -1189,8 +1200,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               item={{ label: '合計', breakdown: breakdowns.entry }}
             />
 
-            {/* 表のすぐ上の行：赤行のみ表示（左端）｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-                凡例は No. 列の見出しのツールチップで出す（UX-190）。 */}
+            {/* 表のすぐ上の行：赤行のみ表示（左端）｜ 表全体の凡例 ｜ 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+                赤い行の凡例は常に出す（ENTRY_GRID_LEGEND。UX-211）。No. 列の印の凡例は No. 列の見出しのツールチップ（UX-190）。 */}
             <div className="mb-2 flex items-center justify-end gap-2">
               {/* 赤行のみ表示（左端。→ UX-170） */}
               <AlertRowsOnlyToggle
@@ -1199,6 +1210,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 isActive={alertRowsOnly.isActive}
                 onToggle={alertRowsOnly.toggle}
               />
+              <GridLegend items={ENTRY_GRID_LEGEND} />
+              <HeaderDivider />
               {/* 明細追加ボタン（販売計画表（NET固定）の販売計画（詳細）と同様） */}
               <button
                 onClick={() => onOpenAddDetail?.()}
@@ -1212,7 +1225,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
             {/* AG Grid。カード全体（見出し〜表の横スクロールバー）が画面に収まる高さにし、
                 行が少なくても縮めない。ブラウザの倍率を下げると見える行が増える
-                （UI/UX分科会 第3回 決定1・8・宿題3。JS で決める値のため inline style 許容） */}
+                （UI/UX分科会 第3回 決定1・8・宿題2。JS で決める値のため inline style 許容） */}
             <div
               className="additional-entry-grid"
               style={{

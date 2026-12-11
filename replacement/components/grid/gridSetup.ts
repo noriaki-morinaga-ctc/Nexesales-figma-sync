@@ -60,7 +60,7 @@ export function setupAgGrid(): void {
     // セルにマウスを乗せるとコピーのボタンを出す（→ grid/CellHoverCopy・UX-137）。画面で onCellMouseOver／
     // onCellMouseOut／onCellSelectionChanged を渡すときは、その中で cellHoverCopyHandlers の同じ名前の関数も呼ぶ（渡すとこれが効かない）
     ...cellHoverCopyHandlers,
-    // マウスの移動に付いてくる行のハイライト（行ホバー）を付けない（公式。UI/UX分科会 第3回 決定20・UI/UX UX-196）。
+    // マウスの移動に付いてくる行のハイライト（行ホバー）を付けない（公式。UI/UX分科会 第3回 旧決定20・UI/UX UX-196）。
     // マウスの位置を示すだけで役に立たず、クリックしたセルの枠と2つあるように見えるため。クリックしたセルの枠はそのまま
     suppressRowHoverHighlight: true,
     // 列フィルタの種類を値の型で決める（数値・日付は専用フィルタ、文字は選択式。→ grid/gridCommon）

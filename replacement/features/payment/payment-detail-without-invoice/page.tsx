@@ -42,6 +42,7 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   GRID_EMPTY_TEXT,
   withNegativeMark,
+  codeNameColumns,
 } from '@/components/grid';
 import {
   AdditionalPaymentBasicInfoPane,
@@ -471,18 +472,18 @@ const buildSplitFromOtherExpenseColDefs = (
           width: 80,
           cellStyle: SPLIT_RO_RIGHT_STYLE,
         },
-        {
+        ...codeNameColumns('部署コード', {
           headerName: '部署',
           field: 'srcDept',
           width: 160,
           cellStyle: SPLIT_RO_STYLE,
-        },
-        {
+        }),
+        ...codeNameColumns('営業担当者コード', {
           headerName: '営業担当者',
           field: 'srcStaff',
           width: 128,
           cellStyle: SPLIT_RO_STYLE,
-        },
+        }),
       ],
     },
   ]);
@@ -1021,14 +1022,14 @@ export default function PaymentDetailWithoutInvoice() {
   );
   // 列構成の変更（操作列・計画紐づけ・計画なし・計画漏れの削除、
   // および先頭への No.／メタブランド追加）に伴い、保存済み列状態を破棄するため版数を上げる。
-  // v5→v6：計画金額列（planAmount）を削除。
+  // v5→v6：計画金額列（planAmount）を削除。v6→v7：分割元の部署・営業担当者をコードと名称の2列に分けた（UX-200）。
   const splitExpColumnStateProps = useGridColumnState(
-    '支払詳細B.他部門分割明細.拡売費.columnState.v6'
+    '支払詳細B.他部門分割明細.拡売費.columnState.v7'
   );
   // 振替（IN）は分割（IN）と別グリッドのため、列状態も別キーで保存する。
-  // v4→v5：計画金額列（planAmount）を削除。
+  // v4→v5：計画金額列（planAmount）を削除。v5→v6：振替元の部署・営業担当者をコードと名称の2列に分けた（UX-200）。
   const transferExpColumnStateProps = useGridColumnState(
-    '支払詳細B.他部門振替明細.拡売費.columnState.v5'
+    '支払詳細B.他部門振替明細.拡売費.columnState.v6'
   );
 
   // 「他部門から分割された経費明細」の一覧（追加口／拡売費）1件分を描画する。

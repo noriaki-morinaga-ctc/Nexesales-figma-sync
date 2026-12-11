@@ -3,8 +3,9 @@
 // 行追加は React の state 更新で行うため、追加した直後はまだグリッドに行が無い。
 // そこで markRows で行IDを記録しておき、グリッドの onRowDataUpdated（＝行が反映された
 // 後）に、さらに描画が済む次フレームで次の順に行う。
+//   0. 横は左端（固定列を除く先頭の列）へ戻す
 //   1. グリッド内部で新規行までスクロール。一瞬で飛ぶと何が起きたか分からないため、
-//      約0.45秒かけてなめらかに動かす（UI/UX UX-047。視差効果を減らす設定ではすぐ動かす）
+//      横・縦とも同時に約0.7秒かけてなめらかに動かす（UI/UX UX-047・UX-212。視差効果を減らす設定ではすぐ動かす）
 //   2. スクロールが止まった次のフレームで、新規行が画面で見えていなければ
 //      ページ側のスクロール領域も同じようになめらかに動かす
 //   3. 動きが止まってから、行全体をフラッシュし、指定があれば先頭セルへフォーカスを移す
@@ -12,6 +13,7 @@
 //      例外になるため、スクロールと同じフレームでは行わない）
 //
 // タブ・フィルタで新規行が表示対象外のときは行が存在しないため、何もしない。
+// 押した行のすぐ下に増える行（分割の枝番行など。flashOnlyRow）は、スクロールせず光らせるだけにする（UX-212）。
 import { useCallback, useMemo, useRef } from 'react';
 import type { GridApi, IRowNode } from 'ag-grid-community';
 
@@ -30,8 +32,9 @@ const copySourceOf = (node: IRowNode): string | null => {
 };
 // 可視域へ寄せるときに上端へ残す余白（px）。
 const TOP_GAP_PX = 8;
-// なめらかなスクロールにかける時間（ms）。
-const SMOOTH_SCROLL_MS = 450;
+// なめらかなスクロールにかける時間（ms）。横・縦とも同じ時間で同時に動かす
+//（0.45秒では速すぎて何が起きたか追えないため、0.7秒にした。Figma 支払詳細(追加口請求書有) #62・#68・UI/UX UX-212）。
+const SMOOTH_SCROLL_MS = 700;
 
 // 動き始めと終わりをゆっくりにする（ease-in-out）。
 const easeInOutCubic = (t: number): number =>
@@ -42,30 +45,48 @@ const prefersReducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// 要素の縦スクロール位置を、なめらかに to まで動かし、終わったら done を呼ぶ。
+// 要素のスクロール位置（縦 scrollTop／横 scrollLeft）を、なめらかに to まで動かし、終わったら done を呼ぶ。
 // scrollTo の behavior:'smooth' はブラウザごとに時間が違い、終わりも分からないため自前で動かす。
-const animateScrollTop = (
+const animateScroll = (
   el: HTMLElement,
+  axis: 'scrollTop' | 'scrollLeft',
   to: number,
   done: () => void
 ): void => {
-  const max = Math.max(0, el.scrollHeight - el.clientHeight);
+  const max =
+    axis === 'scrollTop'
+      ? Math.max(0, el.scrollHeight - el.clientHeight)
+      : Math.max(0, el.scrollWidth - el.clientWidth);
   const target = Math.min(max, Math.max(0, to));
-  const from = el.scrollTop;
+  const from = el[axis];
   if (Math.abs(target - from) < 1 || prefersReducedMotion()) {
-    el.scrollTop = target;
+    el[axis] = target;
     done();
     return;
   }
   const start = performance.now();
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / SMOOTH_SCROLL_MS);
-    el.scrollTop = from + (target - from) * easeInOutCubic(t);
+    el[axis] = from + (target - from) * easeInOutCubic(t);
     if (t < 1) window.requestAnimationFrame(step);
     else done();
   };
   window.requestAnimationFrame(step);
 };
+const animateScrollTop = (
+  el: HTMLElement,
+  to: number,
+  done: () => void
+): void => animateScroll(el, 'scrollTop', to, done);
+
+// グリッドの横スクロールバー（.ag-body-horizontal-scroll-viewport）。動かすと AG Grid が表の中身と見出しを合わせる。
+// 縦の表示域と同じグリッドの中から探す。
+const horizontalViewportOf = (
+  bodyViewport: HTMLElement | null
+): HTMLElement | null =>
+  bodyViewport
+    ?.closest<HTMLElement>('.ag-root-wrapper')
+    ?.querySelector<HTMLElement>('.ag-body-horizontal-scroll-viewport') ?? null;
 
 // グリッドの明細の表示域（縦にスクロールする .ag-body-viewport）を探す。
 // API から DOM は取れないため、描画中の行の要素から辿る（同じ行IDの別グリッドと
@@ -149,6 +170,10 @@ export interface UseRevealNewRowsOptions {
   //     コピー元の行の直下に出す画面で使う（'top' だとコピー元が上へ流れて見えなくなり、
   //     押した直後に一覧がずれて別の行のボタンを押してしまう）。
   scrollPosition?: 'top' | 'nearest';
+  // スクロールせず光らせるだけにする行か（行データで判定）。押した行のすぐ下に増える行
+  //（分割の枝番行など）は見えているため、表を動かさない（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-212）。
+  // 強調する行がすべて当たるときだけ効く。
+  flashOnlyRow?: (data: unknown) => boolean;
 }
 
 export interface UseRevealNewRows {
@@ -171,6 +196,7 @@ export function useRevealNewRows(
     flashDuration = DEFAULT_FLASH_DURATION_MS,
     fadeDuration = DEFAULT_FADE_DURATION_MS,
     scrollPosition = 'top',
+    flashOnlyRow,
   } = options;
 
   const apiRef = useRef<GridApi | null>(null);
@@ -312,16 +338,47 @@ export function useRevealNewRows(
           finish();
         };
 
+        // 押した行のすぐ下に増える行（分割の枝番行など）は、表を動かさず光らせるだけ（UX-212）
+        // 行の描き直し（分割のまとまりの線を付け直す redrawRows など）で光が消えないよう、次のフレームで光らせる
+        if (flashOnlyRow && nodes.every((node) => flashOnlyRow(node.data))) {
+          window.requestAnimationFrame(finish);
+          return;
+        }
+
         // 0. 横は左端（固定列を除く先頭の列）へ戻す。右へスクロールしたまま行を足しても、No. の列から
         //    新しい行が見えるようにする（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-154）。
+        //    一瞬で飛ぶと何が起きたか分からないため、縦と同時になめらかに動かす（UX-212）。
+        //    横スクロールバーが見つからないときは AG Grid の API で移す。
+        const viewport = bodyViewportOf(api);
+        const hViewport = horizontalViewportOf(viewport);
         const firstCenterColumn = api.getDisplayedCenterColumns()[0];
-        if (firstCenterColumn)
-          api.ensureColumnVisible(firstCenterColumn, 'start');
+        let horizontalDone = true;
+        let afterHorizontal: (() => void) | null = null;
+        if (firstCenterColumn) {
+          if (hViewport) {
+            horizontalDone = false;
+            animateScroll(
+              hViewport,
+              'scrollLeft',
+              firstCenterColumn.getLeft() ?? 0,
+              () => {
+                horizontalDone = true;
+                afterHorizontal?.();
+              }
+            );
+          } else {
+            api.ensureColumnVisible(firstCenterColumn, 'start');
+          }
+        }
+        // 縦が止まったら、横も止まるのを待ってから次へ進む
+        const whenHorizontalDone = (next: () => void) => {
+          if (horizontalDone) next();
+          else afterHorizontal = next;
+        };
 
         // 1. グリッド内部のスクロール。
         // 'top'：新規行を先頭（見出し行の直下）へ送る。
         // 'nearest'：見えていれば動かさず、隠れていれば最小限スクロールする（AG Grid の ensureIndexVisible の既定と同じ）。
-        const viewport = bodyViewportOf(api);
         if (viewport && head.rowTop != null && head.rowHeight != null) {
           const { top, bottom } = api.getVerticalPixelRange();
           const rowTop = head.rowTop;
@@ -333,7 +390,7 @@ export function useRevealNewRows(
             target = viewport.scrollTop + (rowBottom - bottom);
           // 2. スクロールで描画し直した行が DOM に揃う次フレームで、ページ側と強調を行う
           animateScrollTop(viewport, target, () =>
-            window.requestAnimationFrame(revealOnPage)
+            whenHorizontalDone(() => window.requestAnimationFrame(revealOnPage))
           );
         } else {
           // 表示域が見つからないとき（描画中の行が無い等）は、AG Grid の API で移す
@@ -341,7 +398,7 @@ export function useRevealNewRows(
             headIndex,
             scrollPosition === 'top' ? 'top' : null
           );
-          window.requestAnimationFrame(revealOnPage);
+          whenHorizontalDone(() => window.requestAnimationFrame(revealOnPage));
         }
       });
     },
@@ -352,6 +409,7 @@ export function useRevealNewRows(
       flashDuration,
       fadeDuration,
       scrollPosition,
+      flashOnlyRow,
     ]
   );
 

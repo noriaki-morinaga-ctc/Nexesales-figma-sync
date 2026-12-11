@@ -44,7 +44,7 @@ import {
   totalCellStyle,
   gridFilterContextMenuItems,
   useChangedCells,
-  withLegendHeader,
+  GridLegend,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   useGridColumnState,
@@ -116,6 +116,8 @@ const SELF_COL = {
   loose: 'self_loose',
   amount: 'self_amount',
 } as const;
+// 自部署負担分の列（赤い枠の対象）
+const SELF_COL_IDS: ReadonlySet<string> = new Set(Object.values(SELF_COL));
 
 const toNum = (v: unknown): number => {
   const n = parseFormulaNumber(v);
@@ -242,12 +244,15 @@ const SOFT_TOP_DIVIDER_STYLE = {
   backgroundRepeat: 'no-repeat',
 };
 
-// 凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
+// 凡例。行全体を赤くする表全体の凡例のため、表の上に常に出す（グリッド全体に対する凡例は常時表示。
+// 第3回 議事録へのコメント・UX-211。UX-190 では No. 列の見出しのツールチップに出していた）。
 // 入力するセル（白）・編集したセル（黄）・入力できないセル（灰）と計の行は見れば分かるため載せない。
 // 色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
+// 自部署負担分のセルは塗らず、内側の赤い枠で囲む（追加口明細の強調と同じ形 → UI/UX UX-214）
 const SPLIT_COLOR_LEGEND: CellColorLegendItem[] = [
   {
-    color: GRID_COLORS.overBilledBg,
+    color: GRID_COLORS.readonly,
+    borderColor: GRID_COLORS.entryAlertCellBorder,
     label: '分割元の支払がプラスで自部署負担分がマイナス',
   },
 ];
@@ -360,23 +365,9 @@ export const AdditionalEntrySplitPane = forwardRef<
 
   // 共通の変更ハイライト（'ag-cell-changed'）が参照する判定関数をグリッドへ渡す。
   const gridContext = useMemo(() => ({ isCellChanged }), [isCellChanged]);
-  // 自部署負担分：分割元の支払がプラスで自部署負担分がマイナスなら赤。
-  const selfStyle = useCallback(
-    (p: CellClassParams<SplitRow>) => {
-      if (p.data && !p.data.isTotal) {
-        const row = p.data;
-        if (isSelfShareAlert(row, allocationsOfRows([row]))) {
-          return {
-            backgroundColor: GRID_COLORS.overBilledBg,
-            fontWeight: 'bold',
-            textAlign: 'right',
-          };
-        }
-      }
-      return readonlyStyle(p);
-    },
-    [readonlyStyle]
-  );
+  // 自部署負担分：入力できないセル（灰）。分割元の支払がプラスで自部署負担分がマイナスのときは、
+  // defaultColDef の cellClassRules で赤い枠を付ける（濃い赤で塗らない → UI/UX UX-214）。
+  const selfStyle = readonlyStyle;
 
   // 計の行は totals から値を取る。
   const totalOr =
@@ -391,19 +382,16 @@ export const AdditionalEntrySplitPane = forwardRef<
   const columnDefs = useMemo<(ColDef<SplitRow> | ColGroupDef<SplitRow>)[]>(
     () => {
       const fixedCols: ColDef<SplitRow>[] = [
-        withLegendHeader<ColDef<SplitRow>>(
-          {
-            headerName: 'No.',
-            field: 'lineNo',
-            width: 72,
-            cellClass: 'ag-cell-left-pinned',
-            cellStyle: (p) =>
-              p.data?.isTotal
-                ? totalCellStyle()
-                : { backgroundColor: GRID_COLORS.readonly },
-          },
-          SPLIT_COLOR_LEGEND
-        ),
+        {
+          headerName: 'No.',
+          field: 'lineNo',
+          width: 72,
+          cellClass: 'ag-cell-left-pinned',
+          cellStyle: (p) =>
+            p.data?.isTotal
+              ? totalCellStyle()
+              : { backgroundColor: GRID_COLORS.readonly },
+        },
         {
           headerName: 'サマリ商品コード',
           field: 'productCode',
@@ -624,6 +612,17 @@ export const AdditionalEntrySplitPane = forwardRef<
     () => ({
       // 共通の既定（行の型を持たない ColDef）を、この表の行の型の列設定として混ぜる
       ...(GRID_DEFAULT_COL_DEF as ColDef<SplitRow>),
+      cellClassRules: {
+        // 共通の決まり（cell-empty・ag-cell-changed など）を引き継ぐ
+        ...GRID_DEFAULT_COL_DEF.cellClassRules,
+        // 分割元の支払がプラスで自部署負担分がマイナスなら、自部署負担分の列を赤い枠で囲む
+        //（追加口明細の強調と同じ形 → grid.css .cell-entry-alert-frame・UI/UX UX-214）
+        'cell-entry-alert-frame': (p: CellClassParams<SplitRow>) =>
+          !!p.data &&
+          !p.data.isTotal &&
+          SELF_COL_IDS.has(p.colDef.colId ?? '') &&
+          isSelfShareAlert(p.data, allocationsOfRows([p.data])),
+      },
       cellDataType: false,
       editable: false,
       sortable: false,
@@ -647,7 +646,10 @@ export const AdditionalEntrySplitPane = forwardRef<
   return (
     <div className="flex h-full flex-col">
       {/* 操作の説明は本文の行にせず、ペインの見出しの行の「説明」に出す（additionalEntrySplitGuide。UX-164）。
-          凡例は No. 列の見出しのツールチップで出す（UX-190） */}
+          赤い行の凡例は表の上の右に常に出す（UX-211） */}
+      <div className="flex justify-end px-4 pb-2">
+        <GridLegend items={SPLIT_COLOR_LEGEND} />
+      </div>
       <div className="min-h-0 flex-1 px-4">
         <div className="h-full w-full">
           <AgGridReact<SplitRow>

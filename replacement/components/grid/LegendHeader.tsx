@@ -11,8 +11,10 @@ import { COPY_SOURCE_COLORS } from '@/styles/gridStyles';
 import type { CellColorLegendItem } from './GridComponents';
 
 // 列に固有の凡例を、その列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・15。UI/UX UX-190）。
-// 表の上に凡例を常に並べない（画面がうるさくなるため）。左端の帯・No. 列の印・行の色など、
-// 明細の行を見分ける凡例は No. 列の見出しに付ける。
+// 列に固有の凡例は表の上に常に並べない（画面がうるさくなるため）。左端の帯・No. 列の印など、
+// その列だけに付く印の凡例は No. 列の見出しに付ける。
+// 表全体に関わる凡例（行全体を塗る色・いくつもの列のセルを塗る色）は、表の上に常に出す（GridLegend。
+// 第3回 議事録へのコメントで「グリッド全体に対する凡例は常時表示」と整理された。UI/UX UX-211）。
 // 入力できないセル（灰）・編集したセル（黄）は見れば分かるため凡例に入れない。
 // AG Grid 公式の headerTooltip は文字だけで色の見本を出せず、全体の設定（省略されたときだけ出す）にも
 // 縛られるため、公式の innerHeaderComponent で見出しの名前の部分を差し替えて出す。
@@ -26,15 +28,17 @@ interface LegendInnerHeaderProps {
 
 interface LegendSwatchProps {
   item: CellColorLegendItem;
+  // 白い地の上に出すとき true（表の上の凡例）。false はツールチップ（濃い色の地）の上
+  onLight?: boolean;
 }
 
 // 凡例の1件の見本（帯・アイコン・セルの色）
-function LegendSwatch({ item }: LegendSwatchProps) {
+function LegendSwatch({ item, onLight = false }: LegendSwatchProps) {
   if (item.icon) {
     return (
       <item.icon
-        // 濃い色のツールチップの上に出すため、表の中の色（灰）ではなく文字と同じ色にする
-        className="h-4 w-4"
+        // ツールチップ（濃い色の地）では文字と同じ色、白い地では表の中と同じ灰にする
+        className={onLight ? 'h-4 w-4 text-gray-500' : 'h-4 w-4'}
         aria-hidden="true"
       />
     );
@@ -50,7 +54,7 @@ function LegendSwatch({ item }: LegendSwatchProps) {
   }
   return (
     <span
-      className="inline-block h-4 w-6 rounded-xs border border-white"
+      className={`inline-block h-4 w-6 rounded-xs border ${onLight ? 'border-gray-300' : 'border-white'}`}
       style={{
         backgroundColor: item.color,
         ...(item.borderColor
@@ -96,6 +100,33 @@ export function LegendInnerHeader({
         </ul>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+interface GridLegendProps {
+  items: CellColorLegendItem[];
+  className?: string;
+}
+
+// 表全体に関わる凡例を、表のすぐ上の行（明細追加の左）に常に出す（UI/UX UX-211）。
+// 表示は「見本 → 説明」の順。色だけに頼らず必ず説明を添える（→ 06 色以外の手がかり）。
+export function GridLegend({ items, className = '' }: GridLegendProps) {
+  if (items.length === 0) return null;
+  return (
+    <ul
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 ${className}`}
+      aria-label="凡例"
+    >
+      {items.map((item) => (
+        <li
+          key={item.label}
+          className="flex items-center gap-1 whitespace-nowrap"
+        >
+          <LegendSwatch item={item} onLight />
+          <span>{item.label}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

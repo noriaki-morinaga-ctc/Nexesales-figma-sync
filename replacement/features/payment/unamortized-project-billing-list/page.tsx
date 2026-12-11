@@ -39,7 +39,7 @@ import { FooterCommentButton } from '@/components/shared/common/FooterCommentBut
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
-// AG Gridヘッダー用：必須列はヘッダー名の末尾に赤字の「※」（RequiredBadge）を付ける（UI/UX分科会 第3回 決定24・UX-197）。
+// AG Gridヘッダー用：必須列はヘッダー名の末尾に赤字の「※」（RequiredBadge）を付ける（UI/UX分科会 第3回 決定23・UX-197）。
 // 全ヘッダーで書式を統一する（左寄せ・折り返し表示で文字が見切れないようにする）。
 const RequiredHeader = (props: { displayName: string; required?: boolean }) => (
   // 規約例外（2行ラベル）：折り返す見出しを行高に収めるため、行間を leading-tight とする

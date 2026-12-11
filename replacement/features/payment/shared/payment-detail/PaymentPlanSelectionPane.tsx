@@ -12,7 +12,6 @@ import {
   gridFilterContextMenuItems,
   useGridColumnState,
   withNegativeMark,
-  codeNameColumns,
 } from '@/components/grid';
 // 管理区分／施策区分の区分値・名称は拡売費一覧と同じ導出ロジックを使う。
 import {
@@ -28,16 +27,6 @@ import {
   PANE_HEADER_VALUE_CLASS,
 } from '@/styles/commonStyles';
 import type { PlanFieldValues } from '@/types/paymentDetail';
-
-// 担当エリアと、そのエリアを担当する営業担当者（モック）。
-// 基本情報の部署（首都圏営業第二部）配下のエリアを想定する。
-// 計画明細の「担当エリア」「担当者」列に使う。
-const PLAN_AREAS = [
-  { code: 'AR11', name: '東京東', staff: '5172733:アサヒ　太郎' },
-  { code: 'AR12', name: '東京西', staff: '5172734:アサヒ　花子' },
-  { code: 'AR13', name: '神奈川', staff: '5172741:アサヒ　大輔' },
-  { code: 'AR14', name: '千葉', staff: '5172740:アサヒ　結衣' },
-] as const;
 
 // 支払明細に紐づける計画明細データ（Excel 選択エリア）。
 // 親へは「選択内容を反映」（onApply）の引数として渡すため、型の export は不要。
@@ -62,12 +51,6 @@ interface PlanDetailRow {
   measureCodeName: string; // 施策コード名称
   summary1: string; // 摘要1（社内用）
   summary2: string; // 摘要2（社外用）
-  // 担当エリア・担当者：計画を作成した担当エリアとその営業担当者（コード:名称）。
-  // 販売店×部署(第5階層)で取得すると別担当エリアの計画も含まれるため、
-  // 一覧で判別できるよう表示する。
-  areaCode: string; // 担当エリア（コード）
-  area: string; // 担当エリア
-  staff: string; // 担当者
   // 支払回数：紐づけ済みの明細に表示する、紐づけを行った支払伝票の支払回数。
   // 「選択内容を反映」で親画面の支払回数を設定する（未設定の紐づけ済み明細は 1）。
   paymentCount?: number | string;
@@ -81,9 +64,10 @@ interface PlanDetailRow {
   dummyDetailNo?: number | string;
 }
 
-// モックの計画明細の定義用。担当エリア・担当者は行データの生成時（getPlanDetailRows）に割り当てる。
-// 行ID（id）も生成時に振る。
-type PlanDetailSeed = Omit<PlanDetailRow, 'id' | 'areaCode' | 'area' | 'staff'>;
+// モックの計画明細の定義用。行ID（id）は行データの生成時（getPlanDetailRows）に振る。
+// 担当エリア・営業担当者は持たない（引用する計画は対象年月と商流販売店で1つに決まり、全行同じ値になるため。
+// 決定事項588・Figma 支払詳細(追加口請求書有) #65・UI/UX UX-220）。
+type PlanDetailSeed = Omit<PlanDetailRow, 'id'>;
 
 // 管理区分・管理コード・施策区分・施策コードの8項目（区分値・名称を含む）を組み立てる。
 // 保持するのは販売計画（拡売費計画）と同じマスタのダミーデータ（管理区分名称・管理コード・
@@ -471,29 +455,15 @@ const PLAN_DETAIL_ROWS: PlanDetailSeed[] = [
 // 「選択内容を反映」で計画紐づけ・支払回数・明細No を書き換えるため、ペインを
 // 開き直しても内容が残るよう、モジュール定数のコピーを1度だけ作って共有する
 //（モジュール定数そのものは汚さない）。
-// 担当エリア・担当者は、拡売費一覧と紐づく計画明細を本支払の営業担当者のエリア（先頭）、
-// それ以外を各エリアへ順に割り当てる（別担当エリアの計画も一覧に含まれる想定のモック）。
 let planDetailRowsStore: PlanDetailRow[] | null = null;
-const withPlanArea = (
-  row: PlanDetailSeed,
-  area: (typeof PLAN_AREAS)[number],
-  id: string
-): PlanDetailRow => ({
-  ...row,
-  id,
-  areaCode: area.code,
-  area: area.name,
-  staff: area.staff,
-});
 const getPlanDetailRows = (): PlanDetailRow[] => {
   if (!planDetailRowsStore) {
     planDetailRowsStore = [
-      ...LINKED_PLAN_DETAIL_ROWS.map((row, i) =>
-        withPlanArea(row, PLAN_AREAS[0], `linked-${i + 1}`)
-      ),
-      ...PLAN_DETAIL_ROWS.map((row, i) =>
-        withPlanArea(row, PLAN_AREAS[i % PLAN_AREAS.length], `plan-${i + 1}`)
-      ),
+      ...LINKED_PLAN_DETAIL_ROWS.map((row, i) => ({
+        ...row,
+        id: `linked-${i + 1}`,
+      })),
+      ...PLAN_DETAIL_ROWS.map((row, i) => ({ ...row, id: `plan-${i + 1}` })),
     ];
   }
   return planDetailRowsStore;
@@ -575,7 +545,8 @@ export function PaymentPlanSelectionPane({
     //   「対象商品」を「商品」へ改称。
     // v10：「摘要1（社内用）」の右に「担当エリア」「担当者」列を追加。
     // v11：担当エリア・営業担当者のコードと名称を別の列に分けた（〇〇コードの列を追加。UX-199）
-    '支払詳細C.販売計画選択.columnState.v11'
+    // v12：担当エリア・営業担当者の4列を削除（決定事項588で全行同じ値になるため。UX-220）
+    '支払詳細C.販売計画選択.columnState.v12'
   );
 
   // 計画情報の「選択」押下：当該計画明細の「メタブランド」「サマリ商品名」と
@@ -730,29 +701,8 @@ export function PaymentPlanSelectionPane({
       },
       // 摘要2（社外用）は拡売費計画に存在しないため列を持たない
       //（→ 20260821_第31回 決定事項3）。
-      {
-        // 担当エリアのコード（コードと名称は別の列 → UI/UX分科会 第3回 決定5・UX-199）
-        headerName: '担当エリアコード',
-        field: 'areaCode',
-        width: 88,
-        cellStyle: READONLY_CELL_STYLE,
-      },
-      {
-        // 担当エリア・担当者：販売店×部署(第5階層)などのキーで取得すると別担当エリア
-        //（＝別担当者）の計画も含まれるため、ユーザーが判別・フィルタできるよう表示する。
-        headerName: '担当エリア',
-        field: 'area',
-        flex: 1,
-        minWidth: 96,
-        cellStyle: READONLY_CELL_STYLE,
-      },
-      ...codeNameColumns('営業担当者コード', {
-        headerName: '営業担当者',
-        field: 'staff',
-        flex: 1,
-        minWidth: 144,
-        cellStyle: READONLY_CELL_STYLE,
-      }),
+      // 担当エリア・営業担当者の列は持たない（引用する計画は対象年月と商流販売店で1つに決まり、
+      // 全行同じ値になるため → 決定事項588・UX-220）。
     ],
     []
   );

@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
 import { AgGridReact, type CustomCellRendererProps } from 'ag-grid-react';
 import type {
-  CellMouseOverEvent,
   GetRowIdParams,
   IDetailCellRendererParams,
   IsRowMaster,
   ValueFormatterParams,
 } from 'ag-grid-community';
 import {
-  cellHoverCopyHandlers,
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_MASTER_DETAIL_ICONS,
@@ -157,19 +155,6 @@ const isRowMaster: IsRowMaster<PlanListRow> = (row) =>
   (row.children?.length ?? 0) >= 2;
 const getRowId = (params: GetRowIdParams<PlanListRow>) => params.data.id;
 
-// 展開アロー［＞］を表示する列（三次店・一次店）
-const EXPAND_ARROW_FIELDS = new Set(['third', 'primary']);
-
-// セルのコピーのボタン（共通 → grid/CellHoverCopy）は、展開できる行の三次店・一次店のセルには出さない。
-// 共通の部品は値の文字の寄りでボタンを出す側を決めるため、この一覧の列幅（flex で配分）では
-// 名称がセルの右端近くまで届き、右寄せと判定されてボタンが左端の展開アロー［＞］に重なり、
-// 展開アロー［＞］が押せなくなるため。展開できない行の同じ列と、ほかの列には今までどおり出す。
-// 値は Ctrl+C・右クリックの「コピー」でコピーできる。
-const handleCellMouseOver = (e: CellMouseOverEvent<PlanListRow>) => {
-  if (e.node.master && EXPAND_ARROW_FIELDS.has(e.column.getColId())) return;
-  cellHoverCopyHandlers.onCellMouseOver(e);
-};
-
 // 販売計画一覧（統括本部以外の部署で表示）
 export function PlanListGrid() {
   // 画面の切り替え（→ ui/use-app-navigation）
@@ -202,8 +187,6 @@ export function PlanListGrid() {
       // 展開の開閉アイコンは計画一覧と同じ共通のアイコン（→ 02 §7 行の展開の開閉アイコン）
       icons={GRID_MASTER_DETAIL_ICONS}
       context={gridContext}
-      // セルのコピーのボタンを出すセルを絞る（onCellMouseOut は共通の設定のまま）
-      onCellMouseOver={handleCellMouseOver}
       // 共通基本プロパティ（Enter縦移動・セル範囲選択等／grid/）
       {...GRID_BASE_PROPS}
       // 列状態（列幅・並び順・ソート）の保存／復元（共通フック）

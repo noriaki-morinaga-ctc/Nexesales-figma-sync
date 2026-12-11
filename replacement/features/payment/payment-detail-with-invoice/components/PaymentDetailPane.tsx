@@ -242,7 +242,7 @@ export const PaymentDetailPane = forwardRef<
       title="支払情報"
       open={isPaymentDetailOpen}
       onOpenChange={setIsPaymentDetailOpen}
-      // 合計表の内訳の切替（税率別｜データ元別。UI/UX分科会 第3回 決定21・UX-205）
+      // 合計表の内訳の切替（税率別｜データ元別。UI/UX分科会 第3回 決定20・UX-205）
       titleActions={
         breakdownItems && (
           <BreakdownViewToggle

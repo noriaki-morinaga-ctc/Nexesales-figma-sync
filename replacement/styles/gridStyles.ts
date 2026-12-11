@@ -58,12 +58,12 @@ export const GRID_COLORS = {
   alertRowBg: '#fecaca', // 警告行（計画差異が大きい等）：赤系
   // 期限超過のセルの背景：薄い赤（grid.css の .cell-overdue。UI/UX UX-028 → 02 §7「期限超過の表示」）
   overdueBg: '#fecaca',
-  overBilledBg: '#fca5a5', // 超過行（計画NET−請求NETの超過等）：濃いめの赤系
   // 支払詳細(追加口請求書有)の追加口明細で、請求NET＜計画NET（サマリ商品の計画）・計画に無い明細の行（UI/UX UX-149）。
   // 行全体は薄い赤で示し、担当者が直す・確かめる列（支払NET〈追加口分〉・支払NET〈全体〉・
-  // 拡売費バラ単価〈NET未承認〉・照合支払区分）だけを濃い赤で強調する。
+  // 拡売費バラ単価〈NET未承認〉・照合支払区分）だけをセルの内側の赤い枠で強調する（grid.css の .cell-entry-alert-frame。
+  // 濃い赤で塗るのは大げさなため枠にした → Figma 支払詳細(追加口請求書有) #2・UI/UX UX-214）。
   entryAlertRowBg: '#fee2e2', // 行全体：薄い赤（red-100）
-  entryAlertCellBg: '#f87171', // 強調する列：濃い赤（red-400。文字の黒とのコントラスト 4.5:1 以上 → 06）
+  entryAlertCellBorder: '#ef4444', // 強調する列の枠：赤（red-500。薄い赤の背景との差 3:1 以上 → 06）
   localeContractRowBg: '#dcfce7', // 読み取り専用の特例行（ロケ契約料等）：緑系
   // 分割のまとまり（UI/UX UX-168）：No. 列の左端の帯（親＝濃い青・枝番＝薄い青）と、
   // 開いている分割の親行の上・最後の枝番行の下の太い線（grid.css の .cell-split-〇〇・.row-split-〇〇）

@@ -185,15 +185,14 @@ const codeColumn = (
 });
 
 /**
- * 列のグループ（見出しの上の段）。列を動かしてもグループの外へ出ないよう marryChildren を付ける
- * （同じグループを離して置くと見出しが分かれるため）
+ * 列のグループ（見出しの上の段）。グループの垣根を越えて列を動かせるよう marryChildren は付けない
+ * （動かした列は元のグループ名の見出しのまま移る。初めの並びでは同じグループを続けて置く）
  */
 const columnGroup = (
   headerName: string,
   children: ColDef<SalesPlanData>[]
 ): ColGroupDef<SalesPlanData> => ({
   headerName,
-  marryChildren: true,
   children,
 });
 

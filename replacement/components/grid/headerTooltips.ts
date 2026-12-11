@@ -5,7 +5,7 @@ import { withRequiredColumns } from './RequiredHeader';
 // 各列に headerTooltip（=headerName）を付与する共通ヘルパー。
 // ヘッダーが列幅で省略表示された場合に、マウスオーバーで全文表示する（公式 headerTooltip）。
 // requiredColumns を渡すと、その列（見出しの名前・colId・field）の見出しの末尾に必須の赤字「※」も付ける
-// （withRequiredColumns。UI/UX分科会 第3回 決定24・UX-197 → 02 §7「必須の列の見出し（※）」）
+// （withRequiredColumns。UI/UX分科会 第3回 決定23・UX-197 → 02 §7「必須の列の見出し（※）」）
 export function withHeaderTooltips<TData>(
   colDefs: (ColDef<TData> | ColGroupDef<TData>)[],
   requiredColumns: readonly string[] = []

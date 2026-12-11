@@ -58,8 +58,10 @@ export function useChangedCells(options: UseChangedCellsOptions = {}) {
   optionsRef.current = options;
 
   // セルの一意キー（行ID::列ID）。列IDは colId 優先、無ければ field。
+  // 同じ値を2列で見せる列（コードと名称の列 codeNameColumns）は、列の context.cellChangeKey で
+  // 1つの鍵にする（片方の列で変えたら両方を黄色にし、もう片方で元に戻したら両方を消す）。
   const cellChangeKey = (params: any): string =>
-    `${params.node?.id}::${params.column?.getColId?.() ?? params.colDef?.field}`;
+    `${params.node?.id}::${params.colDef?.context?.cellChangeKey ?? params.column?.getColId?.() ?? params.colDef?.field}`;
 
   // 変更済みセルか（ヘッダー行・合計行=ピン留め行は対象外。
   // ただし isPinnedRowTracked で指定したピン留め行は対象に含める）。

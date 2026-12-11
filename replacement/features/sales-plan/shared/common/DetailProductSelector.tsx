@@ -20,6 +20,7 @@ import { CATEGORY_OPTIONS_NET } from '@/constants/promotionCategories';
 import { productCodeFromValue } from '@/utils/common/comboFieldOptions';
 import { summaryProductOptionCode } from '@/utils/common/summaryProductSearch';
 import { initialOnlyNew } from '@/utils/sales-plan/common/onlyNewProductDefault';
+import { OnlyNewProductToggle } from './OnlyNewProductToggle';
 
 // ── 明細 商品選択コンポーネント（明細追加・編集・コピーで共通利用）──────────
 // サマリ商品名／一般卸メッシュ・メタブランド・容器容量Gの選択を担う。
@@ -134,6 +135,17 @@ export function DetailProductSelector({
   // 基準年月が必要な画面では、未入力の間「新商品のみ表示」を使えない。
   const baseMonth = String(newProductBaseMonth ?? '').trim();
   const onlyNewDisabled = requireNewProductBaseMonth && baseMonth === '';
+  // 「新商品のみ表示」の説明（ⓘ のツールチップ）。基準年月を使う画面では、絞り込みが対象年月に依存することを示す。
+  // シミュレーションはペインで選んだ対象年月、計画詳細は基本情報の対象年月が基準。
+  // シミュレーションは未入力のうちは先に対象年月を選ぶ必要があることも案内する
+  const onlyNewGuide =
+    newProductBaseMonth === undefined
+      ? undefined
+      : `${onlyNewDisabled ? '対象年月を選択すると使用できます。' : ''}${
+          requireNewProductBaseMonth
+            ? 'サマリ商品名は選択した対象年月時点の新商品に絞り込まれます。'
+            : 'サマリ商品名は基本情報の対象年月時点の新商品に絞り込まれます。'
+        }`;
 
   // 初期状態を決める。基準年月が未入力の間はチェックなし（基準の無い絞り込みを残さない）。
   // 指定時は商品区分が「新商品」ならチェックあり、それ以外ならチェックなしにする
@@ -288,38 +300,24 @@ export function DetailProductSelector({
         </div>
       )}
 
-      {/* 新商品のみ表示（サマリ商品名選択時のみ） */}
-      {!isStandard && (
-        <div className={`flex items-center gap-2 ${PANE_FIELD_FULL_CLASS}`}>
-          <input
-            type="checkbox"
-            checked={onlyNew}
-            disabled={disabled || onlyNewDisabled}
-            onChange={(e) => setOnlyNew(e.target.checked)}
-          />
-          <Label className={onlyNewDisabled ? 'text-gray-400' : undefined}>
-            新商品のみ表示
+      {/* 主選択：定番商品＝一般卸メッシュ、それ以外＝サマリ商品名 */}
+      {/* 全幅にする（項目名の行に「新商品のみ表示」を並べても折り返さない・長いサマリ商品名が読める。UI/UX UX-216） */}
+      <div className={`space-y-1 ${PANE_FIELD_FULL_CLASS}`}>
+        {/* 新商品のみ表示（サマリ商品名のときだけ）は、サマリ商品名の項目名のすぐ右に置く（UI/UX UX-216） */}
+        <div className="flex items-center gap-3 whitespace-nowrap">
+          <Label className="text-sm font-medium">
+            <RequiredBadge />
+            {isStandard ? '一般卸メッシュ' : 'サマリ商品名'}
           </Label>
-          {/* 基準年月を使う画面では、絞り込みが対象年月に依存することを明示する。
-              シミュレーションはペインで選んだ対象年月、計画詳細は基本情報の対象年月が基準。
-              シミュレーションは未入力のうちは先に対象年月を選ぶ必要があることも案内する。 */}
-          {newProductBaseMonth !== undefined && (
-            <span className="text-xs text-gray-500">
-              {onlyNewDisabled ? '対象年月を選択すると使用できます。' : ''}
-              {requireNewProductBaseMonth
-                ? 'サマリ商品名は選択した対象年月時点の新商品に絞り込まれます。'
-                : 'サマリ商品名は基本情報の対象年月時点の新商品に絞り込まれます。'}
-            </span>
+          {!isStandard && (
+            <OnlyNewProductToggle
+              checked={onlyNew}
+              onChange={setOnlyNew}
+              disabled={disabled || onlyNewDisabled}
+              guide={onlyNewGuide}
+            />
           )}
         </div>
-      )}
-
-      {/* 主選択：定番商品＝一般卸メッシュ、それ以外＝サマリ商品名 */}
-      <div className="space-y-1">
-        <Label className="text-sm font-medium">
-          <RequiredBadge />
-          {isStandard ? '一般卸メッシュ' : 'サマリ商品名'}
-        </Label>
         <div
           className={
             submitted && !primaryValue ? 'rounded-md ring-1 ring-red-500' : ''

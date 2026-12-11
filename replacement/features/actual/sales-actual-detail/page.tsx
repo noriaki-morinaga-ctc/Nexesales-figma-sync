@@ -1615,17 +1615,21 @@ export default function SalesActualDetail() {
         </div>
       </div>
 
-      {/* コンテンツとフッターの間の余白を吸収し、フッターをウィンドウ底部へ押し下げるスペーサー */}
       <div className="flex-1" aria-hidden="true" />
 
-      {/* 固定フッター - ボタン。
-          主要アクションは shadcn Button ではなくネイティブ button ＋ globals.css の
-          共通クラス（btn-action-base ＋ 配色クラス）で組む。高さ・角丸・フォーカス
-          リング・アイコンとの余白（gap）はクラス側が持つため直書きしない
-          （→ 02 §6・§6「共通スタイルクラスを優先使用」）。
-          配色は 登録（保存系）=青・一覧へ戻る=アウトラインとし、計画詳細(自販機)・
-          支払詳細(自販機)のフッターと揃える。 */}
-      <div className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10">
+      <div
+        // 固定フッター - ボタン。すぐ上の flex-1 の空き要素は、コンテンツとフッターの間の余白を吸収し、
+        // フッターをウィンドウ底部へ押し下げるスペーサー。
+        // 主要アクションは shadcn Button ではなくネイティブ button ＋ globals.css の
+        // 共通クラス（btn-action-base ＋ 配色クラス）で組む。高さ・角丸・フォーカス
+        // リング・アイコンとの余白（gap）はクラス側が持つため直書きしない
+        // （→ 02 §6・§6「共通スタイルクラスを優先使用」）。
+        // 配色は 登録（保存系）=青・一覧へ戻る=アウトラインとし、計画詳細(自販機)・
+        // 支払詳細(自販機)のフッターと揃える。
+        // data-screen-footer：画面下部のアクションバーの目印（プルダウンの一覧をこの上端までに収める。UI/UX UX-219）
+        data-screen-footer
+        className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
+      >
         <div className="flex flex-wrap gap-3 justify-between">
           <div className="flex flex-wrap gap-3">
             <button

@@ -1785,6 +1785,10 @@ export const NonProductExpensePane = forwardRef<
         editable: branchEditable,
       },
     ];
+    // 経費項目（管理区分〜摘要2）の始まりの位置
+    const expenseColStart = branchCols.findIndex(
+      (col) => col.colId === 'mgmtClassCode'
+    );
 
     return withHeaderTooltips([
       {
@@ -1866,7 +1870,9 @@ export const NonProductExpensePane = forwardRef<
         },
       },
       // 商流・組織（一次店〜担当者）は振替先の指定そのものであり、常時表示する。
-      ...branchCols.slice(0, 5),
+      // 境目は列の本数ではなく「管理区分」列の colId で探す
+      //（商流・組織はコードと名称の2列ずつのため、本数で切ると経費項目のまとまりがずれる）。
+      ...branchCols.slice(0, expenseColStart),
       {
         // 経費項目（管理区分〜摘要2）は列数が多く横幅を圧迫するため列グループにまとめ、
         // 既定は折りたたむ。閉じているときは代表として「管理区分」だけを表示し、
@@ -1875,7 +1881,7 @@ export const NonProductExpensePane = forwardRef<
         headerName: '経費項目',
         marryChildren: true,
         children: branchCols
-          .slice(5)
+          .slice(expenseColStart)
           .map((col, i) =>
             i === 0 ? col : { ...col, columnGroupShow: 'open' as const }
           ),

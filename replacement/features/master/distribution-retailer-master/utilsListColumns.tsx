@@ -1,5 +1,5 @@
 // 商流販売店関連マスタ：一覧の列の定義（2 段の見出しの列グループ）とセルの表示部品。
-// ・列グループは業務のまとまり（決定 Q-25。区分は CTC の案）。AG Grid 公式の ColGroupDef＋marryChildren（→ 02 §7「一覧の列のグループ」）
+// ・列グループは業務のまとまり（決定 Q-25。区分は CTC の案）。AG Grid 公式の ColGroupDef。グループの垣根を越えて列を動かせるよう marryChildren は付けない（→ 02 §7「一覧の列のグループ」）
 // ・枝番・計画単位コードは三次店企業名称のすぐ右（C28 の返信。ほかの列の並びは変えない）
 // ・名称の列（販売店・三次店企業・三次店・一次店・営業担当・作成者・最終更新者）はテキスト（含む）の列フィルタ。
 //   チャネル・事業場・部署・末端組織の名称とコード・区分の列は選択式（設計書の CQ 列どおり）
@@ -170,7 +170,7 @@ const nameColumn = (
 const columnGroup = (
   headerName: string,
   children: ColDef<ListRow>[]
-): ColGroupDef<ListRow> => ({ headerName, marryChildren: true, children });
+): ColGroupDef<ListRow> => ({ headerName, children });
 
 // 商品分類のセルをクリックしたら、その計画単位の計画単位ビューを開く
 const handleProductClassCellClicked = (
@@ -254,7 +254,6 @@ const LIST_COLUMNS: (ColDef<ListRow> | ColGroupDef<ListRow>)[] = [
   ]),
   {
     headerName: '商品分類',
-    marryChildren: true,
     children: PRODUCT_CLASS_OPTIONS.map(
       (option): ColDef<ListRow> => ({
         headerName: option.name,

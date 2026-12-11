@@ -24,6 +24,9 @@ import { GRID_EMPTY_TEXT } from './gridCommon';
 // ・範囲選択が変わったら（ドラッグを終えた・選択を外した）、マウスを乗せているセルで出す・出さないを決め直す。
 // ・ボタンは値の文字と反対の側に出す（右寄せの数値・金額＝左端、左寄せの文字＝右端。プルダウンのセルは右端の ▼ のすぐ左）。
 //   数値の下の桁・文字の先頭・プルダウンの ▼ を隠さないため（UI/UX UX-146）。
+// ・セルに開閉の［＞］（AG Grid の agGroupCellRenderer）や開閉のボタン（aria-expanded）があるときは、文字の寄りによらず
+//   その反対側に出す。セルが狭く反対側でも重なるときは出さない（重なると開閉が押せないため。
+//   計画一覧のコメント #22「アコーディオン等 他のボタンと被らないように」・UI/UX UX-213）。
 // ・コピーできたらボタンを1秒チェックの印にする（トーストは出さない。失敗時だけ copyText がトーストで知らせる）。
 // ・マウス操作の補助のため、ボタンは Tab で止まらない（キーボードは Ctrl+C で同じことができる）。
 // ・スクロール・右クリックしたら隠す。位置はセルの位置から JS で求めるため style で指定する（規約の例外：JS で計算する値）。
@@ -53,6 +56,12 @@ interface HoverTarget {
 const PX_PER_REM = 12.8;
 // プルダウンのセル（cell-pulldown）の右の余白＝▼ の場所（grid.css の padding-right: 1.25rem）
 const PULLDOWN_MARK_REM = 1.25;
+// ボタンの一辺（size-5）と、セルの端からの内側の空き（-ml-1／ml-1）。開閉のボタンと重なるかを見るのに使う
+const BUTTON_REM = 1.25;
+const BUTTON_INSET_REM = 0.25;
+// セルの中の開閉の［＞］・開閉のボタン（見えているもの）
+const TOGGLE_SELECTOR =
+  '.ag-group-contracted:not(.ag-hidden), .ag-group-expanded:not(.ag-hidden), [aria-expanded]';
 const HIDE_DELAY_MS = 150;
 const COPIED_MS = 1000;
 
@@ -122,6 +131,13 @@ const textBounds = (cell: Element): { left: number; right: number } | null => {
   return left === Infinity ? null : { left, right };
 };
 
+/** セルの中の開閉の［＞］・開閉のボタンの左右の端（px）。大きさの無いものは除く */
+const toggleBounds = (cell: Element): { left: number; right: number }[] =>
+  [...cell.querySelectorAll(TOGGLE_SELECTOR)]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0)
+    .map((r) => ({ left: r.left, right: r.right }));
+
 /** マウスを乗せたセルから、コピーする文字とボタンの位置を求める（対象外は null） */
 const resolveTarget = (e: CellMouseOverEvent): HoverTarget | null => {
   const cell = (e.event?.target as Element | null)?.closest('.ag-cell');
@@ -157,13 +173,34 @@ const resolveTarget = (e: CellMouseOverEvent): HoverTarget | null => {
   };
   // 入力できるセルは、2セル以上の範囲選択の中にあるときだけ出す（UI/UX UX-147）
   if (e.column.isCellEditable(e.node) && !isInMultiCellRange(base)) return null;
-  // 右寄せの値は左端に、左寄せの値は右端（プルダウンは ▼ のすぐ左）に出す
-  if (rightAligned)
-    return { ...base, side: 'left', left: rect.left / PX_PER_REM };
-  const markRem = cell.classList.contains('cell-pulldown')
-    ? PULLDOWN_MARK_REM
-    : 0;
-  return { ...base, side: 'right', left: rect.right / PX_PER_REM - markRem };
+  // 右寄せの値は左端に、左寄せの値は右端（プルダウンは ▼ のすぐ左）に出す。
+  // 開閉の［＞］・開閉のボタンがあるときは、その反対側に出す（UI/UX UX-213）
+  const toggles = toggleBounds(cell);
+  const cellCenter = rect.left + rect.width / 2;
+  const side: HoverTarget['side'] =
+    toggles.length > 0
+      ? toggles.every((t) => (t.left + t.right) / 2 < cellCenter)
+        ? 'right'
+        : 'left'
+      : rightAligned
+        ? 'left'
+        : 'right';
+  const markRem =
+    side === 'right' && cell.classList.contains('cell-pulldown')
+      ? PULLDOWN_MARK_REM
+      : 0;
+  const left =
+    side === 'left'
+      ? rect.left / PX_PER_REM
+      : rect.right / PX_PER_REM - markRem;
+  // ボタンが開閉の［＞］・開閉のボタンに重なるときは出さない（セルが狭いとき）
+  const btnLeft =
+    (side === 'left'
+      ? left + BUTTON_INSET_REM
+      : left - BUTTON_INSET_REM - BUTTON_REM) * PX_PER_REM;
+  const btnRight = btnLeft + BUTTON_REM * PX_PER_REM;
+  if (toggles.some((t) => t.left < btnRight && t.right > btnLeft)) return null;
+  return { ...base, side, left };
 };
 
 /** 範囲の中の行の数・列の数（2セル以上かを見る） */
@@ -258,9 +295,10 @@ export function CellHoverCopyButton() {
       type="button"
       tabIndex={-1}
       aria-label="値をコピー"
+      // ボタンの一辺は 1.25rem（size-5。アイコンは規約の最小の w-4 のまま。計画一覧のコメント #22「もう一回り小さく」・UI/UX UX-213）
       title="値をコピー"
       // 右に出すときはボタンの右端を、左に出すときはボタンの左端を、セルの端から 0.25rem 内側にそろえる
-      className={`fixed z-50 flex size-6 -translate-y-1/2 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 shadow-sm hover:bg-gray-100 hover:text-gray-900 ${
+      className={`fixed z-50 flex size-5 -translate-y-1/2 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 shadow-sm hover:bg-gray-100 hover:text-gray-900 ${
         target.side === 'right' ? '-ml-1 -translate-x-full' : 'ml-1'
       }`}
       style={{ top: `${target.top}rem`, left: `${target.left}rem` }}

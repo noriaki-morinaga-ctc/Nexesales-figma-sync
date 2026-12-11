@@ -157,7 +157,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // 保存時に編集セルの強調を消す（値は変わらないため再描画を明示する）ためのAPI
     const gridApiRef = useRef<GridApi | null>(null);
     // 初回の列の幅は値に合わせ、見出しが2段に収まる幅を下限にする（見出しの1行の幅まで広げない。
-    // UI/UX分科会 第3回 宿題6・UX-207 → 02 §7「見出しの折り返しと列の幅」）。幅の決め方を変えたため保存キーの版を上げた
+    // UI/UX分科会 第3回 宿題5・UX-207 → 02 §7「見出しの折り返しと列の幅」）。幅の決め方を変えたため保存キーの版を上げた
     const gridColumnState = useGridColumnState('sales-plan-retail-detail.v2', {
       autoSizeSkipHeader: true,
       onGridReady: (p) => {

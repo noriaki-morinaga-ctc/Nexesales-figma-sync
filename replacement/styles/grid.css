@@ -37,7 +37,7 @@
   padding: 0.25rem 0.5rem;
 }
 
-/* 行ホバー（マウスの移動に付いてくる行のハイライト）は付けない（全グリッド共通。UI/UX分科会 第3回 決定20・UI/UX UX-196）。
+/* 行ホバー（マウスの移動に付いてくる行のハイライト）は付けない（全グリッド共通。UI/UX分科会 第3回 旧決定20・UI/UX UX-196）。
    公式の suppressRowHoverHighlight を共通の設定（grid/gridSetup）で付けるため、ここで行・セルのホバーの色を書かない。
    クリックしたセルの枠（フォーカス）は AG Grid 標準のまま。 */
 
@@ -216,6 +216,13 @@
    セル独自の inline box-shadow（既存函数値枠 等）より優先させるため !important。 */
 .ag-cell.formula-ref-highlight {
   box-shadow: inset 0 0 0 0.125rem var(--grid-source-highlight-border) !important;
+}
+
+/* 警告の行で担当者が直す・確かめる列のセルを、内側の赤い枠で囲む（→ 02 §7「警告の行で直す列を強調する」・UI/UX UX-214）。
+   背景は行と同じ薄い赤のまま。内側に引くためセルの幅は変わらない。色は --grid-entry-alert-cell-border（GRID_COLORS.entryAlertCellBorder）。
+   計算式のハイライト（.formula-ref-highlight）は !important のため、マウスを乗せている間はそちらが優先する。 */
+.ag-cell.cell-entry-alert-frame {
+  box-shadow: inset 0 0 0 0.125rem var(--grid-entry-alert-cell-border);
 }
 
 /* 編集で値が変わったセルの共通ハイライト（→ 02 §7.2）。
@@ -680,7 +687,7 @@
   bottom: 0;
 }
 
-/* 表の必須の列：見出しの名前の末尾に赤字の「※」（UI/UX分科会 第3回 決定24・UI/UX UX-197 → 02 §7「必須の列の見出し（※）」）。
+/* 表の必須の列：見出しの名前の末尾に赤字の「※」（UI/UX分科会 第3回 決定23・UI/UX UX-197 → 02 §7「必須の列の見出し（※）」）。
    印のクラスは列の定義に withRequiredHeader（grid/RequiredHeader）で付ける。色は必須の印（RequiredBadge）と同じ赤。
    印の文字は --grid-required-mark（gridStyles.ts の GRID_REQUIRED_MARK。CSS に全角の記号を書かない → 01・UX-123） */
 .ag-header-cell.header-required .ag-header-cell-text::after,

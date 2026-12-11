@@ -125,7 +125,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // 列状態（列幅・並び順・ソート・固定・表示）を localStorage へ永続化。
     // 復元後に既存の onGridReady（計算式ハイライト用のAPI捕捉）を連結実行する。
     // 初回の列の幅は値に合わせ、見出しが2段に収まる幅を下限にする（見出しの1行の幅まで広げない。
-    // UI/UX分科会 第3回 宿題6・UX-207 → 02 §7「見出しの折り返しと列の幅」）。幅の決め方を変えたため保存キーの版を上げた
+    // UI/UX分科会 第3回 宿題5・UX-207 → 02 §7「見出しの折り返しと列の幅」）。幅の決め方を変えたため保存キーの版を上げた
     const gridColumnStateProps = useGridColumnState(
       'Wholesale.detailTable.columnState.v2',
       {
@@ -705,7 +705,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // ヘッダー tooltip 付与済みの列定義。参照を安定させ Undo 履歴クリアを防ぐ（同上）。
     const gridColumnDefs = useMemo(
-      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定23・UX-197）
       () =>
         withSpanSafeHeaderHeight(
           withHeaderTooltips(columnDefs, ['商品区分', '販促区分'])

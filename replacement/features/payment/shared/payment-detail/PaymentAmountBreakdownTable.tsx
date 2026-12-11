@@ -1,7 +1,7 @@
 // 支払詳細(追加口請求書有／追加口請求書無)の合計表（追加口カード・拡売費カード・支払情報カードで共用）。
 // 行は項目ごとに「請求／支払／差額」の3行、列は「合計」の右に、切替で選んだ内訳を並べる
 // （税率別＝10%・8%・その他〔5%＋非課税〕／データ元別＝画面ごとの列）。合計の列は常に出す。
-// 総計（金額　計）は先頭に置く（UI/UX分科会 第3回 決定21・UX-205）。
+// 総計（金額　計）は先頭に置く（UI/UX分科会 第3回 決定20・UX-205）。
 // ほかの集計表と見た目・操作（見出し・列の幅・セルのコピー）をそろえるため AG Grid で組む（UX-206 → 02 §7「集計表の幅と高さ」）。
 // 数値の書式は 0 を「-」、マイナスは赤字＋▲（色だけに頼らない → 06。全画面共通の表記 → 02 §7「マイナスの表記」・UX-160）。
 // 請求データを持たない項目（請求書無の全項目）は、請求・差額の行を値にかかわらず「-」で表示する。
@@ -20,6 +20,7 @@ import { AgGridReact } from 'ag-grid-react';
 import type {
   CellClassParams,
   ColDef,
+  GridApi,
   RowClassParams,
   SpanRowsParams,
   ValueFormatterParams,
@@ -29,6 +30,8 @@ import {
   GRID_DEFAULT_COL_DEF,
   GRID_EMPTY_TEXT,
   GRID_NO_FILTER_COLUMN_TYPES,
+  type RowSpanRange,
+  useSpannedCellRangeDrag,
   withNegativeMark,
   useFitColumnsToGridWidth,
 } from '@/components/grid';
@@ -97,7 +100,7 @@ interface BreakdownRow {
   values: (number | null)[];
 }
 
-// 内訳の切替（税率別／データ元別。最初は税率別 → UI/UX分科会 第3回 決定21）
+// 内訳の切替（税率別／データ元別。最初は税率別 → UI/UX分科会 第3回 決定20）
 const VIEW_OPTIONS: { value: BreakdownView; label: string }[] = [
   { value: 'tax', label: '税率別' },
   { value: 'source', label: 'データ元別' },
@@ -174,6 +177,25 @@ const amountColumn = (
 const isSameItem = (p: SpanRowsParams<BreakdownRow>): boolean =>
   !!p.nodeA?.data && p.nodeA.data.itemKey === p.nodeB?.data?.itemKey;
 
+// 項目の列のまとめたセルの、先頭と末尾の行番号（まとめたセルから始めたドラッグで範囲を広げるため
+// → grid/useSpannedCellRangeDrag。AG Grid はまとめたセルから始めたドラッグでは範囲を広げない）
+const itemSpanOf = (
+  rowIndex: number,
+  colId: string,
+  api: GridApi<BreakdownRow>
+): RowSpanRange | null => {
+  if (colId !== 'item') return null;
+  const key = api.getDisplayedRowAtIndex(rowIndex)?.data?.itemKey;
+  if (key == null) return null;
+  const sameAt = (i: number) =>
+    api.getDisplayedRowAtIndex(i)?.data?.itemKey === key;
+  let first = rowIndex;
+  let last = rowIndex;
+  while (first > 0 && sameAt(first - 1)) first--;
+  while (sameAt(last + 1)) last++;
+  return [first, last];
+};
+
 // 項目の区切り（差額の行の下）。金額　計の下は二重線、最後の項目は引かない
 const rowClassRules = {
   'border-b-blue-400!': (p: RowClassParams<BreakdownRow>) =>
@@ -194,8 +216,10 @@ export function PaymentAmountBreakdownTable({
   const view = viewProp ?? ownView;
   // 列を表の幅いっぱいに広げる（集計表 → 02 §7「集計表の幅と高さ」）
   const fit = useFitColumnsToGridWidth();
+  // 項目の列（まとめたセル）から始めたドラッグでも、範囲選択を広げてコピーできるようにする
+  const spannedDrag = useSpannedCellRangeDrag(itemSpanOf);
 
-  // 行（総計〔金額　計〕を先頭にする。UI/UX分科会 第3回 決定21）
+  // 行（総計〔金額　計〕を先頭にする。UI/UX分科会 第3回 決定20）
   const rowData = useMemo<BreakdownRow[]>(() => {
     const ordered = [
       ...items.filter((item) => item.isGrandTotal),
@@ -304,6 +328,7 @@ export function PaymentAmountBreakdownTable({
           columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
           {...GRID_BASE_PROPS}
           onGridReady={fit.onGridReady}
+          {...spannedDrag.gridProps}
         />
       </div>
     </div>

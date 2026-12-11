@@ -33,6 +33,7 @@ import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPan
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { ExpenseBlockFields } from '@/features/sales-plan/shared/common/ExpenseBlockFields';
+import { OnlyNewProductToggle } from '@/features/sales-plan/shared/common/OnlyNewProductToggle';
 import { BottomPane } from '@/components/ui/bottom-pane';
 import { ReferenceTable } from './components/ReferenceTable';
 import { SingleCombobox } from '@/components/ui/single-combobox';
@@ -397,14 +398,19 @@ export default function PromotionCostPlanUnlinked() {
           const sub = isAddExpenseSubmitted;
           const onlyNew = isAddExpenseOnlyNew;
           const setOnlyNew = setIsAddExpenseOnlyNew;
-          const onlyNewId = 'add-expense-only-new';
           return (
             <div className="space-y-3">
-              {/* サマリ商品名 */}
+              {/* サマリ商品名。新商品のみ表示は項目名のすぐ右に置く（販売計画と位置をそろえる。UI/UX UX-216） */}
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-gray-700">
-                  サマリ商品名
-                </Label>
+                <div className="flex items-center gap-3 whitespace-nowrap">
+                  <Label className="text-sm font-medium text-gray-700">
+                    サマリ商品名
+                  </Label>
+                  <OnlyNewProductToggle
+                    checked={onlyNew}
+                    onChange={setOnlyNew}
+                  />
+                </div>
                 <SingleCombobox
                   options={EXPENSE_SUMMARY_PRODUCT_OPTIONS.filter(
                     (o) => o.value === f.summaryProduct || !onlyNew || o.isNew
@@ -477,17 +483,6 @@ export default function PromotionCostPlanUnlinked() {
                     disabled={hasSummaryProduct(f)}
                   />
                 </div>
-              </div>
-
-              {/* 新商品のみ表示 */}
-              <div className="flex items-center gap-2">
-                <input
-                  id={onlyNewId}
-                  type="checkbox"
-                  checked={onlyNew}
-                  onChange={(e) => setOnlyNew(e.target.checked)}
-                />
-                <Label htmlFor={onlyNewId}>新商品のみ表示</Label>
               </div>
 
               {/* 拡売費（計画金額～摘要1） */}

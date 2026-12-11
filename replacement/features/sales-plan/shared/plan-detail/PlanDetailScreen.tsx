@@ -48,6 +48,7 @@ import { Input } from '@/components/ui/input';
 import { TEXT_INPUT_CLASS, PANE_FIELD_GRID_CLASS } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { ExpenseBlockFields } from '@/features/sales-plan/shared/common/ExpenseBlockFields';
+import { OnlyNewProductToggle } from '@/features/sales-plan/shared/common/OnlyNewProductToggle';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { BottomPane } from '@/components/ui/bottom-pane';
@@ -1301,11 +1302,17 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
           const setOnlyNew = setIsAddExpenseOnlyNew;
           return (
             <div className="space-y-3">
-              {/* サマリ商品名 */}
+              {/* サマリ商品名。新商品のみ表示は項目名のすぐ右に置く（販売計画と位置をそろえる。UI/UX UX-216） */}
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-gray-700">
-                  サマリ商品名
-                </Label>
+                <div className="flex items-center gap-3 whitespace-nowrap">
+                  <Label className="text-sm font-medium text-gray-700">
+                    サマリ商品名
+                  </Label>
+                  <OnlyNewProductToggle
+                    checked={onlyNew}
+                    onChange={setOnlyNew}
+                  />
+                </div>
                 <SingleCombobox
                   options={EXPENSE_SUMMARY_PRODUCT_OPTIONS.filter(
                     (o) => o.value === f.summaryProduct || !onlyNew || o.isNew
@@ -1378,16 +1385,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                     disabled={!!f.summaryProduct && f.summaryProduct !== '-'}
                   />
                 </div>
-              </div>
-
-              {/* 新商品のみ表示 */}
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={onlyNew}
-                  onChange={(e) => setOnlyNew(e.target.checked)}
-                />
-                <Label>新商品のみ表示</Label>
               </div>
 
               {/* 拡売費（計画金額～摘要1） */}

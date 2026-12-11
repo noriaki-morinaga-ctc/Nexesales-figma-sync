@@ -158,13 +158,19 @@ import {
   PAYMENT_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
 
-// 表の必須の列（見出しの末尾に赤字の「※」。基本設計書の項目一覧の必須〔○〕に合わせる → UI/UX分科会 第3回 決定24・UX-197）
+// 表の必須の列（見出しの末尾に赤字の「※」。基本設計書の項目一覧の必須〔○〕に合わせる → UI/UX分科会 第3回 決定23・UX-197）
 // 経費明細
 // 支払情報サマリ（詳細）の行の ID＝管理区分名称（合計・営業経費・各経費項目・長期前払費用など、行ごとに重ならない）。
 // データが作り直されても同じ行として扱わせ、折り返して高くなった行（長期前払費用自販機関係費の集計対象の勘定科目）の
 // 高さを測り直さないようにする（ID が無いと行を作り直し、1段の高さで描いてから高くするため、表がちらつく）
 const getSummaryRowId = (params: GetRowIdParams) =>
   (params.data as ExpenseSummaryData).expenseItem;
+
+// 「分割」で足した分割先の行は、押した行のすぐ下に増えて見えているため、表を動かさず光らせるだけにする
+//（Figma 支払詳細(追加口請求書有) #68「分割ではスクロールしない」・UI/UX UX-212）。
+// 分割すると分割元の行も「分割済」に書き換わり、増えた行として一緒に拾われるため、分割元・分割先とも当てる
+const isRevealFlashOnlyRow = (data: unknown): boolean =>
+  !!(data as ExpenseItemData | undefined)?.splitRole;
 
 const DETAIL_REQUIRED_COLUMNS = [
   '管理区分',
@@ -454,7 +460,10 @@ export default function PaymentDetailVending() {
 
   // コピー・追加で増えた行を見つけやすくする（行全体をフラッシュし可視域へ送る）。
   // 追加処理が親側にあり markRows を差し込めないため、行数の増加から自動検出する。
-  const reveal = useRevealNewRows({ autoDetect: true });
+  const reveal = useRevealNewRows({
+    autoDetect: true,
+    flashOnlyRow: isRevealFlashOnlyRow,
+  });
 
   // 行ID（AG Grid 公式 getRowId）。全グリッドで共用し、参照を固定する（→ 02 §7.1）。
   const getRowId = useCallback((params: GetRowIdParams) => params.data.id, []);
@@ -1413,7 +1422,6 @@ export default function PaymentDetailVending() {
                   <AgGridReact
                     className="grid-summary-table"
                     ref={summaryGridRef}
-                    onRowDataUpdated={reveal.onRowDataUpdated}
                     rowData={summaryData}
                     getRowId={getSummaryRowId}
                     columnDefs={summaryColumnDefsWithTooltip}
@@ -1710,14 +1718,17 @@ export default function PaymentDetailVending() {
                   statusBar={GRID_STATUS_BAR}
                   // ソート時も分割元の直下に分割先を並べる（AG Grid公式 postSortRows）
                   postSortRows={handlePostSortRows}
-                  // 開いている分割のまとまりの上下に太い線（UX-168）。分割の増減のあとは分割の行を描き直して付け直す
+                  // 開いている分割のまとまりの上下に太い線（UX-168）。分割の増減のあとは分割の行を描き直して付け直す。
+                  // あわせて、追加・コピーで増えた行を光らせて送る（分割先の行は光らせるだけ → UX-212。
+                  // 以前は支払情報サマリの表に付いていて、明細の行に効いていなかった）
                   rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
-                  onRowDataUpdated={(e) =>
+                  onRowDataUpdated={(e) => {
                     redrawSplitRows<ExpenseItemData>(
                       e.api,
                       (d) => !!d?.splitRole
-                    )
-                  }
+                    );
+                    reveal.onRowDataUpdated(e);
+                  }}
                   // 折り畳み中の分割グループの分割先行を隠す（AG Grid公式 外部フィルター）
                   isExternalFilterPresent={isExternalFilterPresent}
                   doesExternalFilterPass={doesExternalFilterPass}

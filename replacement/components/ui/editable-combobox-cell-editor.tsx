@@ -3,7 +3,10 @@ import {
   EditableCombobox,
   type EditableComboboxOption,
 } from './editable-combobox';
-import { getComboCellEditorWidth } from './combo-cell-editor-width';
+import {
+  GRID_COMBO_VISIBLE_OPTIONS,
+  getComboCellEditorWidth,
+} from './combo-cell-editor-width';
 
 // AG Grid 用の入力可能コンボボックスセルエディタ（共通）。
 // EditableCombobox を popup 表示し、候補から選ぶだけでなく、候補に無い値を
@@ -27,11 +30,7 @@ export interface EditableComboboxCellEditorParams {
 export const EditableComboboxCellEditor = (
   props: CustomCellEditorProps & EditableComboboxCellEditorParams
 ) => {
-  const {
-    comboOptions,
-    placeholder = '',
-    clearable = true,
-  } = props;
+  const { comboOptions, placeholder = '', clearable = true } = props;
 
   return (
     // 幅は表内の単一選択のプルダウンと同じ（列の標準幅。15rem より狭くしない。UX-124）。
@@ -48,6 +47,8 @@ export const EditableComboboxCellEditor = (
         // ポータル（body直下）で描画するとAG Gridがエディタ外クリックと判定し、
         // 候補のmousedown時点で編集が終了して選択値が入らない。インライン描画にする。
         usePortal={false}
+        // 一覧の高さは候補3件分まで（表のセルのプルダウン共通。UX-219）
+        maxVisibleOptions={GRID_COMBO_VISIBLE_OPTIONS}
         autoOpen
         placeholder={placeholder}
         // 手入力は1文字ごとに編集中の値へ反映する（Tab・クリックでの確定に備える）

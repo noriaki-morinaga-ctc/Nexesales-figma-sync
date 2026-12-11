@@ -400,7 +400,7 @@ export default function ManagedProductPlanDetail() {
   );
 
   // ヘッダーが省略表示された場合にマウスオーバーで全文表示する（参照を固定する → 02 §7.1）
-  // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+  // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定23・UX-197）
   const columnDefsWithTooltip = useMemo(
     () => withHeaderTooltips(columnDefs, ['計画函数']),
     [columnDefs]

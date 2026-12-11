@@ -650,7 +650,7 @@ export const PlanNonProductExpensePane = forwardRef<
   // 拡売費の列（計画金額～摘要1（社内用）の13列）を生成する。
   // 区分・コードは名称セルで選択し、区分値／名称の導出列は読取専用で追従表示する。
   // 表の必須の列（計画金額・計上年月・管理区分〜管理コード名称）は withRequiredHeader で見出しの末尾に赤字の「※」
-  //（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+  //（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定23・UX-197）
   const makeExpenseColumns = (prefix: 'exp1'): ColDef[] => [
     withRequiredHeader({
       headerName: '計画金額',

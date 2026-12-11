@@ -12,6 +12,7 @@ import { AgGridReact } from 'ag-grid-react';
 import type {
   CellClickedEvent,
   ColDef,
+  ColSpanParams,
   GetRowIdParams,
   GridApi,
   GridReadyEvent,
@@ -1215,10 +1216,17 @@ const billPayDiffValueGetter = (params: QuoteCellParams) => {
   return toNum(billAmountOf(row)) - toNum(row.payAmount);
 };
 
-// 明細情報の列数。伝票行の「明細 N件」を明細情報の列いっぱいに表示する
-//（colSpan）ために使う。明細情報の列を増減したらこの値も合わせる。
-const detailColumnCount = (showDataSourceAndNote: boolean): number =>
-  showDataSourceAndNote ? 29 : 27;
+// 明細情報の最後の列（伝票行の「明細 N件」をここまで横に結合する）
+const LAST_DETAIL_COL_ID = 'billPage';
+
+// 伝票行の No. のセルを結合する列の数。表示中の列で、No. の列から明細情報の最後の列までを数える
+//（列の数を固定値で持つと、列の増減〔コードと名称の2列化など〕・列の非表示でずれるため）。
+const detailColumnSpan = (params: ColSpanParams): number => {
+  const cols = params.api.getAllDisplayedColumns();
+  const from = cols.indexOf(params.column);
+  const to = cols.findIndex((col) => col.getColId() === LAST_DETAIL_COL_ID);
+  return from >= 0 && to >= from ? to - from + 1 : 1;
+};
 
 // No. 列の値。伝票行は明細の件数を明細情報の列いっぱいに表示する。
 const detailNoValueGetter = (params: QuoteCellParams) => {
@@ -1589,10 +1597,8 @@ export function QuoteSelectionPane({
         colId: 'detailNo',
         width: 80,
         valueGetter: detailNoValueGetter,
-        colSpan: (params: QuoteCellParams) =>
-          isVoucherRow(params.data)
-            ? detailColumnCount(showDataSourceAndNote)
-            : 1,
+        colSpan: (params: ColSpanParams) =>
+          isVoucherRow(params.data) ? detailColumnSpan(params) : 1,
         cellStyle: ownCellStyle,
       },
       // 請求EDIを介さない画面（defaultDataSource が null）は、データ元・備考の列を出さない（拡売費一覧と同じ扱い）。

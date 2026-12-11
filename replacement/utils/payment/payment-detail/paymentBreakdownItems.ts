@@ -233,10 +233,10 @@ export const breakdownCellValues = (
   };
 };
 
-// 合計表の内訳の見せ方（税率別／データ元別をタブで切り替える。UI/UX分科会 第3回 決定21・UX-205）。
+// 合計表の内訳の見せ方（税率別／データ元別をタブで切り替える。UI/UX分科会 第3回 決定20・UX-205）。
 export type BreakdownView = 'tax' | 'source';
 
-// 税率別の表示の列（10%・8%・その他〔その他(5%)＋その他(非課税)〕。UI/UX分科会 第3回 決定21）。
+// 税率別の表示の列（10%・8%・その他〔その他(5%)＋その他(非課税)〕。UI/UX分科会 第3回 決定20）。
 // 集計は TAX_RATE_COLUMNS の4列のまま持ち、表示するときだけ「その他」にまとめる。
 export const TAX_DISPLAY_COLUMNS = ['10%', '8%', 'その他'] as const;
 

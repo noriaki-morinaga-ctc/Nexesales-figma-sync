@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Toaster } from 'sonner';
 
-import { CellHoverCopyButton } from '@/components/grid';
+import { CellHoverCopyButton, CheckboxCellClick } from '@/components/grid';
 import { ConfirmDialogHost } from '@/components/ui/confirm-dialog';
 import { DepartmentProvider } from '@/components/ui/use-department';
 import { ScreenTitleProvider } from '@/components/ui/screen-title';
@@ -13,6 +13,7 @@ import type { NavigateFn, RouteParams } from '@/types/navigation';
 // - トースト（Toaster。設置はここ1か所だけ → 02「Toaster の設置」）
 // - React の外（グリッドの共通処理）から出す確認ダイアログの表示役（ConfirmDialogHost → ui/confirm-dialog の requestConfirm）
 // - グリッドのセルのコピーのボタン（CellHoverCopyButton → grid/CellHoverCopy。全グリッドで1つ）
+// - グリッドのチェックボックスのセルの余白を押してもチェックを切り替える処理（CheckboxCellClick → grid/CheckboxCellClick）
 // Next.js へ移すときは、この部品をルートの layout から使い、navigate にルーターの処理、params に URL のクエリを渡す。
 
 interface AppProvidersProps {
@@ -48,6 +49,7 @@ export function AppProviders({
           <Toaster position="top-right" richColors />
           <ConfirmDialogHost />
           <CellHoverCopyButton />
+          <CheckboxCellClick />
           {children}
         </DepartmentProvider>
       </ScreenTitleProvider>

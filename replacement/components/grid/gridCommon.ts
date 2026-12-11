@@ -98,7 +98,7 @@ export const GRID_THEME = themeBalham.withParams({
   fontFamily: '"メイリオ", "Meiryo", sans-serif', // 全グリッド共通フォント（デザイントークン準拠）
   oddRowBackgroundColor: GRID_COLORS.background, // 明細の背景を全て白（奇数行の縞模様を無効化）
   backgroundColor: GRID_COLORS.background, // グリッド背景も白
-  // 行ホバーの色は付けない（suppressRowHoverHighlight を共通の設定で付ける → grid/gridSetup。UI/UX分科会 第3回 決定20・UX-196）
+  // 行ホバーの色は付けない（suppressRowHoverHighlight を共通の設定で付ける → grid/gridSetup。UI/UX分科会 第3回 旧決定20・UX-196）
   rowHoverColor: 'transparent',
   // ヘッダー（列見出し）の配色（UI/UX分科会 決定事項21＝宮澤案。UI/UX UX-031 → 02 §7「ヘッダーの配色」）
   // 薄い青の背景・紺の太字。列の区切りは上下 0.375rem ずつ空けた薄いグレーの線。

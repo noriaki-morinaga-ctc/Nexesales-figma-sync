@@ -990,7 +990,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // Undo履歴を維持するため props の参照を安定させる（→ 02 §7.1）
     const gridColumnDefs = useMemo(
-      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+      // 表の必須の列は見出しの末尾に赤字の「※」（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定23・UX-197）
       () => withHeaderTooltips(columnDefs, ['企画', '確度', '企画名']),
       [columnDefs]
     );

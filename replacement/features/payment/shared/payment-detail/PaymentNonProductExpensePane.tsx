@@ -34,6 +34,7 @@ import {
   useChangedCells,
   useLinkedCellUndo,
   withLegendHeader,
+  GridLegend,
   copySourceLeftBorder,
   GRID_NUMBER_FILTER,
   asCellStyle,
@@ -184,8 +185,10 @@ import {
   TAX_CLASS_COMBO_OPTIONS,
   MATCH_TYPE_COMBO_OPTIONS,
   expenseLegendItems,
+  EXPENSE_GRID_LEGEND,
   INITIAL_SUMMARY,
 } from './nonProductExpenseConstants';
+import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
   PlanTargetSelectAllHeader,
   BranchCollapseHeader,
@@ -712,6 +715,9 @@ export const PaymentNonProductExpensePane = forwardRef<
       : [];
     if (missing.length > 0) {
       missing.forEach(([product]) => netProductsRef.current.add(product));
+      // 「その他」を表示中でも、足した未承認NETの明細が見えるよう「未承認NET」に切り替える
+      //（Figma 支払詳細(追加口請求書有) #62・UI/UX UX-212。追加口からその他へ移すときは「その他」へ切り替える → UX-154）
+      setActiveExpenseGroup('net');
       // 行が増えると onModelUpdated で数式を再適用する。
       setRows((prev) => {
         let lineNo = nextParentLineNo(prev, 'net');
@@ -1912,7 +1918,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 列定義は最初の描画で1回だけ作る（作り直すと列幅・並びが戻る）。中の関数が読むのは描画で変わらない値（変更ハイライトの判定・makeHandler・ref・画面ごとに固定の variant）だけ
     []
   );
-  // 表の必須の列（見出しの末尾に赤字の「※」→ UI/UX分科会 第3回 決定24・UX-197）。
+  // 表の必須の列（見出しの末尾に赤字の「※」→ UI/UX分科会 第3回 決定23・UX-197）。
   // 照合支払区分は請求書を受け取る画面だけ必須（紐付けなし〔no-store-link〕は条件付きの必須のため付けない）
   const requiredColumnDefs = useMemo(
     () =>
@@ -2344,20 +2350,25 @@ export const PaymentNonProductExpensePane = forwardRef<
               ))}
             </div>
           )}
-          {/* 表のすぐ上・右寄せ：明細追加（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-              凡例は No. 列の見出しのツールチップで出す（expenseLegendItems。UX-190）。
+          {/* 表のすぐ上・右寄せ：表全体の凡例 ｜ 明細追加（→ 02 §6「カードの見出しの行の左右」・UX-135）。
+              表全体の凡例（拡売費計画引用で入れた項目）は常に出す（EXPENSE_GRID_LEGEND。UX-211）。
+              No. 列に付く印の凡例は No. 列の見出しのツールチップで出す（expenseLegendItems。UX-190）。
               明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
               未承認NETへの明細追加は行わず、追加口明細の「追加口NET」「支払NET」の
               金額を修正することで対応する（拡売費側へ自動連動する）。 */}
-          <button
-            onClick={() => onOpenAddExpense?.()}
-            disabled={activeExpenseGroup === 'net'}
-            className="btn-toolbar-outline ml-auto"
-            aria-label="明細追加"
-          >
-            <Plus className="h-4 w-4" />
-            明細追加
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <GridLegend items={EXPENSE_GRID_LEGEND} />
+            <HeaderDivider />
+            <button
+              onClick={() => onOpenAddExpense?.()}
+              disabled={activeExpenseGroup === 'net'}
+              className="btn-toolbar-outline"
+              aria-label="明細追加"
+            >
+              <Plus className="h-4 w-4" />
+              明細追加
+            </button>
+          </div>
         </div>
 
         {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。

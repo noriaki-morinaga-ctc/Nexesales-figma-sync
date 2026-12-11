@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { AgGridReact } from 'ag-grid-react';
-import type { ColDef, GetRowIdParams, IRowNode } from 'ag-grid-community';
+import type {
+  ColDef,
+  GetRowIdParams,
+  IRowNode,
+  ValueFormatterParams,
+} from 'ag-grid-community';
 
 import {
   useGridColumnState,
@@ -17,6 +22,7 @@ import {
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { ASSIGN_OPTIONS } from '@/mocks/common/billingEdi';
+import { codeOfCodeName } from '@/utils/common/nameCode';
 import { ASSIGN_TARGET_BY_FIELD } from '@/constants/billingEdi';
 import type {
   BillingEdiDetailRow,
@@ -134,8 +140,32 @@ export function ErrorList({
   // 事業所をまたぐことがあるため複数件になる（決定18の一括修正が成り立つ単位）。
   // 修正先は、マスタの登録内容によって直す先が1つに定まらない（複数マスタにまたがる）
   // ことがあるため列に持たせず、ユーザーの判断に委ねる。
-  const columnDefs: ColDef<BillingEdiErrorSummary>[] = useMemo(
-    () => [
+  const columnDefs: ColDef<BillingEdiErrorSummary>[] = useMemo(() => {
+    // 対象事業所が複数のとき、名称の列は件数（「N事業所」）でまとめ、コードの列は各事業所のコードを
+    // 「、」で並べる（値に「:」が無いため、そのままではコードの列が「-」になり事業所が分からない）
+    const withOfficeCodes = ([codeCol, nameCol]: [
+      ColDef,
+      ColDef,
+    ]): ColDef[] => {
+      const baseFormatter = codeCol.valueFormatter as (
+        params: ValueFormatterParams
+      ) => string;
+      return [
+        {
+          ...codeCol,
+          valueFormatter: withNegativeMark((params: ValueFormatterParams) => {
+            const offices = params.data
+              ? (officesById.get(params.data.id) ?? [])
+              : [];
+            return offices.length > 1
+              ? offices.map(codeOfCodeName).join('、')
+              : baseFormatter(params);
+          }),
+        },
+        nameCol,
+      ];
+    };
+    return [
       // 再取込はチェックボックスで対象を選び、フッターのボタンでまとめて実行する（決定18）
       {
         // 取込はオンラインのため、再取込を押した時点で解消／未解消が確定する
@@ -215,21 +245,25 @@ export function ErrorList({
         },
       },
       // 補助項目（変換・検証に併せて使う項目）は請求EDI明細で確認できるため列にしない
-      ...codeNameColumns('対象事業所コード', {
-        // 決定14により取込可否は請求元事業所単位で決まるため、影響範囲に代えて
-        // どの事業所が取り込めていないかを示す。複数の事業所にまたがるエラー
-        //（商品コード・形式エラー）は件数でまとめ、内訳はツールチップで確認する。
-        headerName: '対象事業所',
-        colId: 'targetOffices',
-        width: 160,
-        cellClass: 'cell-left',
-        valueGetter: (params) =>
-          params.data
-            ? formatTargetOffices(officesById.get(params.data.id) ?? [])
-            : '',
-        tooltipValueGetter: (params) =>
-          params.data ? (officesById.get(params.data.id) ?? []).join(', ') : '',
-      }),
+      ...withOfficeCodes(
+        codeNameColumns('対象事業所コード', {
+          // 決定14により取込可否は請求元事業所単位で決まるため、影響範囲に代えて
+          // どの事業所が取り込めていないかを示す。複数の事業所にまたがるエラー
+          //（商品コード・形式エラー）は件数でまとめ、内訳はツールチップで確認する。
+          headerName: '対象事業所',
+          colId: 'targetOffices',
+          width: 160,
+          cellClass: 'cell-left',
+          valueGetter: (params) =>
+            params.data
+              ? formatTargetOffices(officesById.get(params.data.id) ?? [])
+              : '',
+          tooltipValueGetter: (params) =>
+            params.data
+              ? (officesById.get(params.data.id) ?? []).join(', ')
+              : '',
+        })
+      ),
       {
         headerName: 'エラー内容',
         field: 'reason',
@@ -250,9 +284,8 @@ export function ErrorList({
           params.data ? (targetCountById.get(params.data.id) ?? 0) : 0,
         valueFormatter: withNegativeMark((params) => `${params.value ?? 0} 件`),
       },
-    ],
-    [officesById, targetCountById]
-  );
+    ];
+  }, [officesById, targetCountById]);
 
   const columnDefsWithTooltip = useMemo(
     () => withHeaderTooltips(columnDefs),

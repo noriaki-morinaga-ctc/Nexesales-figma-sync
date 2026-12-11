@@ -55,6 +55,8 @@ interface EditableComboboxProps {
    * 判定されクリックで編集が確定してしまうため false を指定してインライン描画する。
    */
   usePortal?: boolean;
+  /** 候補一覧の高さを、候補この件数分までにする（表のセル編集は 3。UX-219）。既定は制限なし */
+  maxVisibleOptions?: number;
 }
 
 export function EditableCombobox({
@@ -71,6 +73,7 @@ export function EditableCombobox({
   autoOpen = false,
   clearable = true,
   usePortal = true,
+  maxVisibleOptions,
 }: EditableComboboxProps) {
   const [open, setOpen] = React.useState(autoOpen);
   // 候補を絞り込まずに全件出すか。シェブロン押下・フォーカス時に立て、入力で下ろす
@@ -89,7 +92,10 @@ export function EditableCombobox({
     usePortal,
     containerRef,
     menuRef: listRef,
+    maxVisibleOptions,
   });
+  // 高さの上限が変わったら（開いた直後に件数分の高さを付けたときなど）、ハイライト中の候補を見せ直す
+  const menuMaxHeight = menuStyle.maxHeight;
 
   // 外クリックで閉じる。候補はポータル（containerRef の外）なので listRef も判定に含める
   React.useEffect(() => {
@@ -142,7 +148,7 @@ export function EditableCombobox({
         `[data-index="${activeIndex}"]`
       ) ?? null
     );
-  }, [activeIndex, open]);
+  }, [activeIndex, open, menuMaxHeight]);
 
   // 入力欄を押したときは絞り込みを解いて候補を全件出す（SingleCombobox と同じ挙動）
   const openDropdown = () => {

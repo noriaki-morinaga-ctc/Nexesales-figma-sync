@@ -79,6 +79,13 @@ interface SingleComboboxProps {
   listOnly?: boolean;
   /** listOnly のとき、Esc で一覧を閉じたときに呼ぶ */
   onClose?: () => void;
+  /**
+   * listOnly のとき、一覧を出す元のセル（表のセル編集。UX-219）。
+   * 渡すと、下に入りきらず上のほうが広いときはセルの上に一覧を出す。
+   */
+  anchorRef?: React.RefObject<HTMLElement | null>;
+  /** 候補一覧の高さを、候補この件数分までにする（表のセル編集は 3。UX-219）。既定は制限なし */
+  maxVisibleOptions?: number;
 }
 
 export function SingleCombobox({
@@ -99,6 +106,8 @@ export function SingleCombobox({
   searchable = true,
   listOnly = false,
   onClose,
+  anchorRef,
+  maxVisibleOptions,
 }: SingleComboboxProps) {
   const [open, setOpenState] = React.useState(autoOpen || listOnly);
   const [query, setQuery] = React.useState('');
@@ -119,13 +128,18 @@ export function SingleCombobox({
 
   // 候補一覧の向き（下に入らず上のほうが広ければ上）と、ポータル描画の固定配置の位置。
   // 幅はトリガーの幅、ただし 15rem 未満にはしない（MultiCombobox と同じ。候補名が切れないようにする）。
-  // 候補一覧だけを出すとき（セル編集）は、位置は AG Grid のポップアップ（セルの真下）に任せる。
+  // 候補一覧だけを出すとき（セル編集）は、AG Grid のポップアップでセルの真下に置かれる。
+  // セル（anchorRef）を渡したときだけ向きを決め、上に開くときはセルの上へ出す（UX-219）。
   const { side, menuStyle } = useDropdownPlacement({
-    open: open && !listOnly,
+    open: open && (!listOnly || !!anchorRef),
     usePortal,
     containerRef,
     menuRef: listRef,
+    anchorRef,
+    maxVisibleOptions,
   });
+  // 高さの上限が変わったら（開いた直後に件数分の高さを付けたときなど）、ハイライト中の候補を見せ直す
+  const menuMaxHeight = menuStyle.maxHeight;
 
   // 外クリックで閉じる。ドロップダウンはポータル（containerRef の外）なので listRef も判定に含める。
   React.useEffect(() => {
@@ -201,7 +215,7 @@ export function SingleCombobox({
       `[data-index="${activeIndex}"]`
     );
     scrollIntoListView(listboxRef.current, el ?? null);
-  }, [activeIndex, open]);
+  }, [activeIndex, open, menuMaxHeight]);
 
   const select = (val: string, viaKeyboard = false) => {
     if (disabled) return;

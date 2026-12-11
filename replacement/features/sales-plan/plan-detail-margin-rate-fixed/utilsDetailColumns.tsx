@@ -86,7 +86,7 @@ const isPlanRowEditable = (params: any): boolean =>
   !params.data?._isHeader && !params.node?.rowPinned;
 
 // 表の必須の列（サマリ商品・商品区分・販促区分）は withRequiredHeader で見出しの末尾に赤字の「※」
-//（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定24・UX-197）
+//（基本設計書の項目一覧の必須〔○〕。UI/UX分科会 第3回 決定23・UX-197）
 export const buildDetailColumnDefs = ({
   formulaHL,
   isCellChanged,
