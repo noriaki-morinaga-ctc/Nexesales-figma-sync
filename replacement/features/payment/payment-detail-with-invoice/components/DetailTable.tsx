@@ -27,7 +27,7 @@ import {
   AlertRowsOnlyToggle,
   useAlertRowsOnly,
 } from '@/features/payment/shared/payment-detail/AlertRowsOnlyToggle';
-import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import { CARD_TITLE_CLASS, GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import {
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
@@ -1192,7 +1192,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         <>
           {/* 合計表（請求／支払／差額 × 合計・税率別・データ元別。Excel「追加口カード」B4:K7）。
               今の合計サマリーバーから置き換えた（データ元別 → 課題 No.1275）。 */}
-          <div className="p-4">
+          <div className={GRID_CARD_BODY_CLASS}>
             {/* 開閉式（既定は閉じる）。閉じているときも請求・支払・差額の合計は出す（Figma #98・UX-171） */}
             <CollapsibleBreakdownTable
               className="mb-4"

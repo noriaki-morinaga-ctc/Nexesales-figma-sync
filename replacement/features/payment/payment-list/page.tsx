@@ -976,19 +976,16 @@ export default function PaymentList() {
           {
             headerName: '事業場',
             field: 'officeName',
-            flex: 1,
             cellClass: 'cell-left',
           },
           {
             headerName: '部署',
             field: 'departmentName',
-            flex: 1,
             cellClass: 'cell-left',
           },
           {
             headerName: '営業担当者',
             field: 'personName',
-            flex: 1,
             cellClass: 'cell-left',
           },
         ],
@@ -998,6 +995,8 @@ export default function PaymentList() {
         // filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
         columnTypes: GRID_NO_FILTER_COLUMN_TYPES,
         domLayout: 'autoHeight',
+        // 列の幅は全画面と同じく内容に合わせる（公式 autoSizeStrategy。列を flex で配分しない → 02 §7・UX-225）
+        autoSizeStrategy: { type: 'fitCellContents' as const },
         getRowId: getRelationRowId,
       },
       getDetailRowData: (params: {

@@ -1263,16 +1263,16 @@ export default function PaymentDetailWithoutInvoice() {
           minHeight={18}
           // 開いたときはペイン自体へフォーカスする（見出しの帯に入力欄は無い）。
           focusPaneOnOpen
-          // 見出しの帯へ引用の条件（初期表示の条件）を出す。
-          // 引用する計画は基本情報の対象年月と商流販売店（販売店・三次店・一次店）で特定し、
-          // 担当エリアでは絞り込まない（→ 決定事項588。Figma 支払詳細(追加口請求書有) #81・UI/UX UX-182）。
+          // 見出しの帯へ、計画を一意に特定する情報（対象年月・販売店・部署・担当エリア・三次店企業）を出す
+          // （業務機能要件の結論。Figma 支払詳細(追加口請求書有) #65・UI/UX UX-226）。担当エリアの選択欄は置かない（UX-182）。
           headerContent={
             <PlanQuoteConditions
               items={[
                 { label: '対象年月', value: BASIC_INFO.targetMonth },
                 { label: '販売店', value: BASIC_INFO.store },
-                { label: '三次店', value: BASIC_INFO.tertiaryStore },
-                { label: '一次店', value: BASIC_INFO.primaryStore },
+                { label: '部署', value: BASIC_INFO.dept },
+                { label: '担当エリア', value: BASIC_INFO.area },
+                { label: '三次店企業', value: BASIC_INFO.tertiaryCompany },
               ]}
             />
           }

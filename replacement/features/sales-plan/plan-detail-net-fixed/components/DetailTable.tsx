@@ -801,7 +801,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     return (
       <>
         {/* 販売計画(詳細)のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065） */}
-        <div className="mb-4">
+        <div>
           {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
               左：販売計画(詳細)｜拡売費計画 › 商品区分 ｜ 総間口数。右：明細追加（一括操作・率設定・関連画面は開閉カード「販売計画」のタイトル行の右 → PlanDetailCardMenus）。
               色の凡例は左端の列の見出しのツールチップで出す（UX-190）。

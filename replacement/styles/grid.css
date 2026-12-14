@@ -634,7 +634,7 @@
 /* ============================================
    分割のまとまり（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
    No. 列の左端の帯（親＝濃い青・枝番＝薄い青）、枝番の No. は「└」で字下げ、
-   開いている分割の親行の上と最後の枝番行の下に太い線（splitNoCellClassRules・splitGroupRowClassRules）。
+   開いている分割の親行の上と最後の枝番行の下に 0.125rem の線（splitNoCellClassRules・splitGroupRowClassRules）。
    セルの影（box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
    ============================================ */
 /* 帯は背景の画像で描く（セルの背景色〈cellStyle〉・セルの影〈box-shadow〉とぶつからない） */
@@ -675,7 +675,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 0.1875rem;
+  /* 太さ 0.125rem・色は薄い青 blue-400（主張が強すぎないよう 0.1875rem・blue-700 から細く薄くした → Figma 支払詳細(追加口請求書有) #49・UI/UX UX-224） */
+  height: 0.125rem;
   background-color: var(--grid-split-group-line);
   z-index: 2;
   pointer-events: none;

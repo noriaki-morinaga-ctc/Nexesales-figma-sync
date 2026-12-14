@@ -1,3 +1,4 @@
+import { useEffect, useId } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
   Collapsible,
@@ -58,6 +59,52 @@ const CollapsedSummary = ({ summary }: { summary?: string }) =>
     </span>
   ) : null;
 
+// 余り高さいっぱいに広げるカード（fillParent）を開くときの動き。開くと同時にカードが余り高さまで伸びる
+//（data-[state=open]:flex-1）ため、本文の高さの動き（globals.css の .collapsible-card-content）が効かず一瞬で開く。
+// そこで、閉じていたときの高さ（見出しの行と枠）から開いた後の高さまで、カードの最小・最大の高さを
+// 本文の開く動きと同じ 0.42 秒で動かす（Web Animations API。JS で測った値のため inline の指定。
+// 閉じる動きは本文の高さの動きで出る）。開閉の印（data-state）が変わった直後、描く前に測って動かす
+//（onOpenChange は非制御のとき描き直した後に呼ばれ、開く前の高さを測れないため）。
+// Figma 計画一覧 #42・UI/UX UX-228（→ 02 §10.3 CollapsibleCard）
+const FILL_CARD_OPEN_MS = 420;
+const FILL_CARD_EASING = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
+// 1rem = 12.8px で rem に直す（→ CLAUDE.md）
+const toRem = (px: number) => `${px / 12.8}rem`;
+const useFillCardOpenMotion = (cardId: string, enabled: boolean) => {
+  useEffect(() => {
+    if (!enabled) return;
+    const card = document.querySelector<HTMLElement>(
+      `[data-collapsible-card="${CSS.escape(cardId)}"]`
+    );
+    if (!card) return;
+    const observer = new MutationObserver(() => {
+      if (card.dataset.state !== 'open') return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+      // 閉じていたときの高さ＝見出しの行＋上下の枠
+      const header = card.firstElementChild as HTMLElement | null;
+      if (!header) return;
+      const from =
+        header.getBoundingClientRect().height +
+        (card.offsetHeight - card.clientHeight);
+      const to = card.getBoundingClientRect().height;
+      if (to - from < 1) return;
+      card.animate(
+        [
+          { minHeight: toRem(from), maxHeight: toRem(from) },
+          { minHeight: toRem(to), maxHeight: toRem(to) },
+        ],
+        { duration: FILL_CARD_OPEN_MS, easing: FILL_CARD_EASING }
+      );
+    });
+    observer.observe(card, {
+      attributes: true,
+      attributeFilter: ['data-state'],
+    });
+    return () => observer.disconnect();
+  }, [cardId, enabled]);
+};
+
 // 基本情報・経費項目別合計値などで使う開閉カードの共通部品。
 // headerActions を渡すとヘッダー右側に操作要素を配置でき、それらは開閉しない
 // （タイトル部とシェブロンが開閉トリガー／操作要素はトリガーの外側）。
@@ -78,10 +125,14 @@ export function CollapsibleCard({
   // 右端のシェブロン（アイコンだけのボタン）の名前。タイトルが文字列ならそれを含める（→ 06）
   const toggleLabel =
     typeof title === 'string' ? `${title}の表示を切り替え` : '表示を切り替え';
+  // 余り高さいっぱいに広げるカードを開くときの動きに使う、カードの目印（ui/collapsible は ref を受け取らないため data 属性で探す）
+  const cardId = useId();
+  useFillCardOpenMotion(cardId, fillParent);
   return (
     <Collapsible
       open={open}
       onOpenChange={onOpenChange}
+      data-collapsible-card={cardId}
       defaultOpen={open === undefined ? defaultOpen : undefined}
       className={cn(
         // 白地・枠・影は共通のカード（CARD_CLASS。UI/UX UX-031）
@@ -173,7 +224,9 @@ export function CollapsibleCard({
         forceMount
         className={cn(
           'collapsible-card-content',
-          fillParent && 'flex flex-col flex-1 min-h-0'
+          // 余りの高さに広げるのは開いている間だけ。閉じている間も flex-1 だと、本文の高さの動き（高さ 0）が効かず
+          // 一瞬で閉じ、中の余白の分だけ高さが残るため（UX-228）
+          fillParent && 'flex flex-col min-h-0 data-[state=open]:flex-1'
         )}
       >
         {contentClassName ? (

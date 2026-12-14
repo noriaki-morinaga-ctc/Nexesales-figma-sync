@@ -13,7 +13,7 @@
 //      例外になるため、スクロールと同じフレームでは行わない）
 //
 // タブ・フィルタで新規行が表示対象外のときは行が存在しないため、何もしない。
-// 押した行のすぐ下に増える行（分割の枝番行など。flashOnlyRow）は、スクロールせず光らせるだけにする（UX-212）。
+// 「分割」で増える行も同じく左端へ戻して送り、光らせる（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-221）。
 import { useCallback, useMemo, useRef } from 'react';
 import type { GridApi, IRowNode } from 'ag-grid-community';
 
@@ -170,10 +170,6 @@ export interface UseRevealNewRowsOptions {
   //     コピー元の行の直下に出す画面で使う（'top' だとコピー元が上へ流れて見えなくなり、
   //     押した直後に一覧がずれて別の行のボタンを押してしまう）。
   scrollPosition?: 'top' | 'nearest';
-  // スクロールせず光らせるだけにする行か（行データで判定）。押した行のすぐ下に増える行
-  //（分割の枝番行など）は見えているため、表を動かさない（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-212）。
-  // 強調する行がすべて当たるときだけ効く。
-  flashOnlyRow?: (data: unknown) => boolean;
 }
 
 export interface UseRevealNewRows {
@@ -196,7 +192,6 @@ export function useRevealNewRows(
     flashDuration = DEFAULT_FLASH_DURATION_MS,
     fadeDuration = DEFAULT_FADE_DURATION_MS,
     scrollPosition = 'top',
-    flashOnlyRow,
   } = options;
 
   const apiRef = useRef<GridApi | null>(null);
@@ -338,15 +333,8 @@ export function useRevealNewRows(
           finish();
         };
 
-        // 押した行のすぐ下に増える行（分割の枝番行など）は、表を動かさず光らせるだけ（UX-212）
-        // 行の描き直し（分割のまとまりの線を付け直す redrawRows など）で光が消えないよう、次のフレームで光らせる
-        if (flashOnlyRow && nodes.every((node) => flashOnlyRow(node.data))) {
-          window.requestAnimationFrame(finish);
-          return;
-        }
-
         // 0. 横は左端（固定列を除く先頭の列）へ戻す。右へスクロールしたまま行を足しても、No. の列から
-        //    新しい行が見えるようにする（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-154）。
+        //    新しい行が見えるようにする（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-154。「分割」も同じ → UX-221）。
         //    一瞬で飛ぶと何が起きたか分からないため、縦と同時になめらかに動かす（UX-212）。
         //    横スクロールバーが見つからないときは AG Grid の API で移す。
         const viewport = bodyViewportOf(api);
@@ -409,7 +397,6 @@ export function useRevealNewRows(
       flashDuration,
       fadeDuration,
       scrollPosition,
-      flashOnlyRow,
     ]
   );
 

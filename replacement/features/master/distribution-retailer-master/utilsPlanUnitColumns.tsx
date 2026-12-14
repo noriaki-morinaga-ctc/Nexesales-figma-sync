@@ -217,6 +217,8 @@ const PLAN_UNIT_COLUMNS: (
         // チェックボックスの列は列フィルタを付けない
         filter: false,
         width: PRODUCT_CLASS_COLUMN_WIDTH,
+        // 幅を決めて見出しを折り返す列のため自動調整から外す（→ 02 §7「列状態の永続化」）
+        suppressAutoSize: true,
         // 見出し（分類名）は最初の「/」の後で改行して出す（表示だけ）。列幅を決めて見出しを折り返す
         headerComponentParams: { innerHeaderComponent: ProductClassHeader },
         wrapHeaderText: true,

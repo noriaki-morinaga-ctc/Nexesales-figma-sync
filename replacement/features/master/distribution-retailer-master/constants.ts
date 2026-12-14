@@ -183,6 +183,6 @@ export const MONTH_BAR_COUNT_NOTE =
 /** 一覧の列状態の保存キー（v5：商流販売店代表の列を消した。v4：見出しを 2 段にし、枝番・計画単位コードを三次店企業名称の右へ動かした） */
 export const LIST_COLUMN_STATE_KEY =
   'master.distribution-retailer-master.list.columnState.v5';
-/** 計画単位ビューの列状態の保存キー（v4：商流販売店代表の列を消した。v3：名称の列のフィルタ・商品分類の見出しを変えた） */
+/** 計画単位ビューの列状態の保存キー（v5：初期表示を自動調整にした〔UX-225〕。v4：商流販売店代表の列を消した。v3：名称の列のフィルタ・商品分類の見出しを変えた） */
 export const PLAN_UNIT_COLUMN_STATE_KEY =
-  'master.distribution-retailer-master.planUnit.columnState.v4';
+  'master.distribution-retailer-master.planUnit.columnState.v5';

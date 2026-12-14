@@ -121,7 +121,7 @@ import {
   vanishedNetProducts,
   type NetUnapprovedLink,
 } from '@/utils/payment/payment-detail/netUnapprovedLink';
-import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import { CARD_TITLE_CLASS, GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import type {
@@ -2079,6 +2079,8 @@ export const PaymentNonProductExpensePane = forwardRef<
         summary1: data.summary1,
         summary2: data.summary2,
       };
+      // 足した枝番行へ、コピーと同じく左端へ戻して送り光らせる（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-221）
+      reveal.markRows([newRow]);
       let insertAt = idx + 1;
       while (
         insertAt < prev.length &&
@@ -2239,7 +2241,7 @@ export const PaymentNonProductExpensePane = forwardRef<
       }
       open={isCardOpen}
       onOpenChange={setIsCardOpen}
-      contentClassName="p-4"
+      contentClassName={GRID_CARD_BODY_CLASS}
       titleActions={
         // 表示の切替（未承認NET／その他）はタイトル行の左（→ 02 §6）。
         // 区分を持たない画面（請求書無）では出さない。

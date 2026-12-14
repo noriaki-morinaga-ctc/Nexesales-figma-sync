@@ -60,7 +60,10 @@ import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/From
 const INVOICE_COUNT_OPTIONS = ['1', '2', '3'];
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 import { BottomPane } from '@/components/ui/bottom-pane';
-import { PaymentPlanSelectionPane } from '@/features/payment/shared/payment-detail/PaymentPlanSelectionPane';
+import {
+  PaymentPlanSelectionPane,
+  PlanQuoteConditions,
+} from '@/features/payment/shared/payment-detail/PaymentPlanSelectionPane';
 import {
   QuoteSelectionPane,
   QUOTE_TARGET_MONTH_FROM,
@@ -73,7 +76,6 @@ import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import {
   PANE_HEADER_LABEL_CLASS,
   PANE_HEADER_NOTE_CLASS,
-  PANE_HEADER_VALUE_CLASS,
   PAYMENT_ROUND_FRAME_CLASS,
   TEXT_INPUT_CLASS,
 } from '@/styles/commonStyles';
@@ -958,9 +960,9 @@ export default function PaymentDetailUnlinked() {
           プッシュ式：親画面に被さらず中身を押し上げるため、選択エリアと支払明細を
           同時に視認できる。拡売費明細と拡売費計画引用の表示領域が半分ずつになるよう
           自動調整する（→ 20260821_第31回 決定事項1・6）。
-          一覧には、基本情報の対象年月・一次店・三次店・販売店・末端組織(第6階層)を
-          キーに取得した拡売費計画を表示する（モックでは絞り込まない）。
-          担当エリアの選択は置かない（支払詳細(追加口請求書有／無)のみ）。 */}
+          一覧には、基本情報の対象年月・一次店・三次店・販売店・末端組織(第6階層)の上位の部署(第5階層)を
+          キーに取得した拡売費計画を表示する（モックでは絞り込まない）。見出しの帯にも同じ項目を出す
+          （Figma 支払詳細(追加口請求書有) #65・UI/UX UX-226）。担当エリアの選択は置かない。 */}
       <BottomPane
         open={isPlanSelectionPaneShown}
         onClose={() => setIsPlanSelectionPaneShown(false)}
@@ -968,13 +970,15 @@ export default function PaymentDetailUnlinked() {
         initialHeightRatio={0.5}
         minHeight={18}
         headerContent={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {/* 対象年月（テキストラベル・変更不可）。基本情報と同じ年月を表示する。 */}
-            <div className="flex items-center gap-2">
-              <span className={PANE_HEADER_LABEL_CLASS}>対象年月</span>
-              <span className={PANE_HEADER_VALUE_CLASS}>{TARGET_MONTH}</span>
-            </div>
-          </div>
+          <PlanQuoteConditions
+            items={[
+              { label: '対象年月', value: TARGET_MONTH },
+              { label: '一次店', value: EXPENSE_BASIC_INFO.primaryStore },
+              { label: '三次店', value: EXPENSE_BASIC_INFO.tertiaryStore },
+              { label: '販売店', value: EXPENSE_BASIC_INFO.store },
+              { label: '部署', value: EXPENSE_BASIC_INFO.dept },
+            ]}
+          />
         }
       >
         <PaymentPlanSelectionPane

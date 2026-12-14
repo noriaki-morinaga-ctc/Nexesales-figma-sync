@@ -1,10 +1,12 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AgGridReact, type CustomCellRendererProps } from 'ag-grid-react';
 import type {
   AgGridEvent,
   CellStyle,
   ColDef,
+  Column,
   ColumnResizedEvent,
+  GridApi,
   RowClassRules,
   ValueFormatterParams,
 } from 'ag-grid-community';
@@ -116,8 +118,8 @@ const buildColumnDefs = (
         colId: monthColId(offset),
         headerName: `${monthOf(offset)}月分`,
         valueGetter: (p) => p.data?.counts[i],
-        flex: 1,
-        minWidth: 90,
+        // 列設定をリセットしたときの幅（初期表示は自動調整 → UX-225）
+        width: 90,
         valueFormatter: withNegativeMark(formatCount),
         cellRenderer: CountLinkRenderer,
         cellRendererParams: { link },
@@ -156,17 +158,13 @@ const ROW_CLASS_RULES: RowClassRules<SummaryCountRow> = {
 export function SummaryGrids() {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
-  // 列は flex で幅を配分するため、初回の自動列幅調整は行わない
+  // 列の初期幅は全画面と同じく自動調整（内容フィット → 02 §7「列状態の永続化」。Figma 計画一覧 #14・UI/UX UX-225）。
+  // 以前は全列を flex で配分していたため、保存のキーを v3 に上げて古い列幅を読まない
   const planColumnStateProps = useGridColumnState(
-    // 表示する月を替えて列が変わったため v2 にした
-    'top.summaryPlan.columnState.v2',
-    {
-      autoSize: false,
-    }
+    'top.summaryPlan.columnState.v3'
   );
   const paymentColumnStateProps = useGridColumnState(
-    'top.summaryPayment.columnState.v2',
-    { autoSize: false }
+    'top.summaryPayment.columnState.v3'
   );
 
   const gridContext = useMemo<SummaryGridContext>(
@@ -174,26 +172,101 @@ export function SummaryGrids() {
     [navigate]
   );
 
-  // 支払の表の幅。区分列と月の列の幅を販売計画の表にそろえるため、販売計画の表から
-  // 支払に無い月の列の幅（実際の幅の合計）を引く。表の右側は空ける
+  // 販売計画と支払の表は、区分の列と月の列を上下で同じ位置・同じ幅にそろえる（支払の月は販売計画の先頭の月と同じ）。
+  // それぞれ自動調整したあと、同じ位置の列を広いほうの幅にそろえる（どちらの値も切れない）。
+  // 列の端をドラッグして幅を変えたときは、もう一方の表の同じ位置の列も同じ幅にする
+  const planApiRef = useRef<GridApi<SummaryCountRow> | null>(null);
+  const paymentApiRef = useRef<GridApi<SummaryCountRow> | null>(null);
+  // 支払の表の幅。販売計画の表から支払に無い月の列の幅（実際の幅の合計）を引き、右の空きを販売計画の表とそろえる
   const [paymentGridWidth, setPaymentGridWidth] = useState<string>();
-  const handleSyncPaymentGridWidth = useCallback(
-    (e: AgGridEvent<SummaryCountRow>) => {
-      const extraMonthsWidth = e.api
-        .getAllDisplayedColumns()
-        .filter((c) => c.getColId() !== 'category')
-        .slice(SUMMARY_PAYMENT_MONTH_OFFSETS.length)
-        .reduce((sum, c) => sum + c.getActualWidth(), 0);
-      setPaymentGridWidth(`calc(100% - ${extraMonthsWidth}px)`);
+  const syncPaymentGridWidth = useCallback(() => {
+    const plan = planApiRef.current;
+    if (!plan) return;
+    const extraMonthsWidth = plan
+      .getAllDisplayedColumns()
+      .filter((c) => c.getColId() !== 'category')
+      .slice(SUMMARY_PAYMENT_MONTH_OFFSETS.length)
+      .reduce((sum, c) => sum + c.getActualWidth(), 0);
+    // JS で求めた幅のため inline style（px は rem に直す。1rem = 12.8px）
+    setPaymentGridWidth(`calc(100% - ${extraMonthsWidth / 12.8}rem)`);
+  }, []);
+  // 同じ位置の列の組（区分の列＋支払にある月の列）
+  const columnPairs = useCallback((): [Column, Column][] => {
+    const plan = planApiRef.current;
+    const payment = paymentApiRef.current;
+    if (!plan || !payment) return [];
+    const planCols = plan.getAllDisplayedColumns();
+    return payment
+      .getAllDisplayedColumns()
+      .map((c, i): [Column, Column] => [planCols[i], c])
+      .filter(([p]) => !!p);
+  }, []);
+  // 自動調整のあと：同じ位置の列を広いほうの幅にそろえる
+  const alignToWider = useCallback(() => {
+    const pairs = columnPairs();
+    if (pairs.length === 0) return;
+    const widths = pairs.map(([p, q]) =>
+      Math.max(p.getActualWidth(), q.getActualWidth())
+    );
+    planApiRef.current?.setColumnWidths(
+      pairs.map(([p], i) => ({ key: p, newWidth: widths[i] }))
+    );
+    paymentApiRef.current?.setColumnWidths(
+      pairs.map(([, q], i) => ({ key: q, newWidth: widths[i] }))
+    );
+    syncPaymentGridWidth();
+  }, [columnPairs, syncPaymentGridWidth]);
+  // 列の幅が変わったとき（ドラッグはもう一方へ写し、自動調整は広いほうにそろえる）
+  const handleColumnResized = useCallback(
+    (e: ColumnResizedEvent<SummaryCountRow>, from: 'plan' | 'payment') => {
+      if (!e.finished || e.source === 'api') return;
+      if (e.source === 'uiColumnResized' && e.column) {
+        const pair = columnPairs().find(
+          ([p, q]) => (from === 'plan' ? p : q) === e.column
+        );
+        if (pair) {
+          const target = from === 'plan' ? pair[1] : pair[0];
+          const api =
+            from === 'plan' ? paymentApiRef.current : planApiRef.current;
+          api?.setColumnWidths([
+            { key: target, newWidth: e.column.getActualWidth() },
+          ]);
+        }
+        syncPaymentGridWidth();
+        return;
+      }
+      alignToWider();
     },
-    []
+    [columnPairs, alignToWider, syncPaymentGridWidth]
   );
   const handlePlanColumnResized = useCallback(
     (e: ColumnResizedEvent<SummaryCountRow>) => {
       planColumnStateProps.onColumnResized(e);
-      handleSyncPaymentGridWidth(e);
+      handleColumnResized(e, 'plan');
     },
-    [planColumnStateProps, handleSyncPaymentGridWidth]
+    [planColumnStateProps, handleColumnResized]
+  );
+  const handlePaymentColumnResized = useCallback(
+    (e: ColumnResizedEvent<SummaryCountRow>) => {
+      paymentColumnStateProps.onColumnResized(e);
+      handleColumnResized(e, 'payment');
+    },
+    [paymentColumnStateProps, handleColumnResized]
+  );
+  // 表を描き終えたら API を覚え、両方そろったら幅をそろえる（保存済みの列幅を戻したときも）
+  const handlePlanFirstDataRendered = useCallback(
+    (e: AgGridEvent<SummaryCountRow>) => {
+      planApiRef.current = e.api;
+      alignToWider();
+    },
+    [alignToWider]
+  );
+  const handlePaymentFirstDataRendered = useCallback(
+    (e: AgGridEvent<SummaryCountRow>) => {
+      paymentApiRef.current = e.api;
+      alignToWider();
+    },
+    [alignToWider]
   );
 
   return (
@@ -209,7 +282,7 @@ export function SummaryGrids() {
           {...GRID_BASE_PROPS}
           {...planColumnStateProps}
           onColumnResized={handlePlanColumnResized}
-          onFirstDataRendered={handleSyncPaymentGridWidth}
+          onFirstDataRendered={handlePlanFirstDataRendered}
         />
       </div>
       <div
@@ -225,6 +298,8 @@ export function SummaryGrids() {
           context={gridContext}
           {...GRID_BASE_PROPS}
           {...paymentColumnStateProps}
+          onColumnResized={handlePaymentColumnResized}
+          onFirstDataRendered={handlePaymentFirstDataRendered}
         />
       </div>
     </div>

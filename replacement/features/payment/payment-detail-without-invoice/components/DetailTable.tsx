@@ -46,6 +46,7 @@ import { computeWithoutInvoiceEntryBreakdown as computeEntryBreakdown } from '@/
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-detail/CollapsibleBreakdownTable';
 import type { WithoutInvoiceEntryRow as EntryRow } from '@/types/paymentDetail';
+import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 
 // 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、カードの見出し・合計表（閉じた状態）・余白）。
 // カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203。実測で決めた値）。
@@ -356,7 +357,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         title="追加口"
         open={isCardOpen}
         onOpenChange={setIsCardOpen}
-        contentClassName="p-4"
+        contentClassName={GRID_CARD_BODY_CLASS}
       >
         {/* 合計表（請求／支払／差額 × 合計・税率別・データ元別。請求書有の追加口カードと同じ形）。
               請求書を受領しないため請求・差額の行は「-」とする。 */}

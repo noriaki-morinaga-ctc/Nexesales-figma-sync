@@ -185,10 +185,9 @@ export function PlanUnitView({
     () => withHeaderTooltips(planUnitColumnDefs()),
     []
   );
-  // 列ごとに幅を決めているため、初期表示の自動列幅調整はしない
-  const gridColumnStateProps = useGridColumnState(PLAN_UNIT_COLUMN_STATE_KEY, {
-    autoSize: false,
-  });
+  // 列の初期幅は全画面と同じく自動調整（内容フィット → 02 §7「列状態の永続化」・UI/UX UX-225）。
+  // 商品分類の列だけは幅を決めて見出しを折り返すため、列の定義で自動調整から外す
+  const gridColumnStateProps = useGridColumnState(PLAN_UNIT_COLUMN_STATE_KEY);
 
   const ownerOf = useCallback(
     (productClassCode: string) => ownersRef.current[productClassCode] ?? '',

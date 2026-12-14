@@ -45,7 +45,11 @@ import {
   roundPlanNumber,
 } from '@/utils/sales-plan/common/planDetailNumberFormat';
 import { Input } from '@/components/ui/input';
-import { TEXT_INPUT_CLASS, PANE_FIELD_GRID_CLASS } from '@/styles/commonStyles';
+import {
+  TEXT_INPUT_CLASS,
+  PANE_FIELD_GRID_CLASS,
+  GRID_CARD_BODY_CLASS,
+} from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { ExpenseBlockFields } from '@/features/sales-plan/shared/common/ExpenseBlockFields';
 import { OnlyNewProductToggle } from '@/features/sales-plan/shared/common/OnlyNewProductToggle';
@@ -683,7 +687,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   }
                   headerActions={cardMenus}
                 >
-                  <div className="p-4">
+                  <div className={GRID_CARD_BODY_CLASS}>
                     {/* 販売計画(詳細)／拡売費計画の切替は、横いっぱいのタブにせず、それぞれの見出しの行の先頭に
                         SegmentToggle で置く（UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus） */}
                     {activeTab === 'sales-detail' && (

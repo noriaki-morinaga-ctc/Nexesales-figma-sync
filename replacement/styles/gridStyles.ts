@@ -69,7 +69,7 @@ export const GRID_COLORS = {
   // 開いている分割の親行の上・最後の枝番行の下の太い線（grid.css の .cell-split-〇〇・.row-split-〇〇）
   splitParentBand: '#2563eb', // blue-600
   splitBranchBand: '#93c5fd', // blue-300
-  splitGroupLine: '#1d4ed8', // blue-700
+  splitGroupLine: '#60a5fa', // blue-400（主張が強すぎないよう blue-700 から薄くした → Figma 支払詳細(追加口請求書有) #49・UX-224）
   // ヘッダー（列見出し）：薄い青の背景・紺の文字・列の区切りは上下を空けた薄いグレーの線
   // （UI/UX分科会 決定事項21＝宮澤案。GRID_THEME の headerBackgroundColor 等で使う。UX-031）
   headerBackground: '#eaf0fb',

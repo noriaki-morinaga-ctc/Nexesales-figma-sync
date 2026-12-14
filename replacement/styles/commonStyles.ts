@@ -94,6 +94,9 @@ export const FORM_VALUE_CLASS = 'text-sm text-gray-900';
 export const FORM_ROW_DIVIDER_CLASS = 'mb-1.5 pb-1.5 border-b border-gray-300';
 // 基本情報のカードの本文の余白（左右 1rem・上下 0.5rem）
 export const BASIC_INFO_BODY_CLASS = 'px-4 py-2';
+// 明細の表で終わるカードの本文の余白（左右・上 1rem、下 0.5rem）。表の横スクロールバーの下の余白を、一覧画面のカード（本文 p-2）と同じ
+// 0.5rem にそろえる（Figma 計画詳細(NET固定) #71「横スクロール下の余白は極力狭く（計画一覧が良い感じ）」・UI/UX UX-223 → 05「画面いっぱいのグリッド」）
+export const GRID_CARD_BODY_CLASS = 'px-4 pt-4 pb-2';
 // 表示だけの値の箱の高さ（入力欄・プルダウンの高さ h-9.5 は変えない）。値が2行に折り返したときは箱を伸ばし、
 // 文字が区切り線に重ならないよう、高さは固定せず最小の高さにする
 export const DISPLAY_VALUE_HEIGHT_CLASS = 'min-h-7';

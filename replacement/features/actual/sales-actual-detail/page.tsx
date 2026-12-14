@@ -29,6 +29,7 @@ import {
   BASIC_INFO_BODY_CLASS,
   BASIC_INFO_WIDE_CELL_CLASS,
   SEARCH_LABEL_CLASS,
+  GRID_CARD_BODY_CLASS,
 } from '@/styles/commonStyles';
 import {
   PlanBasicInfoField,
@@ -1535,7 +1536,7 @@ export default function SalesActualDetail() {
               </>
             }
           >
-            <div className="p-4">
+            <div className={GRID_CARD_BODY_CLASS}>
               {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
               <div className="sales-plan-grid w-full overflow-x-auto">
                 <style>{`

@@ -36,7 +36,7 @@ export const roundUnarrivedStateOf = (
   return isResolved ? '正式証憑格納済' : '未着';
 };
 
-// 支払情報カードの「未着請求書有」。支払にフラグは持たず、支払回数の根拠資料と正式証憑格納済から導出する。
+// 支払情報カードの根拠資料のボタンの「未着」のバッジ（UX-227）。支払にフラグは持たず、支払回数の根拠資料と正式証憑格納済から導出する。
 // 請求書の代替証憑があり、正式証憑格納済にしていなければ未着
 export const isPaymentUnarrived = (
   files: UnarrivedTargetLike[],

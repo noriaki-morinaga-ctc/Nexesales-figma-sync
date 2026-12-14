@@ -1,12 +1,11 @@
 // 支払詳細(商流販売店紐づけなし)画面用：PaymentDetailPane をベースに作成
 import { useState } from 'react';
 import type React from 'react';
-import { ReceiptText } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
-import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
+import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { joinCodeName } from '@/utils/common/nameCode';
 import { PAYMENT_DETAIL_STATUS } from '@/features/payment/payment-detail-unlinked/constants';
 import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
@@ -14,16 +13,17 @@ import {
   StatusLabel,
   PAYMENT_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
+import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
 
 interface PaymentDetailPaneProps {
-  // ヘッダの「根拠資料格納」ボタン押下時のハンドラ（拡売費ヘッダから移動）
+  // ヘッダの「根拠資料」ボタン押下時のハンドラ（拡売費ヘッダから移動）
   onStoreEvidence?: () => void;
   // ＋支払回数追加で作成した支払回数を表示しているか。
   // true のときは真っさらな入力画面とする（→ 20260804_第26回 決定事項23）。
   isNewRound?: boolean;
 }
 
-// 未着請求書の有無（モック）。支払データの未着請求書区分を参照専用のテキストで表示する。
+// 未着請求書の有無（モック）。支払データの未着請求書区分。有のとき根拠資料のボタンに「未着」のバッジを出す。
 const HAS_UNARRIVED_INVOICE = false;
 
 // 申請時に確定する組織・申請者・申請日（モック）。基本情報エリアから支払情報エリアへ移動
@@ -81,25 +81,16 @@ export function PaymentDetailPane({
       onOpenChange={setIsPaymentDetailOpen}
       headerActions={
         <>
-          {/* 未着請求書の有無（参照専用のテキスト表示）。
-              利用者が変えられる項目ではないため、チェックボックスは置かず
-              「未着請求書有」「未着請求書無」のどちらかだけを出す。 */}
-          <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-            {HAS_UNARRIVED_INVOICE ? '未着請求書有' : '未着請求書無'}
-          </span>
-          <button
-            type="button"
-            onClick={() => onStoreEvidence?.()}
-            className="btn-toolbar-outline"
-            aria-label="根拠資料格納"
-          >
-            <ReceiptText className="h-4 w-4" />
-            根拠資料格納
-          </button>
+          {/* 根拠資料のボタン。未着の請求書があるときだけ中に「未着」のバッジを出す
+              （「未着請求書有／無」の別の表示は置かない。Figma 支払詳細(追加口請求書有) #103・UI/UX UX-227） */}
+          <EvidenceButton
+            onClick={onStoreEvidence}
+            hasUnarrivedInvoice={HAS_UNARRIVED_INVOICE}
+          />
         </>
       }
     >
-      <div className="p-4">
+      <div className={GRID_CARD_BODY_CLASS}>
         {/* 支払情報の項目（計画詳細と同じ5列で2行。Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
             1行目: 支払先 / ステータス / 発生日 / 計上年月 / 拡売費支払予定日
             2行目: 申請日 / 申請事業場 / 申請部署 / 申請末端組織 / 申請者（基本情報から移動）。

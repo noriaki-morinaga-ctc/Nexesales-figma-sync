@@ -19,6 +19,7 @@ import {
   SEARCH_LABEL_CLASS,
   TEXT_INPUT_CLASS,
   PANE_FIELD_GRID_CLASS,
+  GRID_CARD_BODY_CLASS,
 } from '@/styles/commonStyles';
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
@@ -562,7 +563,7 @@ export default function UnamortizedProjectBillingList() {
             onOpenChange={setIsSalesPlanOpen}
             className="mb-0"
           >
-            <div className="p-4">
+            <div className={GRID_CARD_BODY_CLASS}>
               {/* 最左にチェックボックス列を表示（計画一覧に準拠）。単一選択で借方・貸方カードを表示する。 */}
               <div className="sales-plan-grid overflow-x-auto w-full">
                 <AgGridReact
@@ -617,7 +618,7 @@ export default function UnamortizedProjectBillingList() {
                     明細更新
                   </Button>
                 </div>
-                <div className="p-4">
+                <div className={GRID_CARD_BODY_CLASS}>
                   {/* 表のすぐ上の行（右寄せ）：明細追加（右端） */}
                   <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
@@ -686,7 +687,7 @@ export default function UnamortizedProjectBillingList() {
                     明細更新
                   </Button>
                 </div>
-                <div className="p-4">
+                <div className={GRID_CARD_BODY_CLASS}>
                   {/* 表のすぐ上の行（右寄せ）：明細追加（右端） */}
                   <div className="mb-2 flex items-center justify-end gap-2">
                     <Button

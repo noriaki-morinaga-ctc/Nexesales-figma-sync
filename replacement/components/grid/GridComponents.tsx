@@ -333,7 +333,7 @@ export const GridHiddenColumnsStatusPanel = (props: CustomStatusPanelProps) => (
 //   ほかの行の「︙」を通らず、別の行のメニューに入れ替わらない（下に出すと、途中で下の行の「︙」をかすめて入れ替わった）。
 // ・「︙」からメニューへ移る境目で一瞬どちらからも外れるため、閉じるまでにごく短い猶予（ROW_MENU_CLOSE_DELAY_MS）を置く。
 // ・開くメニューは常に1つ（ほかの行のメニューは閉じる）。拡大・すべり込みのアニメーションは付けず、すぐ出してすぐ消す。
-// ・乗せて開く範囲はセル全体（左右の余白も含む）にし、乗せて開いたあとに「︙」を押しても閉じない（UI/UX UX-184）。
+// ・乗せて開く範囲はセル全体（左右の余白も含む）にし、乗せて開いたあとに「︙」やセルの余白を押しても閉じない（UI/UX UX-184・UX-222）。
 // ・マウスで開いたときは、閉じたあとに「︙」へフォーカスを戻さない（キーボード操作の青い枠が残るため）。
 //   キーボード（Tab→Enter）で開いたときは既定どおり、開くとメニューへ、閉じると「︙」へフォーカスを移す（→ 06）。
 const ROW_MENU_CLOSE_DELAY_MS = 100;
@@ -431,9 +431,17 @@ export function RowActionMenu({
           className="data-[state=closed]:animate-none! data-[state=open]:animate-none!"
           onMouseEnter={clearCloseTimer}
           onMouseLeave={closeAfterDelay}
-          // 開いたまま「︙」（セル）を押したときは、メニューの外を押したとして閉じない
-          onPointerDownOutside={(event) => {
-            if (hoverAreaRef.current?.contains(event.target as Node)) {
+          // 開いたまま「︙」のセルを押したときは、メニューの外を押したとして閉じない。
+          // 押すと AG Grid がそのセル（.ag-cell）へフォーカスを移し、「外へフォーカスが移った」としても閉じるため、
+          // セルへのフォーカスも外とみなさない（Radix 公式 onInteractOutside はポインタ・フォーカスの両方で呼ばれる。
+          // Figma 支払詳細(追加口請求書有) #69「︙の横の余白を押すとメニューが消える」・UI/UX UX-222）
+          onInteractOutside={(event) => {
+            const area = hoverAreaRef.current;
+            const target = event.target as Node;
+            if (
+              area?.contains(target) ||
+              target === area?.closest('.ag-cell')
+            ) {
               event.preventDefault();
             }
           }}

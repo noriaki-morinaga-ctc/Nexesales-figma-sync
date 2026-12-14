@@ -38,7 +38,7 @@ import { EXPENSE_MANAGEMENT_CLASS_OPTIONS } from '@/constants/expenseRelations';
 import { managementClassCode } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
 import { isSplitDestRow } from '@/features/payment/payment-detail-unlinked/utils';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import { CARD_TITLE_CLASS, GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { SummaryInArea } from '@/features/payment/shared/payment-detail/SummaryInArea';
@@ -401,11 +401,14 @@ export function AggregationPane({
         {summaryTab !== '詳細' ? (
           // 分割・振替：カード本体に「他部門から分割（振替）された経費明細」一覧を表示する。
           // 高さは「詳細」の表と同じにする（切り替えてもカードの大きさが変わらない。UX-202）
-          <SummaryInArea heightRem={detailHeight.heightRem} className="p-4">
+          <SummaryInArea
+            heightRem={detailHeight.heightRem}
+            className={GRID_CARD_BODY_CLASS}
+          >
             {splitContent?.(summaryTab === '振替' ? '振替' : '分割')}
           </SummaryInArea>
         ) : (
-          <div ref={detailHeight.detailRef} className="p-4">
+          <div ref={detailHeight.detailRef} className={GRID_CARD_BODY_CLASS}>
             {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
             <div
               className="jbr-expense-summary-grid w-full"

@@ -18,14 +18,7 @@ import {
   CellMouseOverEvent,
   GetRowIdParams,
 } from 'ag-grid-community';
-import {
-  Trash2,
-  ArrowLeftRight,
-  Upload,
-  Copy,
-  ChevronDown,
-  Undo2,
-} from 'lucide-react';
+import { Trash2, ArrowLeftRight, Copy, ChevronDown, Undo2 } from 'lucide-react';
 import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandCollapseHeaderDef';
 import { ExpandCollapseButton } from '@/components/shared/common/ExpandCollapseButton';
 
@@ -102,7 +95,8 @@ import type { StoreOrgSelection } from '@/types/organization';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import type { TransferDetailBasicInfoValues } from './TransferInfo';
 
-import { BUTTON_STYLES, BUTTON_BASE } from '@/styles/commonStyles';
+import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
+import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
 
 // 拡売費明細データ（Excel「拡売費」表）
 export interface ExpenseRow {
@@ -208,7 +202,7 @@ interface NonProductExpensePaneProps {
   //（「振替元を固定する」＝活性／「振替先を固定する」＝非活性）と、
   // 「振替処理」で追加する枝番行の初期値に使う。
   basicInfo?: TransferDetailBasicInfoValues;
-  // ヘッダの「根拠資料格納」ボタン押下時のハンドラ
+  // ヘッダの「根拠資料」ボタン押下時のハンドラ
   //（支払詳細(追加口請求書有)の支払情報ヘッダと同テーマのボタン）。
   onOpenAttachment?: () => void;
   // 枝番行（振替先行）が1本でもあるかを親へ通知する。
@@ -2044,19 +2038,11 @@ export const NonProductExpensePane = forwardRef<
       title="振替明細"
       open={isCardOpen}
       onOpenChange={setIsCardOpen}
-      className="p-4"
+      className={GRID_CARD_BODY_CLASS}
       contentClassName="mt-4"
       headerActions={
-        /* 根拠資料格納（支払詳細(追加口請求書有)の支払情報ヘッダと同テーマ） */
-        <button
-          type="button"
-          onClick={() => onOpenAttachment?.()}
-          className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} flex items-center gap-2 px-3 py-1 text-sm whitespace-nowrap`}
-          aria-label="根拠資料格納"
-        >
-          <Upload className="h-4 w-4" />
-          根拠資料格納
-        </button>
+        /* 根拠資料のボタン（支払詳細の支払情報の見出しと同じ部品。振替には未着の表示は無い → UI/UX UX-227） */
+        <EvidenceButton onClick={onOpenAttachment} />
       }
     >
       <>

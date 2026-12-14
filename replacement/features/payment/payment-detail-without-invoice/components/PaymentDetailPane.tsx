@@ -1,6 +1,5 @@
 // Todo：朴：C追加口・拡売費支払モック修正中
 import { useState, forwardRef, useImperativeHandle } from 'react';
-import { ReceiptText } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
@@ -13,7 +12,7 @@ import {
   toSlashYearMonth,
 } from '@/utils/payment/payment-detail/paymentScheduleDate';
 import { BASIC_INFO } from '@/features/payment/shared/payment-detail/AdditionalPaymentBasicInfoPane';
-import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
+import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { WITHOUT_INVOICE_DATA_SOURCE_COLUMNS } from '@/constants/dataSource';
 import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
 import {
@@ -26,6 +25,7 @@ import {
   StatusLabel,
   PAYMENT_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
+import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
 
 // 支払情報の入力値（支払回数ごとのデータセットとして親＝PaymentDetailWithoutInvoice が保持する）。
 // 支払全体の備考は持たない（支払無しなどの理由はフッターのコメント欄に書く）。
@@ -52,7 +52,7 @@ export interface PaymentDetailPaneHandle {
 }
 
 interface PaymentDetailPaneProps {
-  // ヘッダの「根拠資料格納」ボタン押下時のハンドラ（拡売費ヘッダから移動）
+  // ヘッダの「根拠資料」ボタン押下時のハンドラ（拡売費ヘッダから移動）
   onStoreEvidence?: () => void;
   // 表示する支払情報（支払回数ごとのデータセット）。未指定時は既定値を使う。
   initialValues?: PaymentDetailPaneValues;
@@ -61,7 +61,7 @@ interface PaymentDetailPaneProps {
   breakdownItems?: PaymentAmountBreakdownItem[];
 }
 
-// 未着請求書の有無（モック）。支払データの未着請求書区分を参照専用のテキストで表示する。
+// 未着請求書の有無（モック）。支払データの未着請求書区分。有のとき根拠資料のボタンに「未着」のバッジを出す。
 const HAS_UNARRIVED_INVOICE = false;
 
 // 支払明細情報のステータス（モック）。費用分割の分割元情報など、他画面から参照するため export する。
@@ -245,25 +245,16 @@ export const PaymentDetailPane = forwardRef<
       }
       headerActions={
         <>
-          {/* 未着請求書の有無（参照専用のテキスト表示）。
-              利用者が変えられる項目ではないため、チェックボックスは置かず
-              「未着請求書有」「未着請求書無」のどちらかだけを出す。 */}
-          <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-            {HAS_UNARRIVED_INVOICE ? '未着請求書有' : '未着請求書無'}
-          </span>
-          <button
-            type="button"
-            onClick={() => onStoreEvidence?.()}
-            className="btn-toolbar-outline"
-            aria-label="根拠資料格納"
-          >
-            <ReceiptText className="h-4 w-4" />
-            根拠資料格納
-          </button>
+          {/* 根拠資料のボタン。未着の請求書があるときだけ中に「未着」のバッジを出す
+              （「未着請求書有／無」の別の表示は置かない。Figma 支払詳細(追加口請求書有) #103・UI/UX UX-227） */}
+          <EvidenceButton
+            onClick={onStoreEvidence}
+            hasUnarrivedInvoice={HAS_UNARRIVED_INVOICE}
+          />
         </>
       }
     >
-      <div className="p-4">
+      <div className={GRID_CARD_BODY_CLASS}>
         {/* 支払情報の項目（計画詳細と同じ5列で2行。Figma #80・UI/UX UX-179）。
             請求方法は支払回数のタブに出しているため、ここには置かない。
             1行目: 支払先 / ステータス / 発生日 / 計上年月 / 拡売費支払予定日

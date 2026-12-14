@@ -17,6 +17,7 @@ import {
   BUTTON_BASE,
   BUTTON_STYLES,
   FORM_LABEL_CLASS,
+  GRID_CARD_BODY_CLASS,
 } from '@/styles/commonStyles';
 import { CONDITION_BAR_CLASS } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
 
@@ -112,7 +113,7 @@ export function SimulationDetailCard({
         </>
       }
     >
-      <div className="p-4">
+      <div className={GRID_CARD_BODY_CLASS}>
         {/* 表のすぐ上の1行：左に条件の帯（対象期間。詳細の対象期間で、集計の対象期間とは連動しない）、
             右に ＋明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135。ユーザー指示で1行にまとめた） */}
         <div className="flex items-center gap-2 pb-3">

@@ -25,7 +25,7 @@ import {
   type FormulaTemplate,
 } from '@/components/grid/gridCommon';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import { CARD_TITLE_CLASS, GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { SPLIT_AFFECTED_SUMMARY_KEYS } from '@/utils/payment/payment-detail/paymentSummarySplit';
 import {
   fillSummaryRowValues,
@@ -816,11 +816,14 @@ export function AggregationPane({
         {summaryTab !== '詳細' ? (
           // 分割・振替：カード本体に「他部門から分割された経費明細」一覧を表示する。
           // 高さは「詳細」の表と同じにする（切り替えてもカードの大きさが変わらない。UX-202）
-          <SummaryInArea heightRem={detailHeight.heightRem} className="p-4">
+          <SummaryInArea
+            heightRem={detailHeight.heightRem}
+            className={GRID_CARD_BODY_CLASS}
+          >
             {splitContent?.(summaryTab === '振替' ? '振替' : '分割')}
           </SummaryInArea>
         ) : (
-          <div ref={detailHeight.detailRef} className="p-4">
+          <div ref={detailHeight.detailRef} className={GRID_CARD_BODY_CLASS}>
             {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
             <div className="jbr-actual-bill-grid w-full">
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）、見出しの寄せは

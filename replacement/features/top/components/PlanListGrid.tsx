@@ -20,7 +20,8 @@ import type { PlanListChildRow, PlanListRow } from '@/features/top/top.types';
 import { PLAN_LIST_ROWS } from '@/mocks/top';
 
 // 列状態（列幅・並び順・ソート）の保存キー（計画表ボタンを計画書番号の列に替えたため v2、列の順を替えたため v3 にした）
-const COLUMN_STATE_KEY = 'top.planList.columnState.v3';
+// 以前は列を flex で配分していたため v4 に上げ、古い列幅を読まない（初期表示は自動調整 → UX-225）
+const COLUMN_STATE_KEY = 'top.planList.columnState.v4';
 
 // セルレンダラーへ渡すコールバック（context 経由）
 interface PlanListGridContext {
@@ -62,32 +63,32 @@ const COLUMN_DEFS = withHeaderTooltips<PlanListRow>([
     // 先頭列は grid.css で中央寄せが強制されるため、計画一覧と同じく ag-cell-left で左寄せに戻す
     cellClass: ['cell-left', 'ag-cell-left'],
   },
-  { headerName: '販売店', field: 'store', flex: 1, cellClass: 'cell-left' },
+  { headerName: '販売店', field: 'store', width: 160, cellClass: 'cell-left' },
   // 列の順は 計画書番号 → 販売店 → 三次店 → 一次店 → 三次店企業 → 枝番（5.項目一覧 A5 の ASD の結論）
   {
     headerName: '三次店',
     field: 'third',
-    flex: 1.4,
+    width: 200,
     cellRenderer: 'agGroupCellRenderer',
     cellClass: 'cell-left',
   },
   {
     headerName: '一次店',
     field: 'primary',
-    flex: 1.4,
+    width: 200,
     cellRenderer: 'agGroupCellRenderer',
     cellClass: 'cell-left',
   },
   {
     headerName: '三次店企業',
     field: 'tertiaryCompany',
-    flex: 1.4,
+    width: 200,
     cellClass: 'cell-left',
   },
   {
     headerName: '枝番',
     field: 'branch',
-    flex: 1,
+    width: 64,
     valueFormatter: withNegativeMark(formatBranch),
     cellClass: 'cell-left',
   },
@@ -107,7 +108,8 @@ const sortCombinations = (rows: PlanListChildRow[]) =>
   });
 
 // 展開行（詳細グリッド）の設定。計画一覧（sales-plan/plan-list）の展開と同じ列定義・同じ指定にする
-// （列は三次店→一次店の 2 列・名称だけ・どちらも左寄せ・幅は一覧いっぱいを等分、列のメニューあり、行の高さは既定）
+// （列は三次店→一次店の 2 列・名称だけ・どちらも左寄せ・幅は自動調整〈公式 autoSizeStrategy。全列を flex で等分しない → 02 §7・UX-225〉、
+// 列のメニューあり、行の高さは既定）
 const DETAIL_CELL_RENDERER_PARAMS: Partial<
   IDetailCellRendererParams<PlanListRow, PlanListChildRow>
 > = {
@@ -116,17 +118,16 @@ const DETAIL_CELL_RENDERER_PARAMS: Partial<
       {
         headerName: '三次店',
         field: 'third',
-        flex: 1,
         // 先頭列は grid.css で中央寄せが強制されるため、ag-cell-left で左寄せに戻す（一次店の列と同じ左寄せ）
         cellClass: ['cell-left', 'ag-cell-left'],
       },
       {
         headerName: '一次店',
         field: 'primary',
-        flex: 1,
         cellClass: 'cell-left',
       },
     ],
+    autoSizeStrategy: { type: 'fitCellContents' },
     defaultColDef: {
       resizable: true,
     },
@@ -159,10 +160,9 @@ const getRowId = (params: GetRowIdParams<PlanListRow>) => params.data.id;
 export function PlanListGrid() {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
-  // 列は flex で幅を配分するため、初回の自動列幅調整は行わない
-  const gridColumnStateProps = useGridColumnState(COLUMN_STATE_KEY, {
-    autoSize: false,
-  });
+  // 列の初期幅は全画面と同じく自動調整（内容フィット → 02 §7「列状態の永続化」。Figma 計画一覧 #14・UI/UX UX-225）。
+  // 列の width は列設定をリセットしたときの幅
+  const gridColumnStateProps = useGridColumnState(COLUMN_STATE_KEY);
 
   // 計画書番号の押下で計画の詳細画面（モックでは計画詳細(マージン率固定・NET入力)）へ遷移する
   const gridContext = useMemo<PlanListGridContext>(
