@@ -13,9 +13,10 @@ const TOLERANCE_PX = 0.5;
 
 // 開いたカードをどこに合わせるか
 // frame-top：押したものの上端を一覧の枠の上端に合わせる（お知らせ）
-// screen-top：押したものの上端を画面の表示領域の最上部に合わせる（ToDo 一覧のカード）
-// screen-bottom：開いたものの末尾を画面の表示領域の下端に合わせる（ToDo 一覧の完了済）。
-//   開いたものが画面より高いときは、押したものの上端（見出し）が画面の表示領域の最上部に残る位置までにする
+// screen-top：押したものの上端を画面の表示領域の最上部に合わせる（今は使っていない）
+// screen-bottom：開いたものの下端が画面の表示領域から見切れるときだけ、下端を画面の表示領域の下端に合わせる
+//   （ToDo 一覧のカード・完了済）。下端がすでに見えているときは動かさない。
+//   開いたものが画面より高いときは、押したものの上端（完了済は見出し）が画面の表示領域の最上部に残る位置までにする
 // screen-top・screen-bottom は、一覧の枠の中に加えて、外側の表示領域（スクロールできる親の要素）もスクロールする
 export type ScrollAlign = 'frame-top' | 'screen-top' | 'screen-bottom';
 
@@ -54,9 +55,10 @@ const latestRequest = new WeakMap<HTMLElement, number>();
 // ・alignTo が screen-top のときは、一覧の枠の中に続けて外側の表示領域もスクロールし、
 //   押したものを画面の表示領域の最上部（ヘッダーの直下）まで上げる。外側がスクロールできない画面の大きさでは、
 //   一覧の枠の一番上までになる。
-// ・alignTo が screen-bottom のときは、同じように、開いたものの末尾が画面の表示領域の下端に来る位置までスクロールする。
-//   末尾がすでに見えているときは動かさない。開いたものが画面より高いときは、押したものの上端（見出し）が
-//   画面の表示領域の最上部に来る位置で止め、見出しを画面の上へ隠さない。
+// ・alignTo が screen-bottom のときは、同じように、開いたものの下端が画面の表示領域から見切れるときだけ、
+//   下端が画面の表示領域の下端に来る位置までスクロールする（ToDo 一覧のカード・完了済）。
+//   下端がすでに見えているときは動かさない。開いたものが画面より高いときは、押したものの上端（完了済は見出し）が
+//   画面の表示領域の最上部に来る位置で止め、上端を画面の上へ隠さない。
 // カードの要素には data-card-value（Accordion の value と同じ値）を付けておく。
 export function useScrollOpenedCardIntoView(
   containerRef: RefObject<HTMLElement | null>,
@@ -102,8 +104,8 @@ export function useScrollOpenedCardIntoView(
         const range = ranges[i];
         // 押したものの上端を、見えている範囲の上端に合わせるまでの量
         const toTop = rect.top - shifted - range.top;
-        // screen-bottom は、末尾を見えている範囲の下端に合わせるまでの量。
-        // 見出しが上へ隠れないよう、その要素と外側の要素のどちらにも見えている範囲の上端までにとどめる
+        // screen-bottom は、下端を見えている範囲の下端に合わせるまでの量（下端が見えているときは動かさない）。
+        // 押したものの上端が上へ隠れないよう、その要素と外側の要素のどちらにも見えている範囲の上端までにとどめる
         const visibleTopLimit = Math.max(...ranges.slice(i).map((r) => r.top));
         const gap =
           alignTo === 'screen-bottom'

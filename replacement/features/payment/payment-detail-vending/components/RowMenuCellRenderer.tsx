@@ -1,8 +1,9 @@
 // 支払詳細(自販機)：RowMenuCellRenderer（セルの部品）
-import { Trash2, Copy, Split } from 'lucide-react';
+import { Trash2, Copy } from 'lucide-react';
 import { ICellRendererParams } from 'ag-grid-community';
 import { RowActions, type RowAction } from '@/components/grid';
 import { isSplitDestRow } from '@/features/payment/payment-detail-vending/utilsRows';
+import { SplitIcon } from '@/components/shared/common/SplitIcon';
 
 // 行の操作（分割・コピー・削除）を共通部品 RowActions で出す（3個までは並べる。UX-126 → 02 §7「行の操作」）。
 // ・分割は経費明細グリッドだけ（ロケ契約料前払金グリッドでは showSplit=false で出さない＝その表は2個）。
@@ -12,7 +13,7 @@ export const RowMenuCellRenderer = (props: ICellRendererParams) => {
   const { showSplit, onSplitRow, onCopyRow, onDeleteRow } = props.context;
   const split: RowAction = {
     label: '分割',
-    icon: Split,
+    icon: SplitIcon,
     tone: 'blue',
     onClick: () => onSplitRow(props.data),
     disabledReason: isSplitDestRow(props.data)

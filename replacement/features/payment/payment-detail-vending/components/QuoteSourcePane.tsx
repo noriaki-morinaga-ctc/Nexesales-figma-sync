@@ -1,6 +1,6 @@
-// 支払詳細(自販機)：支払引用追加ペイン（下ペイン）。「支払引用追加」ボタンで開き、「引用」で当画面へ取り込む。
-// タイトル・条件の置き方・高さは手売りの支払詳細の支払引用追加（shared/payment/quote/QuoteSelectionPane を包む下ペイン）と
-// そろえる（UI/UX UX-076 → 02 BottomPane）：タイトル「支払引用追加」、条件はタイトル直下の固定ヘッダー（headerContent）に横一列、
+// 支払詳細(自販機)：支払回数追加（引用）ペイン（下ペイン）。「支払回数追加（引用）」ボタンで開き、「引用」で当画面へ取り込む。
+// タイトル・条件の置き方・高さは手売りの支払詳細の支払回数追加（引用）（shared/payment/quote/QuoteSelectionPane を包む下ペイン）と
+// そろえる（UI/UX UX-076 → 02 BottomPane）：タイトル「支払回数追加（引用）」、条件はタイトル直下の固定ヘッダー（headerContent）に横一列、
 // 高さは画面の半分（initialHeightRatio 0.5・最小22・最大52）。
 
 import { AgGridReact } from 'ag-grid-react';
@@ -71,12 +71,12 @@ export function QuoteSourcePane({
     <BottomPane
       open={open}
       onClose={onClose}
-      title="支払引用追加"
-      // 親画面と当ペインの表示領域が半分ずつになるよう自動調整する（手売りの支払引用追加と同じ）。
+      title="支払回数追加（引用）"
+      // 親画面と当ペインの表示領域が半分ずつになるよう自動調整する（手売りの支払回数追加（引用）と同じ）。
       initialHeightRatio={0.5}
       minHeight={22}
       maxHeight={52}
-      // タイトル直下（固定ヘッダー内）へ条件を横一列に置く（手売りの支払引用追加と同じ置き方）。
+      // タイトル直下（固定ヘッダー内）へ条件を横一列に置く（手売りの支払回数追加（引用）と同じ置き方）。
       headerContent={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {/* 対象年月（引用元は当画面の対象年月に固定のため入力不可） */}

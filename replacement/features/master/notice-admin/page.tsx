@@ -9,7 +9,6 @@ import type {
 import {
   AlertTriangle,
   Plus,
-  Search,
   SquarePen,
   Trash2,
   ArrowLeft,
@@ -24,6 +23,7 @@ import {
   GRID_DATE_TEXT_FILTER,
 } from '@/components/grid';
 import { CopyableArea } from '@/components/ui/copyable-area';
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -33,6 +33,8 @@ import { Badge } from '@/components/ui/badge';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import {
   BUTTON_STYLES,
+  CARD_CLASS,
+  CARD_HEADER_CLASS,
   CARD_TITLE_CLASS,
   FORM_LABEL_CLASS,
   FORM_VALUE_CLASS,
@@ -68,6 +70,7 @@ import { validate, type FieldErrors, type PublishAction } from './utils';
 import { NoticePreview } from './components/NoticePreview';
 import { RichBodyEditor } from './components/RichBodyEditor';
 import { ScreenTitle } from '@/components/ui/screen-title';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // ===== お知らせメンテ画面（管理者ビュー・モック / in-memory） =====
 // 一覧ビュー（検索条件＋一覧グリッド）と編集ビュー（フォーム＋プレビュー）を mode で切り替える。
@@ -77,9 +80,6 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 // 列状態（列幅・並び順・ソート）の保存キー。列構成を変えたらバージョンを上げる（→ 02 §9）
 // v2：「更新者・更新日時」を「更新者」「更新日時」の2列に分けた
 const COLUMN_STATE_KEY = 'noticeAdmin.columnState.v2';
-
-// 白カード（→ 05「白カード（パネル）」）。インライン展開のポップアップを含むため overflow-hidden は付けない
-const WHITE_CARD_CLASS = 'bg-white rounded-lg border border-gray-200 shadow-md';
 
 // 入力エラーメッセージ
 const FIELD_ERROR_CLASS = 'text-xs text-red-600 mt-0.5';
@@ -406,11 +406,8 @@ export default function NoticeAdminScreen() {
           {/* 検索条件（絞り込みの並びは、下の一覧グリッドの列順（状態→重要）に合わせる） */}
           {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
           <CopyableArea className="shrink-0">
-            <div className={`${WHITE_CARD_CLASS} mb-3`}>
-              <div className="px-3 py-1.5 flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" aria-hidden="true" />
-                <h2 className={CARD_TITLE_CLASS}>検索条件</h2>
-              </div>
+            {/* 検索条件はほかの一覧画面と同じ開閉カード（CollapsibleCard → UX-229） */}
+            <CollapsibleCard title={<SearchCardTitle />} className="shrink-0">
               <div className="px-4 pb-3 pt-1 flex flex-wrap items-center gap-x-6 gap-y-2">
                 <div className="flex items-center gap-2">
                   <label
@@ -443,25 +440,27 @@ export default function NoticeAdminScreen() {
                   />
                 </div>
               </div>
-            </div>
+            </CollapsibleCard>
           </CopyableArea>
 
           {/* お知らせ一覧（ページの余り高さいっぱいまで広げ、スクロールはグリッド内に閉じる） */}
-          <div
-            className={`${WHITE_CARD_CLASS} overflow-hidden flex flex-col flex-1 min-h-95`}
-          >
-            <div className="px-3 py-1.5 flex items-center gap-2">
-              <h2 className={CARD_TITLE_CLASS}>お知らせ一覧</h2>
+          <CollapsibleCard
+            title="お知らせ一覧"
+            fillParent
+            className="data-[state=open]:min-h-95"
+            contentClassName="p-2 flex flex-col flex-1 min-h-0"
+            headerActions={
               <button
                 type="button"
                 onClick={handleCreate}
-                className="btn-toolbar-outline ml-auto"
+                className="btn-toolbar-outline"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 新規作成
               </button>
-            </div>
-            <div className="p-2 pt-0 flex-1 min-h-0 w-full">
+            }
+          >
+            <div className="flex-1 min-h-0 w-full">
               <AgGridReact<NoticeItem>
                 rowData={filteredNotices}
                 columnDefs={columnDefs}
@@ -481,7 +480,7 @@ export default function NoticeAdminScreen() {
                 statusBar={GRID_STATUS_BAR}
               />
             </div>
-          </div>
+          </CollapsibleCard>
           <p className="mt-2 text-xs text-gray-600">
             ※
             「公開中」のお知らせのみTOP画面に表示されます。削除したお知らせは一覧・画面には表示されなくなります。
@@ -541,8 +540,8 @@ export default function NoticeAdminScreen() {
 
         <div className="grid grid-cols-2 gap-4">
           {/* 左: フォーム */}
-          <div className={WHITE_CARD_CLASS}>
-            <div className="px-3 py-1.5 flex items-center gap-2">
+          <div className={CARD_CLASS}>
+            <div className={`${CARD_HEADER_CLASS} gap-2 rounded-t-lg`}>
               <SquarePen className="h-5 w-5 text-gray-700" aria-hidden="true" />
               <h2 className={CARD_TITLE_CLASS}>お知らせ内容</h2>
             </div>

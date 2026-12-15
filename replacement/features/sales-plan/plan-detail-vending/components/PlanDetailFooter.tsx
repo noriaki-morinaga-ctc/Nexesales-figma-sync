@@ -15,6 +15,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import type { PlanFooterAction } from '@/utils/sales-plan/common/planStatusAfterAction';
 
 interface PlanDetailFooterProps {
   // 承認・差戻し等のコメント（入力は右ペインの上。入力があればボタンに印を出す）
@@ -25,6 +26,8 @@ interface PlanDetailFooterProps {
   isHistoryOpen: boolean;
   // 「一覧へ戻る」（確認ダイアログを開く）
   onBack: () => void;
+  // 差戻し・承認・取戻し・申請・保存（今回入力したコメントに操作とその後のステータスを付けて履歴に入れる。UX-238）
+  onAction: (action: PlanFooterAction) => void;
 }
 
 export function PlanDetailFooter({
@@ -32,6 +35,7 @@ export function PlanDetailFooter({
   onOpenHistory,
   isHistoryOpen,
   onBack,
+  onAction,
 }: PlanDetailFooterProps) {
   return (
     <div
@@ -60,6 +64,7 @@ export function PlanDetailFooter({
           <button
             className="btn-action-base btn-action-red"
             aria-label="差戻し"
+            onClick={() => onAction('reject')}
           >
             <Undo2 className="h-4 w-4" />
             差戻し
@@ -67,6 +72,7 @@ export function PlanDetailFooter({
           <button
             className="btn-action-base btn-action-green"
             aria-label="承認"
+            onClick={() => onAction('approve')}
           >
             <Check className="h-4 w-4" />
             承認
@@ -74,6 +80,7 @@ export function PlanDetailFooter({
           <button
             className="btn-action-base btn-action-outline-blue"
             aria-label="取戻し"
+            onClick={() => onAction('withdraw')}
           >
             <CornerUpLeft className="h-4 w-4" />
             取戻し
@@ -81,11 +88,16 @@ export function PlanDetailFooter({
           <button
             className="btn-action-base btn-action-green"
             aria-label="申請"
+            onClick={() => onAction('apply')}
           >
             <Send className="h-4 w-4" />
             申請
           </button>
-          <button className="btn-action-base btn-action-blue" aria-label="保存">
+          <button
+            className="btn-action-base btn-action-blue"
+            aria-label="保存"
+            onClick={() => onAction('save')}
+          >
             <Save className="h-4 w-4" />
             保存
           </button>

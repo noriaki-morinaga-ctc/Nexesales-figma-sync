@@ -76,6 +76,8 @@ export interface PaymentRoundSummary {
   billingMethods?: string[];
   // 支払金額の合計（円）
   payTotal?: number;
+  // 未着の請求書があるか（あるときだけタブに「未着」のバッジを出す。UI/UX UX-233）
+  hasUnarrivedInvoice?: boolean;
 }
 
 // ───────────────────────────────────────────────
@@ -302,7 +304,7 @@ export interface ExpenseRow {
   _copyOf?: string;
 }
 
-// 引用（支払引用追加の「引用」ボタン）で追加する明細1件。
+// 引用（支払回数追加（引用）の「引用」ボタン）で追加する明細1件。
 // 引用元の「明細No」は拡売費一覧の「No.」（lineNo）に対応する。
 export type QuotedExpenseItem = Pick<
   ExpenseRow,

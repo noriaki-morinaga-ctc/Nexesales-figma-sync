@@ -3,6 +3,7 @@ import {
   computeMonth,
   computeMonthsRange,
   computePeriods,
+  monthsForPeriod,
   computeUnitMatrix,
   listMetaBrands,
   listCapacities,
@@ -499,6 +500,20 @@ describe('期間集計', () => {
 
   it('対象月より前の累計には10月分が入らない', () => {
     expect(computePeriods(SOURCE, 9, base()).cumulative.extSales).toBe(0);
+  });
+
+  it('累計の期間を指定すると、その期間の合計になる（逆順でも同じ）', () => {
+    expect(
+      computePeriods(SOURCE, 12, base(), { start: 10, end: 12 }).cumulative
+        .extSales
+    ).toBe(20000);
+    expect(
+      computePeriods(SOURCE, 12, base(), { start: 11, end: 12 }).cumulative
+        .extSales
+    ).toBe(0);
+    expect(monthsForPeriod('cumulative', 12, { start: 5, end: 3 })).toEqual([
+      2, 3, 4,
+    ]);
   });
 });
 

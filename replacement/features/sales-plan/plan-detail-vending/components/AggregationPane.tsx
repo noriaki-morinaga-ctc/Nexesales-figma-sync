@@ -18,7 +18,7 @@ import {
   GridReadyEvent,
   RowClassParams,
 } from 'ag-grid-community';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import {
   readStoredJson,
   readStoredText,
@@ -27,7 +27,6 @@ import {
   writeStoredText,
 } from '@/utils/common/browserStorage';
 
-import { NumericInput } from '@/components/ui/numeric-input';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
   useResizableHeight,
@@ -43,10 +42,15 @@ import {
   gridHeaderStyle,
   withNegativeMark,
 } from '@/components/grid';
-import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
-import { PlanAggDisplayUnitToggle } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
+import {
+  CumulativeRangeInput,
+  PlanAggDisplayUnitToggle,
+  PlanAggPeriodSwitch,
+} from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
+import { usePlanAggPeriod } from '@/features/sales-plan/shared/plan-detail/usePlanAggPeriod';
 import { KpiCard } from '@/features/sales-plan/shared/common/KpiCard';
 import { formatRatioDecimal1 } from '@/features/sales-plan/plan-detail-vending/utils';
 import {
@@ -188,11 +192,13 @@ export function AggregationPane() {
   // グラフ表示か（＝表を出していないか）。グラフはグラフ自体の高さに合わせるため、
   // 高さの指定もリサイズハンドルも持たせない。
   const isGraphMode = detailMode === null;
-  // グラフの期間（n月合計／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）
-  const [graphPeriod, setGraphPeriod] = useState<
-    'monthly' | 'cumulative' | 'yearly'
-  >('monthly');
   const [selectedMonth] = useState('7'); // 対象月（販売計画条件から取得想定）
+  // グラフの期間（n月合計／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）。
+  // 累計の期間は 1月〜対象月から始める（手売りの計画詳細と同じ。UI/UX分科会 追加回 決定3・4、UX-237）。
+  // グラフでは「累計」のボタンの右、表（3つの期間を列で並べる）では条件の帯の入力欄で変える
+  const graphPeriodSwitch = usePlanAggPeriod(Number(selectedMonth));
+  const { period: graphPeriod, cumulativeRange } = graphPeriodSwitch;
+  const setCumulativeRange = graphPeriodSwitch.onCumulativeRangeChange;
   const [aggregationUnit] = useState('all');
   const [selectedFilter, setSelectedFilter] = useState('');
   const [isAnnualPlanShown] = useState(false);
@@ -270,14 +276,14 @@ export function AggregationPane() {
         : unit === '%'
           ? formatRatioDecimal1(value)
           : Math.round(value).toLocaleString('ja-JP');
-    // 増減が一目で分かるよう、プラスは "+"、マイナスは "▲"、増減なしは "±" を頭に付ける
-    // （経費計画グリッドの差分表示と同じ体裁）。
-    // 四捨五入で 0 になる差も増減なしとして扱う（"-0" とは表示しない）。
-    if (parseFloat(text) === 0) return `±${text.replace(/^-/, '')}`;
+    // 増減が一目で分かるよう、プラスは "+"、マイナスは "▲" を頭に付ける。ゼロには "±" を付けない
+    // （"±0" は差分表示だけ。UI/UX分科会 20261210 追加回 決定19・UX-239。手売りの集計と同じ）。
+    // 四捨五入で 0 になる差も 0 として扱う（"-0" とは表示しない）。
+    if (!/[1-9]/.test(text)) return text.replace(/^-/, '');
     return text.startsWith('-') ? `▲${text.slice(1)}` : `+${text}`;
   };
-  const [periodStart, setPeriodStart] = useState(1);
-  const [periodEnd, setPeriodEnd] = useState(5);
+  const periodStart = Math.min(cumulativeRange.start, cumulativeRange.end);
+  const periodEnd = Math.max(cumulativeRange.start, cumulativeRange.end);
   const [collapsedRows, setCollapsedRows] = useState<{
     [key: number]: boolean;
   }>({});
@@ -1588,7 +1594,8 @@ export function AggregationPane() {
     // 符号は詳細グリッドの差額列と同じ体裁（プラス "+"／マイナス "▲"／増減なし "±"）。
     const formatDiff = (diff: number): string => {
       const text = formatCardValue(Math.abs(diff), data.unit);
-      if (Math.round(diff) === 0) return `±${text}`;
+      // 表示の桁で 0 になる差は符号を付けない（"±0" は差分表示だけ。決定19・UX-239）
+      if (!/[1-9]/.test(text)) return text;
       return diff > 0 ? `+${text}` : `▲${text}`;
     };
     const budgetDiff = data.計画 - data.予算;
@@ -1618,7 +1625,6 @@ export function AggregationPane() {
       title="販売計画(集計)"
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       // 上段（タイトル行）の左に表示の切替（最後に表示単位）を置く。下段（本文の先頭）には
       // その表に対する条件を置く（手売りの販売計画(集計)と同じ配置。UI/UX分科会 第2回 決定4・6・15）
       titleActions={
@@ -1636,27 +1642,14 @@ export function AggregationPane() {
             onChange={(v) => setDetailMode(v === 'graph' ? null : v)}
           />
           {/* グラフの期間の切替。表示の切替の右に「›」を挟んで置く。詳細の表は3つの期間を
-              列で並べるため、期間の切替はグラフのときだけ出す */}
+              列で並べるため、期間の切替はグラフのときだけ出す。「累計」を選んでいるときだけ
+              その右に累計の期間の入力欄を出す（手売りと共通の部品） */}
           {isGraphMode && (
-            <>
-              <ChevronRight
-                className="h-5 w-5 text-gray-400"
-                aria-hidden="true"
-              />
-              <SegmentToggle
-                ariaLabel="グラフの期間"
-                options={[
-                  { value: 'monthly', label: `${selectedMonth}月合計` },
-                  {
-                    value: 'cumulative',
-                    label: `${periodStart}～${periodEnd}月累計`,
-                  },
-                  { value: 'yearly', label: '年間' },
-                ]}
-                value={graphPeriod}
-                onChange={setGraphPeriod}
-              />
-            </>
+            <PlanAggPeriodSwitch
+              ariaLabel="グラフの期間"
+              {...graphPeriodSwitch}
+              month={selectedMonth}
+            />
           )}
           {/* 表示単位（円／千円。表示の切替の並びの最後）。既定は千円（計画詳細(マージン率固定・NET入力)＝ PlanAggregationPane と同じ） */}
           <HeaderDivider />
@@ -1667,60 +1660,50 @@ export function AggregationPane() {
         </>
       }
     >
-      {/* 下段：表に対する条件。薄い灰色の枠の中に「項目名＋操作」のまとまりを縦の線で区切って並べる */}
-      <div className="px-2 py-1.5">
-        <div className="flex w-fit max-w-full flex-wrap items-center gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 py-1.5">
-          {/* 絞り込み（集計単位が「すべて」以外のときだけ出す） */}
-          {filterSetting && (
-            <div className="flex items-center gap-2 px-3">
-              <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                絞り込み
-              </span>
-              <select
-                value={selectedFilter}
-                aria-label="絞り込み"
-                onChange={(e) => setSelectedFilter(e.target.value)}
-                className={`${filterSetting.widthClass} h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
-              >
-                <option value="">すべて</option>
-                {filterSetting.options.map((option, index) => (
-                  <option key={index} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {filterSetting && <HeaderDivider />}
+      {/* 下段：表に対する条件。薄い灰色の枠の中に「項目名＋操作」のまとまりを縦の線で区切って並べる。
+          条件が1つも無いとき（グラフで絞り込みも無いとき）は枠ごと出さない */}
+      {(filterSetting || !isGraphMode) && (
+        <div className="px-2 py-1.5">
+          <div className="flex w-fit max-w-full flex-wrap items-center gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 py-1.5">
+            {/* 絞り込み（集計単位が「すべて」以外のときだけ出す） */}
+            {filterSetting && (
+              <div className="flex items-center gap-2 px-3">
+                <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
+                  絞り込み
+                </span>
+                <select
+                  value={selectedFilter}
+                  aria-label="絞り込み"
+                  onChange={(e) => setSelectedFilter(e.target.value)}
+                  className={`${filterSetting.widthClass} h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
+                >
+                  <option value="">すべて</option>
+                  {filterSetting.options.map((option, index) => (
+                    <option key={index} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {filterSetting && !isGraphMode && <HeaderDivider />}
 
-          {/* 累計期間指定 */}
-          <div className="flex items-center gap-2 px-3">
-            <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-              累計期間指定
-            </span>
-            <NumericInput
-              min="1"
-              max="12"
-              maxFractionDigits={0}
-              value={String(periodStart)}
-              aria-label="累計期間の開始月"
-              onChange={(e) => setPeriodStart(Number(e.target.value))}
-              className={`${TEXT_INPUT_CLASS} w-20 text-right`}
-            />
-            <span className="text-sm">～</span>
-            <NumericInput
-              min="1"
-              max="12"
-              maxFractionDigits={0}
-              value={String(periodEnd)}
-              aria-label="累計期間の終了月"
-              onChange={(e) => setPeriodEnd(Number(e.target.value))}
-              className={`${TEXT_INPUT_CLASS} w-20 text-right`}
-            />
-            <span className="text-sm text-gray-700">月</span>
+            {/* 累計の期間。表は当月・累計・年間の列を並べ「累計」のボタンが無いため、表のときだけ
+              条件の帯に置く（グラフのときは「累計」のボタンの右に出す） */}
+            {!isGraphMode && (
+              <div className="flex items-center gap-2 px-3">
+                <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
+                  累計期間
+                </span>
+                <CumulativeRangeInput
+                  value={cumulativeRange}
+                  onChange={setCumulativeRange}
+                />
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
       {/* 表示エリア（詳細1／グラフ／詳細2）。高さはカード下端のハンドルで調整する
       {/* 詳細1表示。グリッド自身に高さを持たせて AG Grid 側で縦スクロールさせる
@@ -1788,7 +1771,8 @@ export function AggregationPane() {
             高さの制約もリサイズハンドルも持たせない。期間はタイトル行の切替（graphPeriod）で選ぶ。
             左右は上の条件の枠とそろえる。期間ごとの背景色は付けない（手売りの計画詳細と同じ） */}
       {isGraphMode && (
-        <div className="px-2 pb-2">
+        // 上に条件の帯が無いとき（絞り込みも無いとき）は、カードの上にも余白をとる
+        <div className={`px-2 pb-2 ${filterSetting ? '' : 'pt-2'}`}>
           <div className="grid grid-cols-5 gap-2">
             {(isAnnualPlanShown
               ? prepareAnnualPlanData()

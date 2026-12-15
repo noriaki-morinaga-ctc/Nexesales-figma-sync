@@ -16,7 +16,7 @@ import type {
 } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { ColDef } from 'ag-grid-community';
-import { Redo2, Plus, Split } from 'lucide-react';
+import { Redo2, Plus } from 'lucide-react';
 
 import {
   SingleComboboxCellEditor,
@@ -81,6 +81,7 @@ import {
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 import * as MovedRow from '@/features/payment/shared/payment-detail/MovedRowNoCell';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
+import { SplitIcon } from '@/components/shared/common/SplitIcon';
 
 export interface DetailTableHandle {
   // 拡売費一覧の「追加口処理」ボタンから呼ばれ、「拡売費処理／に移動」で外した明細を
@@ -1164,7 +1165,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         title={<span className={CARD_TITLE_CLASS}>追加口</span>}
         open={isCardOpen}
         onOpenChange={setIsCardOpen}
-        className="mb-4"
         headerActions={
           /* 表全体への操作（追加口分割）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
              追加口分割：押下で分割先商流販売店の選択ペイン（下ペイン）を開く。
@@ -1175,7 +1175,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             onClick={() => onOpenSplit?.()}
             className="btn-toolbar-outline"
           >
-            <Split className="h-4 w-4" aria-hidden="true" />
+            <SplitIcon className="h-4 w-4" aria-hidden="true" />
             追加口分割
             <span
               className={

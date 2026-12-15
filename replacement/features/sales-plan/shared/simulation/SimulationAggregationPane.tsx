@@ -1882,7 +1882,6 @@ export function SimulationAggregationPane({
       title="シミュレーション（集計）"
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       // タイトル行の左：表示の切替（詳細｜グラフ › 対象期間合計｜企画単位集計 ｜ 表示単位）。
       // 手売りの販売計画(集計)と同じ並び（UI/UX分科会 第2回 決定4・6 → 02 §6「カードの見出しの行の左右」）
       titleActions={

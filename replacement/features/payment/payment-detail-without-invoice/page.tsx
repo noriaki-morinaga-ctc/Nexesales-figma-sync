@@ -26,7 +26,6 @@ import {
   Send,
   Check,
   Undo2,
-  Ban,
   CornerUpLeft,
   Stamp,
   ArrowLeft,
@@ -79,10 +78,8 @@ import {
   computeWithoutInvoiceEntryBreakdown,
 } from '@/utils/payment/payment-detail/paymentBreakdownItems';
 import { paymentRoundSummaryOf } from '@/utils/payment/payment-detail/paymentRoundSummary';
-import {
-  paymentFooterActionStateOf,
-  NO_PAYMENT_TITLE,
-} from '@/utils/payment/payment-detail/paymentFooterActions';
+import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/paymentFooterActions';
+import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import {
   WITHOUT_INVOICE_DEFAULT_ROUND,
   WITHOUT_INVOICE_PAYMENT_ROUNDS,
@@ -150,6 +147,7 @@ import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/Paymen
 import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
+import { NoPaymentButton } from '@/features/payment/shared/payment-detail/NoPaymentButton';
 
 // ── モックデータ ────────────────────────────────────────────
 
@@ -534,7 +532,7 @@ const createRoundDataSets = (): Record<string, PaymentRoundDataSet> =>
 
 // 引用で追加する支払回のデータセット。
 // 支払情報は支払回数「1」とは別の内容を初期表示し、追加口は明細0件とする。
-// 拡売費には支払引用追加で引用した明細を初期表示する。
+// 拡売費には支払回数追加（引用）で引用した明細を初期表示する。
 const createQuoteRoundDataSet = (
   expenseRows: ExpenseRow[]
 ): PaymentRoundDataSet => ({
@@ -632,13 +630,20 @@ export default function PaymentDetailWithoutInvoice() {
   const footerActions = paymentFooterActionStateOf(
     isNoPayment ? '支払無し' : (activeRound?.paymentInfo.status ?? '')
   );
+  // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, recordAction } = usePaymentCommentLog({
+    userName: CURRENT_USER_NAME,
+    commentInput,
+    setCommentInput,
+    status: isNoPayment ? '支払無し' : (activeRound?.paymentInfo.status ?? ''),
+  });
 
-  // 支払引用追加 画面（下ペイン）。支払引用追加ボタンから開く。
+  // 支払回数追加（引用） 画面（下ペイン）。支払回数追加（引用）ボタンから開く。
   const [isQuoteSelectionPaneShown, setIsQuoteSelectionPaneShown] =
     useState(false);
   // 親画面に未保存の入力があるか（rounds.hasUnsavedChanges）は usePaymentDetailGuard が持つ。
   // 引用ボタン押下時に保存を促すために使う（→ 20260814_第28回 決定事項6）。
-  // 未保存のまま支払引用追加ボタンを押した場合に出す、保存を促すポップアップ。
+  // 未保存のまま支払回数追加（引用）ボタンを押した場合に出す、保存を促すポップアップ。
   const [isQuoteUnsavedOpen, setIsQuoteUnsavedOpen] = useState(false);
   // 対象年月は From-To で指定する。「前月分」に限定せず任意の月から引用できる
   //（→ 20260814_第28回 決定事項2）。
@@ -649,7 +654,7 @@ export default function PaymentDetailWithoutInvoice() {
 
   // 拡売費一覧を相手にする下ペイン（販売計画選択・費用振替）を開いているか。
   // いずれも画面の縦半分を使うプッシュ式のため、開いたら親画面側は拡売費一覧を先頭に見せる。
-  // 支払引用追加は新しい支払回を作る操作のため、拡売費一覧ではなく支払情報の先頭を見せる
+  // 支払回数追加（引用）は新しい支払回を作る操作のため、拡売費一覧ではなく支払情報の先頭を見せる
   //（handleQuote の scrollToPaymentInfo。Figma 支払詳細(追加口請求書有) #71・UI/UX UX-177。決定事項1 の例外）。
   const isBottomPaneOpen = isPlanSelectionPaneShown || isAllocatePaneShown;
 
@@ -762,7 +767,7 @@ export default function PaymentDetailWithoutInvoice() {
     rounds.resetInput();
   };
 
-  // 支払引用追加ボタン押下：支払引用追加ペイン（下ペイン）を開くだけとする。
+  // 支払回数追加（引用）ボタン押下：支払回数追加（引用）ペイン（下ペイン）を開くだけとする。
   // 支払回数の追加は、引用する明細を確定する「引用」で行う（handleQuoteApply）。
   const handleQuote = () => {
     const isOpen = isQuoteSelectionPaneShown;
@@ -780,7 +785,7 @@ export default function PaymentDetailWithoutInvoice() {
     scrollToPaymentInfo();
   };
 
-  // 支払引用追加の「引用」押下：支払回を1つ増やし（確認は挟まない）、
+  // 支払回数追加（引用）の「引用」押下：支払回を1つ増やし（確認は挟まない）、
   // 引用した明細を持つ新しい回を表示してペインを閉じる。
   const handleQuoteApply = (quotedRows: ExpenseRow[]) => {
     const nextRound = rounds.addRoundNow();
@@ -793,7 +798,7 @@ export default function PaymentDetailWithoutInvoice() {
     // 増えた回と支払情報が見えるよう、支払情報エリアの先頭を画面の上へ送る（Figma #70・UI/UX UX-155）
     scrollToPaymentInfo();
   };
-  // 支払引用追加ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
+  // 支払回数追加（引用）ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
   // 費用振替ペイン操作用（ペインタイトル右の「振替内容を反映」から呼ぶ）。
   const allocatePaneRef = useRef<AllocationPaneHandle>(null);
   // すべての右ペインを閉じるヘルパー関数
@@ -1203,10 +1208,7 @@ export default function PaymentDetailWithoutInvoice() {
                   </section>
 
                   {/* 追加口一覧（独立カード） */}
-                  <section
-                    className="mb-4"
-                    aria-labelledby="additional-entry-heading"
-                  >
+                  <section aria-labelledby="additional-entry-heading">
                     <h2 id="additional-entry-heading" className="sr-only">
                       追加口
                     </h2>
@@ -1287,12 +1289,12 @@ export default function PaymentDetailWithoutInvoice() {
           />
         </BottomPane>
 
-        {/* 下ペイン：支払引用追加 画面（支払回数右の「引用」ボタンから開く）。
+        {/* 下ペイン：支払回数追加（引用） 画面（支払回数右の「引用」ボタンから開く）。
             引用で追加した支払回へ引用する支払明細を選択する。 */}
         <BottomPane
           open={isQuoteSelectionPaneShown}
           onClose={() => setIsQuoteSelectionPaneShown(false)}
-          title="支払引用追加"
+          title="支払回数追加（引用）"
           // タイトルの右（固定ヘッダー内）へ検索条件
           //（対象年月 From-To・支払先）を配置する。
           // ヘッダーはスクロールしないため常に見える。
@@ -1487,24 +1489,20 @@ export default function PaymentDetailWithoutInvoice() {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* 支払無し：当月は支払が発生しない伝票にする。理由はコメント欄へ書く
-                  （→ 20260724_第23回_共通 決定事項8）。押下でステータスが
-                  未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。
-                  置き場所は操作ボタンの先頭（UI/UX UX-167） */}
-              <button
-                type="button"
-                onClick={() => setIsNoPayment((prev) => !prev)}
+              {/* 支払無し：当月は支払が発生しない伝票にする。置き場所は操作ボタンの先頭（UI/UX UX-167）。
+                  説明はマウスを乗せるとすぐ出る（NoPaymentButton） */}
+              <NoPaymentButton
+                isNoPayment={isNoPayment}
+                onToggle={() => {
+                  recordAction('noPayment');
+                  setIsNoPayment((prev) => !prev);
+                }}
                 disabled={!footerActions.noPayment}
-                className="btn-action-base btn-action-outline"
-                aria-label={isNoPayment ? '支払無しを解除' : '支払無しにする'}
-                title={NO_PAYMENT_TITLE.comment}
-              >
-                <Ban className="h-4 w-4" />
-                {isNoPayment ? '支払無しを解除' : '支払無し'}
-              </button>
+              />
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
+                onClick={() => recordAction('reject')}
                 disabled={!footerActions.sendBack}
               >
                 <Undo2 className="h-4 w-4" />
@@ -1513,6 +1511,7 @@ export default function PaymentDetailWithoutInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="承認"
+                onClick={() => recordAction('approve')}
                 disabled={!footerActions.approve}
               >
                 <Check className="h-4 w-4" />
@@ -1521,6 +1520,7 @@ export default function PaymentDetailWithoutInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="検印"
+                onClick={() => recordAction('seal')}
                 disabled={!footerActions.seal}
               >
                 <Stamp className="h-4 w-4" />
@@ -1529,6 +1529,7 @@ export default function PaymentDetailWithoutInvoice() {
               <button
                 className="btn-action-base btn-action-outline-blue"
                 aria-label="取戻し"
+                onClick={() => recordAction('withdraw')}
                 disabled={!footerActions.retrieve}
               >
                 <CornerUpLeft className="h-4 w-4" />
@@ -1537,7 +1538,10 @@ export default function PaymentDetailWithoutInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="申請"
-                onClick={handleSaveOrApply}
+                onClick={() => {
+                  handleSaveOrApply();
+                  recordAction('apply');
+                }}
                 disabled={!footerActions.apply}
               >
                 <Send className="h-4 w-4" />
@@ -1546,7 +1550,10 @@ export default function PaymentDetailWithoutInvoice() {
               <button
                 className="btn-action-base btn-action-blue"
                 aria-label="保存"
-                onClick={handleSaveOrApply}
+                onClick={() => {
+                  handleSaveOrApply();
+                  recordAction('save');
+                }}
                 disabled={!footerActions.save}
               >
                 <Save className="h-4 w-4" />
@@ -1625,6 +1632,7 @@ export default function PaymentDetailWithoutInvoice() {
           onChange: setCommentInput,
           disabled: !footerActions.comment,
         }}
+        log={commentLog}
       />
     </div>
   );

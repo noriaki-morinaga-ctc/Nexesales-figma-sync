@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { CheckCircleToggle } from '@/components/ui/check-circle-toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { NOTICE_TITLE_COLOR_CLASS } from '@/features/master/notice-admin/components/NoticeUi';
 import {
-  CARD_ACTION_BUTTON_CLASS,
+  CARD_ACTION_POSITION_CLASS,
   CARD_ITEM_CLASS,
   CARD_TRIGGER_CLASS,
   DETAIL_LABEL_CLASS,
@@ -58,10 +58,10 @@ export function TodoPanel({ todos, onComplete, onRevert }: TodoPanelProps) {
   const navigate = useAppNavigation();
   // 展開中のカード（同時に1件のみ）。Accordion の value（文字列）で保持する
   const [expandedId, setExpandedId] = useState<string>('');
-  // 一覧の枠。カードを開いたら、押したカードが画面の表示領域の最上部に来る位置まで、
-  // 枠の中と外側の表示領域をスクロールする
+  // 一覧の枠。カードを開いたら、開いたカードの下端が画面の表示領域から見切れるときだけ、下端が見える位置まで
+  // 枠の中と外側の表示領域をスクロールする。カードの上端が画面の表示領域の上へ隠れる位置まではスクロールしない
   const listRef = useRef<HTMLDivElement>(null);
-  useScrollOpenedCardIntoView(listRef, expandedId, 'screen-top');
+  useScrollOpenedCardIntoView(listRef, expandedId, 'screen-bottom');
   // 完了済のまとまり（「完了済 N件」）の開閉。開いたときは、開いた完了済の末尾を画面の表示領域の下端に合わせる。
   // 開いた完了済が画面より高いときは、見出しが画面の表示領域の最上部に残る位置までにする
   const [completedOpen, setCompletedOpen] = useState<string>('');
@@ -145,7 +145,7 @@ export function TodoPanel({ todos, onComplete, onRevert }: TodoPanelProps) {
                         </span>
                       )}
                       <span className="text-xs text-gray-500 whitespace-nowrap">
-                        掲載日: {formatPostDate(item.postedAt)}
+                        {formatPostDate(item.postedAt)}
                       </span>
                     </div>
                     <h3
@@ -163,16 +163,15 @@ export function TodoPanel({ todos, onComplete, onRevert }: TodoPanelProps) {
                 </AccordionTrigger>
 
                 {/* 開閉トリガー（button）の外側に置き、ボタンの入れ子を避ける。
-                    位置は上段の右端（シェブロンの左隣） */}
-                <button
-                  type="button"
-                  onClick={() => onComplete(item.id)}
-                  className={CARD_ACTION_BUTTON_CLASS}
-                  aria-label={`「${item.title}」を完了にする`}
-                >
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                  完了にする
-                </button>
+                    位置は上段の右端（シェブロンの左隣）。未完了のため、枠だけのチェックサークルを出す */}
+                <CheckCircleToggle
+                  checked={false}
+                  onToggle={() => onComplete(item.id)}
+                  tooltipOff="完了にする"
+                  tooltipOn="未完了に戻す"
+                  ariaLabel={`「${item.title}」を完了にする`}
+                  className={CARD_ACTION_POSITION_CLASS}
+                />
 
                 <AccordionContent className="px-3 pb-3">
                   <div className="pt-2 border-t border-blue-200/70 space-y-2.5">
@@ -240,16 +239,17 @@ export function TodoPanel({ todos, onComplete, onRevert }: TodoPanelProps) {
                   >
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-xs text-gray-500">
-                        掲載日: {formatPostDate(item.postedAt)}
+                        {formatPostDate(item.postedAt)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onRevert(item.id)}
-                        className="ml-auto px-2.5 py-1 rounded-full text-xs font-medium border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        aria-label={`「${item.title}」を未完了に戻す`}
-                      >
-                        未完了に戻す
-                      </button>
+                      {/* 完了済のため、塗ったチェックサークルを出す。押すと未完了に戻す */}
+                      <CheckCircleToggle
+                        checked
+                        onToggle={() => onRevert(item.id)}
+                        tooltipOff="完了にする"
+                        tooltipOn="未完了に戻す"
+                        ariaLabel={`「${item.title}」を未完了に戻す`}
+                        className="ml-auto -my-0.5"
+                      />
                     </div>
                     <h4 className="text-xs font-bold text-gray-500 truncate">
                       {item.title}

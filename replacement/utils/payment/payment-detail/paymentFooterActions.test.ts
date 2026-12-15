@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { paymentFooterActionStateOf } from './paymentFooterActions';
+import {
+  paymentFooterActionStateOf,
+  paymentStatusAfterAction,
+} from './paymentFooterActions';
 
 describe('paymentFooterActionStateOf（フッターのボタンの活性）', () => {
   it.each([
@@ -123,5 +126,22 @@ describe('paymentFooterActionStateOf（フッターのボタンの活性）', ()
     ],
   ])('%s', (status, expected) => {
     expect(paymentFooterActionStateOf(status)).toEqual(expected);
+  });
+});
+
+describe('paymentStatusAfterAction', () => {
+  it.each([
+    ['save', '承認差戻し', '承認差戻し'],
+    ['apply', '未申請', '承認待ち'],
+    ['apply', '検印差戻し', '検印待ち'],
+    ['withdraw', '承認待ち', '未申請'],
+    ['approve', '承認待ち', '検印待ち'],
+    ['reject', '承認待ち', '承認差戻し'],
+    ['reject', '検印待ち', '検印差戻し'],
+    ['seal', '検印待ち', '検印済'],
+    ['noPayment', '未申請', '支払無し'],
+    ['noPayment', '支払無し', '未申請'],
+  ] as const)('%s（%s）→ %s', (action, status, expected) => {
+    expect(paymentStatusAfterAction(action, status)).toBe(expected);
   });
 });

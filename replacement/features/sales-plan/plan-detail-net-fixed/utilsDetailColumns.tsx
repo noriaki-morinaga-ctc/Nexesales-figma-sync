@@ -19,6 +19,7 @@ import {
   withNegativeMark,
   withLegendHeader,
   copySourceLegendItems,
+  pinnedColSpanThrough,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -228,6 +229,9 @@ export const buildDetailColumnDefs = ({
   });
 
   const columnDefs: (ColDef | ColGroupDef)[] = [
+    // コード値・区分値の列（既定は非表示）は名称の列のすぐ前に置き、列選択でコード・名称の順に並べる
+    //（UI/UX分科会 20261210 追加回 決定事項20・UI/UX UX-236。PJルール：名称と別の列で保持）
+    codeColumns.metaBrandCode,
     // 凡例（左端の帯＝明細コピー・明細追加。この画面は参照ペイン無し）は帯を描く左端の列の見出しのツールチップで出す
     //（UI/UX分科会 第3回 決定15・UX-190）
     withLegendHeader<ColDef>(
@@ -242,12 +246,13 @@ export const buildDetailColumnDefs = ({
         }),
         filter: true,
         // 合計行は先頭の列（メタブランド・容器容量G・サマリ商品名・一般卸メッシュ）を結合して「合計」表示
-        colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
+        colSpan: pinnedColSpanThrough('wholesaleMesh'),
         headerTooltip:
           'メタブランド[自動表示]サマリ商品/一般卸メッシュに紐づくメタブランドを取得表示',
       },
       copySourceLegendItems({ showReference: false })
     ),
+    codeColumns.containerCapacityCode,
     {
       headerName: '容器容量G',
       field: 'containerCapacityG',
@@ -258,6 +263,7 @@ export const buildDetailColumnDefs = ({
       headerTooltip:
         '容器容量G[自動表示]サマリ商品/一般卸メッシュに紐づく容器容量Gを取得表示',
     },
+    codeColumns.summaryProductCode,
     {
       // 定番商品=グレー（一般卸メッシュを使用）、新商品/特殊/ギフト=黄（セレクトボックス）
       headerName: 'サマリ商品',
@@ -313,6 +319,7 @@ export const buildDetailColumnDefs = ({
         rowIdOf: linkedRowKeyOf(['plan', 'net', 'planPrice', 'price']),
       }),
     },
+    codeColumns.wholesaleMeshCode,
     {
       // 定番商品=黄（セレクトボックス）、新商品=白、特殊商品=グレー（不使用）、ギフト=白（自動表示）
       headerName: '一般卸メッシュ',
@@ -367,11 +374,6 @@ export const buildDetailColumnDefs = ({
         }
       },
     },
-    // コード値・区分値の列（PJルール：名称と別列で保持。既定は非表示で列メニューから表示できる）
-    codeColumns.metaBrandCode,
-    codeColumns.containerCapacityCode,
-    codeColumns.summaryProductCode,
-    codeColumns.wholesaleMeshCode,
     {
       // 終売区分：商品区分によらず全行を非活性（グレー）。
       // 中身はランダムなYYYY/MM（一部はデータなし＝ー表示）。
@@ -389,7 +391,7 @@ export const buildDetailColumnDefs = ({
             ? ''
             : endSaleDummy(params),
       // 合計行はスクロール列（終売区分～販売期間）を結合（表示は空欄）
-      colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
+      colSpan: pinnedColSpanThrough('period'),
       valueFormatter: withNegativeMark((params: any) =>
         params.node?.rowPinned ? '' : formatEmptyAsDash(params)
       ),

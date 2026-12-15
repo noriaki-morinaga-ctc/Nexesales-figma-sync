@@ -152,8 +152,6 @@ export function AggregationPane({
     { onGridReady: summaryFit.onGridReady }
   );
 
-  const unitLabel = displayUnit === 'thousand' ? '千円' : '円';
-
   // 管理項目別合計値の行データ。拡売費の管理区分マスタ（統合済み10件）を常に全行出し、
   // 最上行へ合計を付ける。計上のない区分は0円行として残す（→ 課題 No.1127）。
   const rowData: SummaryRow[] = useMemo(() => {
@@ -261,9 +259,10 @@ export function AggregationPane({
   }, [expenseRows, chargeFromRows, displayUnit]);
 
   const columnDefs: ColDef[] = useMemo(() => {
-    // 金額列：ヘッダーへ表示単位を付し、値は右寄せにする。
+    // 金額列：値は右寄せにする。列名に単位（(千円)・(円)）は付けない（単位は「表示単位」の切替で分かる。
+    // → UI/UX分科会 20261210 追加回 決定事項15・16、UI/UX UX-234）
     const amountCol = (headerName: string, field: string): ColDef => ({
-      headerName: `${headerName} (${unitLabel})`,
+      headerName,
       field,
       // 値は整形済みの文字列のため、数値へ変換して数値フィルタで絞り込む（→ 02 §7）
       ...GRID_NUMBER_TEXT_FILTER,
@@ -283,7 +282,7 @@ export function AggregationPane({
       amountCol('他部門から', 'chargeFrom'),
       amountCol('負担額合計', 'monthlyTotal'),
       {
-        headerName: '前年比 (％)',
+        headerName: '前年比',
         field: 'yearOverYear',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 88,
@@ -292,7 +291,7 @@ export function AggregationPane({
       amountCol('計画金額', 'planAmount'),
       amountCol('計画差', 'planDifference'),
       {
-        headerName: '計画差異 (％)',
+        headerName: '計画差異',
         field: 'planDifferenceRate',
         ...GRID_NUMBER_TEXT_FILTER,
         width: 104,
@@ -323,7 +322,7 @@ export function AggregationPane({
         // ※ 差異理由は表示用集計のため state へは保持しない（入力値はグリッド内に留まる）。
       },
     ];
-  }, [unitLabel]);
+  }, []);
 
   // 差異理由：値を変えたセルの強調（薄い黄＋オレンジ枠。元の値に戻したら解除 → 02 §7.2）。
   // 利用者が編集したセルだけが対象（計算し直したセルは対象外）。
@@ -359,7 +358,6 @@ export function AggregationPane({
       title={<span className={CARD_TITLE_CLASS}>支払情報サマリ</span>}
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       titleActions={
         // 表示の切替はタイトル行の左（→ 02 §6）。
         // 詳細／分割（IN）／振替（IN）：詳細＝管理項目別合計値、分割・振替＝他部門から分割・振替を受けた経費明細

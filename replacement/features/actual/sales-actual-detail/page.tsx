@@ -1426,7 +1426,6 @@ export default function SalesActualDetail() {
           title="基本情報"
           open={isOpen}
           onOpenChange={setIsOpen}
-          className="mb-6"
         >
           {/* 項目構成は従来どおり。表示体裁は販売計画(自販機)の基本情報へ統一し、
               等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃える。
@@ -1518,8 +1517,8 @@ export default function SalesActualDetail() {
           </div>
         </CollapsibleCard>
 
-        {/* 販売実績を配置 */}
-        <div className="flex flex-col gap-4">
+        {/* 販売実績を配置（カードの間はカードの mb-3 だけ → UX-229） */}
+        <div className="flex flex-col">
           {/* 販売実績一覧セクション */}
           <CollapsibleCard
             title="販売実績"

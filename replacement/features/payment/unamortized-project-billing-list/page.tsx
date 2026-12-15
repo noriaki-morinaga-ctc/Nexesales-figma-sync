@@ -1,4 +1,4 @@
-import { Save, Send, Check, X, CornerUpLeft, Undo2 } from 'lucide-react';
+import { Save, X } from 'lucide-react';
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import {
@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import {
   BASIC_INFO_BODY_CLASS,
   CARD_CLASS,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
+  CARD_HEADER_CLASS,
+  CARD_TITLE_CLASS,
   DISPLAY_VALUE_CLASS,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
@@ -34,21 +37,13 @@ import {
   useChangedCells,
   withComparableCellValues,
   withNegativeMark,
+  withRequiredHeader,
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { BillingListFooter } from './components/BillingListFooter';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
+import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
-
-// AG Gridヘッダー用：必須列はヘッダー名の末尾に赤字の「※」（RequiredBadge）を付ける（UI/UX分科会 第3回 決定23・UX-197）。
-// 全ヘッダーで書式を統一する（左寄せ・折り返し表示で文字が見切れないようにする）。
-const RequiredHeader = (props: { displayName: string; required?: boolean }) => (
-  // 規約例外（2行ラベル）：折り返す見出しを行高に収めるため、行間を leading-tight とする
-  <span className="flex w-full items-center justify-start gap-0.5 whitespace-normal break-words py-1.5 text-left leading-tight font-bold">
-    {props.displayName}
-    {props.required && <RequiredBadge position="after" />}
-  </span>
-);
 
 // 行ID（AG Grid 公式 getRowId）。ロケ契約料一覧・借方／貸方 明細の各行が持つ id を使う
 // （表示項目はいずれも編集可で行の識別に使えないため、行データ側で id を振る）。
@@ -123,8 +118,13 @@ const JOURNAL_COLUMNS: {
 
 export default function UnamortizedProjectBillingList() {
   const [isOpen, setIsOpen] = useState(true);
-  // フッターのコメント入力値（自販機販売計画表のフッターに準拠）
-  const [commentInput, setCommentInput] = useState('');
+  // コメントの入力欄の値と、今回入力したコメント（フッターの操作で操作名とその後のステータスを付けて履歴に入れる。UX-238）
+  const {
+    commentInput,
+    setCommentInput,
+    log: commentLog,
+    recordAction: handleFooterAction,
+  } = usePaymentCommentLog({ userName: CURRENT_USER_NAME, items: [] });
   // コメントの右ペイン（入力欄だけ。この一覧には履歴が無い → UI/UX UX-167）
   const [isCommentPaneShown, setIsCommentPaneShown] = useState(false);
   const [isSalesPlanOpen, setIsSalesPlanOpen] = useState(true);
@@ -237,20 +237,17 @@ export default function UnamortizedProjectBillingList() {
       },
     ];
     return columns.map((col) => {
+      // 必須の列は見出しの末尾に赤字の「※」（共通の withRequiredHeader。見出しの部品は差し替えない → 決定23・UX-197／見出しの高さはほかの表と同じ → UX-229）
       // 金額・日付は右寄せ、それ以外のテキスト列は左寄せ（標準準拠）。
       const isAmount = col.field === 'locationContractAmount';
       const isDate = col.field === 'collectionScheduledDate';
       const isRight = isAmount || isDate;
-      return {
+      const def: ColDef = {
         headerName: col.headerName,
         field: col.field,
         minWidth: 96,
         flex: 1,
         editable: true,
-        headerComponent: RequiredHeader,
-        headerComponentParams: {
-          required: col.required,
-        },
         cellClass: isRight ? 'cell-right' : 'cell-left',
         // 金額はカンマ区切り、日付は yyyy/MM/dd 表示に整形する。
         ...(isAmount
@@ -258,6 +255,7 @@ export default function UnamortizedProjectBillingList() {
           : {}),
         ...(isDate ? { valueFormatter: withNegativeMark(formatDateCell) } : {}),
       };
+      return col.required ? withRequiredHeader(def) : def;
     });
   }, []);
 
@@ -354,18 +352,15 @@ export default function UnamortizedProjectBillingList() {
   // required:true の列はヘッダーに必須マーク（赤いアスタリスク）を表示する。
   const journalColumnDefs = useMemo<ColDef[]>(() => {
     return JOURNAL_COLUMNS.map((col) => {
+      // 必須の列は見出しの末尾に赤字の「※」（共通の withRequiredHeader → 決定23・UX-197・UX-229）
       // 金額・数量・単価・日付は右寄せ、それ以外のテキスト列は左寄せ（標準準拠）。
       const isRight = col.numeric === true || col.date === true;
-      return {
+      const def: ColDef = {
         headerName: col.headerName,
         field: col.field,
         minWidth: 96,
         flex: 1,
         editable: true,
-        headerComponent: RequiredHeader,
-        headerComponentParams: {
-          required: col.required,
-        },
         cellClass: isRight ? 'cell-right' : 'cell-left',
         // 金額・数量・単価はカンマ区切り、日付は yyyy/MM/dd 表示に整形する。
         ...(col.numeric
@@ -375,6 +370,7 @@ export default function UnamortizedProjectBillingList() {
           ? { valueFormatter: withNegativeMark(formatDateCell) }
           : {}),
       };
+      return col.required ? withRequiredHeader(def) : def;
     });
   }, []);
 
@@ -606,13 +602,14 @@ export default function UnamortizedProjectBillingList() {
             <div className="grid grid-cols-2 gap-6 mb-6">
               {/* 借方カード（左） */}
               <div className={`${CARD_CLASS} overflow-hidden`}>
-                <div className="card-header-accent bg-white px-3 pt-2 pb-4 flex items-center justify-between">
-                  <span className="text-gray-900 font-bold text-lg">借方</span>
+                {/* 見出しの行は全画面共通（高さ 3rem・タイトルは CARD_TITLE_CLASS → UX-229） */}
+                <div className={`${CARD_HEADER_CLASS} justify-between`}>
+                  <span className={CARD_TITLE_CLASS}>借方</span>
                   {/* 選んだ行への操作（明細更新）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
                   <Button
                     variant="outline"
                     disabled={debitSelectedIndex === null}
-                    className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
+                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
                     onClick={() => handleUpdateDetail('debit')}
                   >
                     明細更新
@@ -675,13 +672,14 @@ export default function UnamortizedProjectBillingList() {
 
               {/* 貸方カード（右） */}
               <div className={`${CARD_CLASS} overflow-hidden`}>
-                <div className="card-header-accent bg-white px-3 pt-2 pb-4 flex items-center justify-between">
-                  <span className="text-gray-900 font-bold text-lg">貸方</span>
+                {/* 見出しの行は全画面共通（高さ 3rem・タイトルは CARD_TITLE_CLASS → UX-229） */}
+                <div className={`${CARD_HEADER_CLASS} justify-between`}>
+                  <span className={CARD_TITLE_CLASS}>貸方</span>
                   {/* 選んだ行への操作（明細更新）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
                   <Button
                     variant="outline"
                     disabled={creditSelectedIndex === null}
-                    className="border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg"
+                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
                     onClick={() => handleUpdateDetail('credit')}
                   >
                     明細更新
@@ -749,66 +747,13 @@ export default function UnamortizedProjectBillingList() {
       {/* コンテンツとフッターの間の余白を吸収し、フッターをウィンドウ底部へ押し下げるスペーサー */}
       <div className="flex-1" aria-hidden="true" />
 
-      {/* 固定フッター（計画詳細画面に準拠：高さ h-9 の btn-action-base。ルートで min-w-[75rem] 済みのため mt-4/min-w は付けない） */}
-      <div
-        data-screen-footer
-        className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
-      >
-        <div className="flex flex-wrap gap-3 justify-between">
-          <div className="flex flex-wrap gap-3">
-            <button
-              className="btn-action-base btn-action-outline"
-              aria-label="戻る"
-            >
-              <X className="h-4 w-4" />
-              戻る
-            </button>
-            {/* コメント：入力欄の右ペインを開く（UI/UX UX-167） */}
-            <FooterCommentButton
-              hasDraft={commentInput.trim() !== ''}
-              isOpen={isCommentPaneShown}
-              onClick={() => setIsCommentPaneShown((prev) => !prev)}
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-            <button
-              className="btn-action-base btn-action-red"
-              aria-label="差戻し"
-            >
-              <Undo2 className="h-4 w-4" />
-              差戻し
-            </button>
-            <button
-              className="btn-action-base btn-action-green"
-              aria-label="承認"
-            >
-              <Check className="h-4 w-4" />
-              承認
-            </button>
-            <button
-              className="btn-action-base btn-action-outline-blue"
-              aria-label="取戻し"
-            >
-              <CornerUpLeft className="h-4 w-4" />
-              取戻し
-            </button>
-            <button
-              className="btn-action-base btn-action-green"
-              aria-label="申請"
-            >
-              <Send className="h-4 w-4" />
-              申請
-            </button>
-            <button
-              className="btn-action-base btn-action-blue"
-              aria-label="保存"
-            >
-              <Save className="h-4 w-4" />
-              保存
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* 固定フッター（戻る・コメント・差戻し〜保存） */}
+      <BillingListFooter
+        commentInput={commentInput}
+        isCommentPaneShown={isCommentPaneShown}
+        onToggleComment={() => setIsCommentPaneShown((prev) => !prev)}
+        onAction={handleFooterAction}
+      />
 
       {/* 明細追加ペイン（借方／貸方の「明細追加」押下で表示）。
           一時保存で最初に押した側の表へ入力内容を保存し、戻るで入力を取り消して閉じる。 */}
@@ -887,6 +832,7 @@ export default function UnamortizedProjectBillingList() {
           value: commentInput,
           onChange: setCommentInput,
         }}
+        log={commentLog}
       />
     </div>
   );

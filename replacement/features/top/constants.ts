@@ -30,14 +30,9 @@ export const CARD_TRIGGER_CLASS =
 // 展開部の小見出し（本文・遷移先）
 export const DETAIL_LABEL_CLASS = 'text-xs text-gray-500 mb-0.5';
 
-// カードの右上に常に置く操作ボタン（ToDo の「完了にする」・お知らせの「既読にする」）。
+// カードの右上に常に置くチェックサークル（ToDo の完了・お知らせの既読）の置き場所。
 // 開閉トリガーの外側に置き、上段の右端（シェブロンの左隣）に重ねる
-const CARD_ACTION_BASE_CLASS =
-  'absolute top-2.5 right-9 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors';
-export const CARD_ACTION_BUTTON_CLASS = `${CARD_ACTION_BASE_CLASS} border-green-600 bg-white text-green-700 hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-blue-500`;
-
-// 操作済み（お知らせの「既読」）の表示。灰色で、押すと元に戻す（お知らせは未読に戻す）
-export const CARD_ACTION_DONE_CLASS = `${CARD_ACTION_BASE_CLASS} border-gray-300 bg-gray-100 text-gray-500 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500`;
+export const CARD_ACTION_POSITION_CLASS = 'absolute top-1.5 right-9';
 
 // 0 件のときの文言（画面設計標準の文言。EV-03・EV-04 の例外処理）
 export const EMPTY_MESSAGE = '該当するデータがありません。';

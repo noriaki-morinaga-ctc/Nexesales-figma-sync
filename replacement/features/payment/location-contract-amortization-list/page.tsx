@@ -5,7 +5,6 @@ import {
   Clock,
   Undo2,
   CheckCircle,
-  Search,
   Check,
   Stamp,
   Send,
@@ -68,6 +67,7 @@ import {
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 検索条件の初期値（クリアボタンで戻す値）
 const INITIAL_ACCRUAL_DATE_START = '2026/01/01';
@@ -1346,12 +1346,7 @@ export default function LocationContractAmortizationList() {
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
             className="shrink-0"
             // クリアボタンはヘッダーバーに置き、専用の行を使わない（計画一覧と同一体裁）

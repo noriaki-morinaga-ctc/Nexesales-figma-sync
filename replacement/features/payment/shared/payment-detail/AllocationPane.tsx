@@ -84,6 +84,7 @@ import {
   codeNameColumns,
 } from '@/components/grid';
 import {
+  CARD_HEADER_CLASS,
   CARD_TITLE_CLASS,
   FORM_LABEL_CLASS,
   BUTTON_STYLES,
@@ -1073,7 +1074,7 @@ export const AllocationPane = forwardRef<
         className={`${CARD_CLASS} mb-3 flex min-h-44 shrink-0 grow flex-col overflow-hidden`}
       >
         {/* ヘッダ（追加口ヘッダと同テーマの card-header-accent のタイトルバー）。振替先追加は表のすぐ上の行の右（→ 02 §6・UX-135） */}
-        <div className="card-header-accent flex shrink-0 items-center justify-between bg-white px-3 py-2 text-left text-gray-900">
+        <div className={`${CARD_HEADER_CLASS} justify-between text-left`}>
           <span className={CARD_TITLE_CLASS}>振替先明細</span>
         </div>
         {/* 合計エリア（一覧の上・常時表示・自動計算／整合チェック）。

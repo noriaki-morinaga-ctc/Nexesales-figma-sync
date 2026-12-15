@@ -124,6 +124,13 @@ export const CARD_CLASS =
   'bg-white rounded-lg border border-card-border shadow-card';
 // カード／セクションタイトル：1rem(16px) 太字 紺（brand-navy-900。UX-031）
 export const CARD_TITLE_CLASS = 'text-base font-bold text-brand-navy-900';
+// カードの見出しの行（タイトルの行）：白地・金の下線（card-header-accent）・高さ 3rem に固定・左右 0.75rem。
+// 中のボタンや件数表示の有無にかかわらず、全画面のカードで見出しの行の高さをそろえる（UI/UX UX-229 → 02 §11）。
+// 見出しの行に置くボタンは高さ 2rem（btn-toolbar-outline、または CARD_HEADER_BUTTON_HEIGHT_CLASS を足す）
+export const CARD_HEADER_CLASS =
+  'card-header-accent bg-white flex h-12 shrink-0 items-center px-3';
+// カードの見出しの行に置くボタンの高さ（2rem。btn-toolbar-outline と同じ）。btn-toolbar-outline 以外の書き方のボタンに足す（UX-229）
+export const CARD_HEADER_BUTTON_HEIGHT_CLASS = 'h-8';
 
 // 下ペイン（BottomPane）が開いている間、ペインの高さ（rem）を入れる CSS 変数の名前（<html> に付ける）。
 // 画面の縦幅に合わせる親画面のグリッドは、この分だけ低くして、下ペインの上に収める（→ 02 BottomPane・viewportGridHeight）。

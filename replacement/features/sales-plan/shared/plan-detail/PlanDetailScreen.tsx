@@ -62,6 +62,7 @@ import {
   usePlanReferencePeriod,
 } from '@/features/sales-plan/shared/plan-detail/PlanReferenceTable';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
+import { usePlanCommentLog } from './usePlanCommentLog';
 import { EMPTY_EXPENSE_FORM } from '@/constants/nonProductExpenseForm';
 import { type ExpenseFormValues } from '@/types/nonProductExpense';
 import type { DetailFormValues, ProductData } from '@/types/salesPlanWholesale';
@@ -158,6 +159,13 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
     });
   // フッターのコメント入力（差戻し理由など）
   const [commentInput, setCommentInput] = useState('');
+  // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, handleActionWithToast } = usePlanCommentLog({
+    items: planData.commentHistory,
+    commentInput,
+    setCommentInput,
+    userName: currentUserName,
+  });
   const [isFixedMarginPaneShown, setIsFixedMarginPaneShown] = useState(false);
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
@@ -645,7 +653,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               {/* 販売計画(集計)エリア。表示単位・集計対象設定などは表示の切替のため、入力として数えない */}
               <section
                 aria-labelledby="aggregation-heading"
-                className="mb-6"
                 {...activity.ignoreHandlers}
               >
                 <h2 id="aggregation-heading" className="sr-only">
@@ -678,7 +685,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                     （タイトルの幅を PLAN_CARD_TITLE_CLASS でそろえる。決定7・決定9・UX-134） */}
                 <CollapsibleCard
                   title="販売計画"
-                  className="mb-4"
                   titleClassName={PLAN_CARD_TITLE_CLASS}
                   titleActions={
                     canViewActualCost() ? (
@@ -810,7 +816,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
-                onClick={() => toast.success('差し戻しました。')}
+                onClick={() => handleActionWithToast('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -818,7 +824,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => toast.success('承認しました。')}
+                onClick={() => handleActionWithToast('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -826,7 +832,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => toast.success('計画を取り戻しました。')}
+                onClick={() => handleActionWithToast('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -834,7 +840,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => toast.success('計画承認申請を送信しました。')}
+                onClick={() => handleActionWithToast('apply')}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -854,7 +860,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   expenseGridRef.current?.clearSavedMarks?.();
                   // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
                   activity.reset();
-                  toast.success('販売計画を保存しました。');
+                  handleActionWithToast('save');
                   if (saveNotice) toast.warning(saveNotice);
                 }}
               >
@@ -1418,6 +1424,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
           value: commentInput,
           onChange: setCommentInput,
         }}
+        log={commentLog}
       />
 
       {/* 右ペイン：年契基本分・センターフィ率・取組強化マージン率（共通コンポーネント）

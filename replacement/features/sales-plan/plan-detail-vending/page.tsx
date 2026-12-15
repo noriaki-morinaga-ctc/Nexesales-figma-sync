@@ -53,6 +53,7 @@ import {
   createExpensePlanInitialRows,
 } from '@/mocks/sales-plan/plan-detail-vending/expense';
 import { createCommentHistory } from '@/mocks/sales-plan/plan-detail-vending/commentHistory';
+import { usePlanCommentLog } from '@/features/sales-plan/shared/plan-detail/usePlanCommentLog';
 import {
   EXPENSE_RECALC_ROW_ORDER,
   EXPENSE_CROSS_GRID_REF_MAP,
@@ -80,7 +81,12 @@ import {
   parseFormulaReferences,
 } from './utils';
 import { buildSalesPlanColumnDefs } from './utilsSalesPlanColumns';
-import { buildExpensePlanColumnDefs } from './utilsExpensePlanColumns';
+import {
+  buildExpensePlanColumnDefs,
+  expenseNodeAt,
+  expenseRowNo,
+  isExpenseUnitRow,
+} from './utilsExpensePlanColumns';
 import { ScreenLinkButton } from '@/components/shared/common/ScreenLinkButton';
 import { FormulaGuideToggle } from '@/components/shared/common/FormulaGuideToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
@@ -176,10 +182,12 @@ const gridOverrideStyles = (prefix: string) => `
      ※ AG Grid が固定行へ付与するクラスは ag-row-pinned。ag-row-pinned-top は
         存在せず、指定が効かないため使わない。
      ※ 行の背景はセル側（下の .ag-floating-top .ag-cell）が入力できないセルのグレーで
-        塗り潰すため指定しない（実績登録の同じ行と指定を揃える）。 */
-  .${prefix} .ag-row-pinned { font-weight: bold; border-bottom: 0.125rem solid var(--grid-pinned-row-border); }
+        塗り潰すため指定しない（実績登録の同じ行と指定を揃える）。
+     ※ 経費計画は単位の行の下に経費金額合計も固定する（UX-235）。単位の行の指定は固定の段の1行目（row-index=t-0）
+        だけに付け、経費金額合計は合計の行の見た目（totalCellStyle）のままにする。 */
+  .${prefix} .ag-row-pinned[row-index=t-0] { font-weight: bold; border-bottom: 0.125rem solid var(--grid-pinned-row-border); }
   /* 単位の行（固定上段）は入力できないので、入力できないセルと同じグレー（GRID_COLORS.readonly。UX-127 → 02 §7「単位の行」）。 */
-  .${prefix} .ag-floating-top .ag-cell { background-color: var(--grid-readonly) !important; font-weight: 600; }
+  .${prefix} .ag-floating-top .ag-row[row-index=t-0] .ag-cell { background-color: var(--grid-readonly) !important; font-weight: 600; }
   /* ヘッダーテキストの折り返しを有効化 */
   .${prefix} .ag-header-cell-text { white-space: normal !important; line-height: 1.3 !important; word-break: break-word !important; }
   .${prefix} .ag-header-group-cell-label { white-space: normal !important; line-height: 1.3 !important; word-break: break-word !important; }
@@ -322,6 +330,15 @@ export default function PlanDetailVending() {
   // コメント履歴ペインのモックデータ（販売計画の流れ：未申請 → 承認待ち → 差戻し → 承認待ち → 承認済み → 確定）。
   // actionType は行った操作、status はその操作の後の計画ステータス。共通部品 CommentHistoryPane で表示する（UI/UX UX-075）。
   const [commentHistory] = useState(createCommentHistory);
+  // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, recordAction: handlePlanAction } = usePlanCommentLog(
+    {
+      userName: CURRENT_USER_NAME,
+      items: commentHistory,
+      commentInput,
+      setCommentInput,
+    }
+  );
   const isDiffModeRef = useRef(false);
 
   // 値を変えたセルの強調（薄い黄＋オレンジ枠。元の値に戻したら解除 → 02 §7.2）。グリッドごとに1つ。
@@ -647,7 +664,7 @@ export default function PlanDetailVending() {
     // valueGetter は生データと販売計画から計算済み値を直接算出するため計算結果自体は
     // 順序非依存だが、依存元→依存先の順で確定させるため EXPENSE_RECALC_ROW_ORDER に従う。
     EXPENSE_RECALC_ROW_ORDER.forEach((idx) => {
-      const node = api.getDisplayedRowAtIndex(idx);
+      const node = expenseNodeAt(api, idx);
       if (node) api.refreshCells({ rowNodes: [node], force: true });
     });
 
@@ -658,7 +675,7 @@ export default function PlanDetailVending() {
     expensePlanDataRef.current.forEach((row: any, idx: number) => {
       // 空の親行はスキップ。ただし条件口（showAsValue）は値を持つのでキャッシュする
       if (row?.isParent && !row?.showAsValue) return;
-      const node = api.getDisplayedRowAtIndex(idx);
+      const node = expenseNodeAt(api, idx);
       if (!node) return;
       const raw = api.getCellValue({
         rowNode: node,
@@ -705,7 +722,7 @@ export default function PlanDetailVending() {
   // 経費計画セルクリック時のハンドラー
   const onExpenseCellClicked = (params: any) => {
     const field = params.colDef?.field;
-    const rowIndex = params.node?.rowIndex ?? -1;
+    const rowIndex = expenseRowNo(params.node);
     const formulaField = field + '_formula';
 
     // 数式ガイドOFF時：何もせず終了
@@ -728,9 +745,9 @@ export default function PlanDetailVending() {
     setHeaderDependentHighlights(new Set());
     setHeaderRefHighlights(new Set());
 
-    // クリックした起点セルを青で強調（固定上段は対象外）
+    // クリックした起点セルを青で強調（固定上段の単位の行は対象外）
     setClickedCell(
-      !params.node?.rowPinned && field
+      !isExpenseUnitRow(params.node) && field
         ? { grid: 'expense', cellKey: `${rowIndex}-${field}` }
         : null
     );
@@ -754,7 +771,7 @@ export default function PlanDetailVending() {
     ];
     // 固定上段（単位の行）は起点セルから除外する
     const isTriggerCell =
-      !params.node?.rowPinned &&
+      !isExpenseUnitRow(params.node) &&
       // オペ金銭口/オペ条件口(手出票)(=5)・ロケ運転費率(=8) は入力値のため起点に含める。
       // 帳合料(=4) の計画金額は帳合料率から算出する値のため起点から除外する
       // （起点は率のセル）。
@@ -1333,6 +1350,18 @@ export default function PlanDetailVending() {
     []
   );
 
+  // 経費計画の表に渡す行。経費金額合計（0行目）は単位の行の下に固定し、スクロールしても残す
+  //（公式の pinnedTopRowData。→ UI/UX分科会 20261210 追加回 決定事項14・UI/UX UX-235）。
+  // 行の番号の読み替えは utilsExpensePlanColumns の expenseRowNo／expenseNodeAt
+  const expensePinnedTopRows = useMemo(
+    () => [...expenseUnitRowData, expensePlanData[0]],
+    [expenseUnitRowData, expensePlanData]
+  );
+  const expenseBodyRows = useMemo(
+    () => expensePlanData.slice(1),
+    [expensePlanData]
+  );
+
   // セルの編集可否を判定する関数
   const isCellEditable = (rowIndex: number, field: string) => {
     if (isDiffModeRef.current) return false; // 差分表示中は全セル編集不可
@@ -1367,12 +1396,12 @@ export default function PlanDetailVending() {
   // 経費計画のセルスタイルを取得する関数
   // 寄せは defaultColDef の cellClass（cell-right／上段固定行は cell-center）で指定する（→ 02 §6 セルの寄せ）
   const getExpenseCellStyle = (params: any) => {
-    if (params.node?.rowPinned === 'top') {
+    if (isExpenseUnitRow(params.node)) {
       return {
         backgroundColor: GRID_COLORS.readonly,
       };
     }
-    const rowIndex = params.node?.rowIndex ?? -1;
+    const rowIndex = expenseRowNo(params.node);
     const field = params.colDef?.field;
     const isEditable = isExpenseCellEditable(rowIndex, field);
 
@@ -1648,16 +1677,16 @@ export default function PlanDetailVending() {
       valueParser: revertNonNumericValueParser,
       // 数値の列は右寄せ、上段に固定した単位の行は中央（ラベルの列は列ごとに上書き → 02 §6 セルの寄せ）
       cellClass: (params: any) =>
-        params.node?.rowPinned === 'top' ? 'cell-center' : 'cell-right',
+        isExpenseUnitRow(params.node) ? 'cell-center' : 'cell-right',
       cellClassRules: CELL_CLASS_RULES,
       cellRenderer: (params: any) => {
-        if (params.node?.rowPinned) {
+        if (isExpenseUnitRow(params.node)) {
           return (
             params.valueFormatted ??
             (params.value != null ? String(params.value) : '')
           );
         }
-        const rowIndex: number = params.node?.rowIndex ?? -1;
+        const rowIndex: number = expenseRowNo(params.node);
         const field: string = params.colDef?.field ?? '';
 
         // 親行は空表示（ただし showAsValue 行=条件口は値を表示）
@@ -1676,8 +1705,8 @@ export default function PlanDetailVending() {
               const cell1 = expenseExcelRefToCellId(refs[0]);
               const cell2 = expenseExcelRefToCellId(refs[1]);
               if (cell1 && cell2) {
-                const row1 = params.api.getDisplayedRowAtIndex(cell1.rowIndex);
-                const row2 = params.api.getDisplayedRowAtIndex(cell2.rowIndex);
+                const row1 = expenseNodeAt(params.api, cell1.rowIndex);
+                const row2 = expenseNodeAt(params.api, cell2.rowIndex);
                 if (row1 && row2) {
                   // cellRenderer 内で api.getValue を呼ぶと無限ループになるため、
                   // 計画金額は catPlan キャッシュ、実績列(前月/予算/前年同月)は
@@ -1697,9 +1726,7 @@ export default function PlanDetailVending() {
                     if (ACTUAL.has(cell.colId)) {
                       return computeExpenseActual(cell.rowIndex, cell.colId);
                     }
-                    const rowNode = params.api.getDisplayedRowAtIndex(
-                      cell.rowIndex
-                    );
+                    const rowNode = expenseNodeAt(params.api, cell.rowIndex);
                     return (
                       parseFloat(
                         String(rowNode?.data?.[cell.colId] ?? '0').replace(
@@ -1854,9 +1881,7 @@ export default function PlanDetailVending() {
     // 率は百分率の数（'21%'・19 など）で持つため、いつも 100 で割る
     const rateOf = (v: any, def: string) => num(v ?? def) / 100;
     const getData = (idx: number) =>
-      api?.getDisplayedRowAtIndex(idx)?.data ??
-      expensePlanDataRef.current[idx] ??
-      {};
+      expenseNodeAt(api, idx)?.data ?? expensePlanDataRef.current[idx] ?? {};
     const sales = computeSalesPlanCol1(salesPlanDataRef.current);
     // 条件口（オペ条件口=3, 帳合料=4, オペ金銭口=5）
     const opeJoken = Math.round(sales * rateOf(getData(3).exp_col16, '21%'));
@@ -2019,9 +2044,9 @@ export default function PlanDetailVending() {
       expensePlanColumnDefs,
       (params: any) => {
         const field = params.colDef?.field;
-        if (!field || params.node?.rowPinned) return null;
+        if (!field || isExpenseUnitRow(params.node)) return null;
         return expenseFormulaDesc(
-          params.node?.rowIndex ?? -1,
+          expenseRowNo(params.node),
           field,
           params.data
         );
@@ -2069,8 +2094,8 @@ export default function PlanDetailVending() {
         {/* 販売計画(集計)：自販機専用版（a3ec0f8時点の集計コンポーネントを固定） */}
         <AggregationPane />
 
-        {/* 販売計画と経費計画を配置 */}
-        <div className="flex flex-col gap-4">
+        {/* 販売計画と経費計画を配置（カードの間はカードの mb-3 だけ → UX-229） */}
+        <div className="flex flex-col">
           {/* 販売計画セクション */}
           <CollapsibleCard
             title="販売計画"
@@ -2417,14 +2442,16 @@ export default function PlanDetailVending() {
                   // ダブルクリック／F2／直接入力で開始（標準準拠。Enterは移動のみ）。
                   {...GRID_BASE_PROPS}
                   ref={expenseGridRef}
-                  rowData={expensePlanData}
+                  rowData={expenseBodyRows}
                   context={expensePlanGridContext}
                   onCellValueChanged={handleExpensePlanCellValueChanged}
                   columnDefs={expensePlanColumnDefsWithTooltips}
                   defaultColDef={expensePlanDefaultColDef}
                   // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
                   columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
-                  pinnedTopRowData={expenseUnitRowData}
+                  // 規約例外（フィルタなし）：列フィルタを出さない表（defaultColDef の filter: false）のため、
+                  // 合計（経費金額合計）を表示中の行だけで計算し直す場面がない（→ 02 §8「合計の固定行」）
+                  pinnedTopRowData={expensePinnedTopRows}
                   getRowId={getPlanRowId}
                   // 列は見出しをドラッグして入れ替えられる（計画・支払の明細で同じ → 02 §7「列の入れ替え」・UX-086）
                   stopEditingWhenCellsLoseFocus={true}
@@ -2482,6 +2509,7 @@ export default function PlanDetailVending() {
         onOpenHistory={() => setIsCommentPanelOpen((v) => !v)}
         isHistoryOpen={isCommentPanelOpen}
         onBack={() => setIsBackConfirmShown(true)}
+        onAction={handlePlanAction}
       />
 
       {/* コメント履歴右ペイン（共通部品 CommentHistoryPane。手売りの計画詳細・支払詳細と同じ形 → 02 §6） */}
@@ -2495,6 +2523,7 @@ export default function PlanDetailVending() {
           value: commentInput,
           onChange: setCommentInput,
         }}
+        log={commentLog}
       />
 
       {/* 戻る（画面移動）の確認: 入力中データの破棄を確認する */}

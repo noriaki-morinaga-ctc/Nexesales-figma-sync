@@ -35,6 +35,7 @@ import {
   withHeaderTooltips,
   withSpanSafeHeaderHeight,
   useRevealNewRows,
+  useFilteredRowNos,
   useChangedCells,
   useLinkedCellUndo,
   GRID_MONTH_TEXT_FILTER,
@@ -506,10 +507,23 @@ export const NonProductExpensePane = forwardRef<
       ? totalCellStyle()
       : { backgroundColor: GRID_COLORS.readonly };
 
-  // 合計行を計算（拡売費の計画金額・前年実績を集計）
+  // コピーで増えた行を見つけやすくする（行全体をフラッシュし可視域へ送る）。
+  // 行追加は state 更新のため、追加直後はまだグリッドに行が無い。コピー処理で
+  // markRows へ行を記録し、onRowDataUpdated（＝行が反映された後）で強調する。
+  const reveal = useRevealNewRows({ focusColumn: 'metaBrand' });
+  // 列フィルタを通過した行の no。合計行を表示中の行だけで計算し直す（手売りの拡売費計画と同じ。→ 02 §8「合計の固定行」）
+  const filtered = useFilteredRowNos(reveal.onRowDataUpdated);
+  const { filteredRowNos } = filtered;
+
+  // 合計行を計算（拡売費の計画金額・前年実績を集計。列フィルタ中は表示中の行だけ）
   const totalRow = useMemo(() => {
+    const visibleRows = filteredRowNos
+      ? expenseRows.filter(
+          (row) => row.no !== undefined && filteredRowNos.has(row.no)
+        )
+      : expenseRows;
     const sum = (f: keyof NonProductExpenseData) =>
-      expenseRows.reduce((s, item) => s + (Number(item[f]) || 0), 0);
+      visibleRows.reduce((s, item) => s + (Number(item[f]) || 0), 0);
     const total: NonProductExpenseData = {
       isTotal: true,
       metaBrand: '合計',
@@ -527,7 +541,11 @@ export const NonProductExpensePane = forwardRef<
       exp1Creator: '',
     };
     return total;
-  }, [expenseRows]);
+  }, [expenseRows, filteredRowNos]);
+
+  // 合計行は表の一番上に固定し、スクロール・並べ替え・フィルタの対象にしない（公式の pinnedTopRowData。
+  // 手売り・自販機共通で、表の中に合計行がある表は合計行を固定する → UI/UX分科会 20261210 追加回 決定事項14・UI/UX UX-235）
+  const pinnedTopRows = useMemo(() => [totalRow], [totalRow]);
 
   // 行の構造シグネチャ（行ID＋並び順＋左端の帯）。セル値の編集では変わらない（→ 02 §7.1）
   const rowStructureSignature = useMemo(
@@ -535,24 +553,14 @@ export const NonProductExpensePane = forwardRef<
     [expenseRows]
   );
 
-  // グリッドに渡す行データ（先頭に合計行）。rowData の参照差し替えは AG Grid の Undo 履歴を
+  // グリッドに渡す行データ（合計行は固定の段のため含めない）。rowData の参照差し替えは AG Grid の Undo 履歴を
   // クリアするため、行の追加・削除・並び替え・帯の変更・親ペインからの行更新でのみ作り直す。
   // セル編集では AG Grid が node.data を直接更新済みのため、参照を維持して Undo を効かせる。
-  const dataWithTotal = useMemo(
-    () => [totalRow, ...expenseRows],
+  const gridRows = useMemo(
+    () => expenseRows,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 構造変化時のみ再構築（→ 02 §7.1）
     [rowStructureSignature, gridRebuildToken]
   );
-
-  // セル編集（Undo/Redo を含む）で合計が変わったら、合計行の node.data を直接更新して再描画する。
-  // rowData を差し替えないため Undo 履歴は保たれる。
-  useEffect(() => {
-    const api = gridApiRef.current;
-    const node = api?.getRowNode('total');
-    if (!api || !node?.data || node.data === totalRow) return;
-    Object.assign(node.data, totalRow);
-    api.refreshCells({ rowNodes: [node], force: true });
-  }, [totalRow]);
 
   // 拡売費の列（計画金額～摘要1の9列）を生成。2段ヘッダーは使わずフラットに表示する。
   // 表の必須の列（計画金額・計上年月・管理区分〜管理コード名称）は withRequiredHeader で見出しの末尾に赤字の「※」
@@ -982,10 +990,6 @@ export const NonProductExpensePane = forwardRef<
     onDelete: handleDelete,
     onCopy: handleCopy,
   };
-  // コピーで増えた行を見つけやすくする（行全体をフラッシュし可視域へ送る）。
-  // 行追加は state 更新のため、追加直後はまだグリッドに行が無い。コピー処理で
-  // markRows へ行を記録し、onRowDataUpdated（＝行が反映された後）で強調する。
-  const reveal = useRevealNewRows({ focusColumn: 'metaBrand' });
 
   // 列状態（幅・並び順・ソート・固定）を localStorage に永続化
   const gridColumnStateProps = useGridColumnState(
@@ -1009,7 +1013,6 @@ export const NonProductExpensePane = forwardRef<
       title={<h2 className={CARD_TITLE_CLASS}>拡売費計画</h2>}
       open={isCardOpen}
       onOpenChange={setIsCardOpen}
-      className="mb-4"
       headerActions={
         // 参照用ボタン（押下で対象期間の自計画を下ペインに表示。対象期間は下ペイン内で指定）。
         // カード全体への操作（コピー）のためタイトル行の右（→ 02 §6「カードの見出しの行の左右」・UX-135）。
@@ -1049,14 +1052,16 @@ export const NonProductExpensePane = forwardRef<
         style={{ height: viewportGridHeight(12.75), minHeight: '25rem' }}
       >
         <AgGridReact
-          rowData={dataWithTotal}
+          rowData={gridRows}
+          pinnedTopRowData={pinnedTopRows}
           columnDefs={gridColumnDefs}
           defaultColDef={defaultColDef}
           getContextMenuItems={gridFilterContextMenuItems}
           statusBar={GRID_STATUS_BAR}
           context={gridContext}
           getRowId={getExpenseRowId}
-          onRowDataUpdated={reveal.onRowDataUpdated}
+          onRowDataUpdated={filtered.onRowDataUpdated}
+          onFilterChanged={filtered.onFilterChanged}
           ensureDomOrder={true}
           // セル外クリックで編集を終了し、コンボボックス（セルエディタ）を確実に閉じる。
           // 選択肢の mousedown 抑止（single-combobox）で早期確定は防止済み。

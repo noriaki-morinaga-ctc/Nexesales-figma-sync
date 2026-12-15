@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { CheckCircleToggle } from '@/components/ui/check-circle-toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   type NoticeItem,
@@ -21,8 +21,7 @@ import {
   TYPE_CONFIG,
 } from '@/features/master/notice-admin/components/NoticeUi';
 import {
-  CARD_ACTION_BUTTON_CLASS,
-  CARD_ACTION_DONE_CLASS,
+  CARD_ACTION_POSITION_CLASS,
   CARD_ITEM_CLASS,
   CARD_TRIGGER_CLASS,
   DETAIL_LABEL_CLASS,
@@ -163,30 +162,24 @@ export function NoticePanel({
                 </AccordionTrigger>
 
                 {/* 開閉トリガー（button）の外側に置き、ボタンの入れ子を避ける。カードの開閉と並び順は変えない。
-                    未読は「既読にする」、既読は灰色の「既読」を表示する（5.項目一覧 No.52）。
-                    「既読」は押すと未読に戻す（カードを開いていなくても押せる）。マウスを載せると「未読に戻す」と出す（ほかの画面と同じ title 属性） */}
-                {isRead ? (
-                  <button
-                    type="button"
-                    onClick={() => onMarkUnread(notice.id)}
-                    className={CARD_ACTION_DONE_CLASS}
-                    title="未読に戻す"
-                    aria-label={`「${notice.title}」を未読に戻す`}
-                  >
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                    既読
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onMarkRead(notice.id)}
-                    className={CARD_ACTION_BUTTON_CLASS}
-                    aria-label={`「${notice.title}」を既読にする`}
-                  >
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                    既読にする
-                  </button>
-                )}
+                    未読は枠だけのチェックサークル、既読は塗ったチェックサークルを出す（5.項目一覧 No.52）。
+                    既読のものは押すと未読に戻す（カードを開いていなくても押せる）。
+                    マウスを載せると、ツールチップで「既読にする」「未読に戻す」を出す */}
+                <CheckCircleToggle
+                  checked={isRead}
+                  onToggle={() =>
+                    isRead ? onMarkUnread(notice.id) : onMarkRead(notice.id)
+                  }
+                  tooltipOff="既読にする"
+                  tooltipOn="未読に戻す"
+                  ariaLabel={
+                    isRead
+                      ? `「${notice.title}」を未読に戻す`
+                      : `「${notice.title}」を既読にする`
+                  }
+                  color="blue"
+                  className={CARD_ACTION_POSITION_CLASS}
+                />
 
                 <AccordionContent className="px-3 pb-3">
                   <div className="pt-2 border-t border-blue-200/70">

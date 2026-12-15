@@ -365,6 +365,14 @@
   line-height: 1.3;
   word-break: break-word;
 }
+/* 見出しの高さを中身に合わせる列（autoHeaderHeight）は、1行のときもほかの表と同じ高さ（テーマの headerHeight 1.75rem）にする。
+   AG Grid の既定の上下の余白（5px）のままだと1行でも約1.95rem になり、表によって見出しの高さがずれる（UX-229 → 02 §7「見出しの高さ」） */
+.ag-header-cell-auto-height .ag-header-cell-label {
+  box-sizing: border-box;
+  min-height: 1.75rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
 
 /* ============================================
    画面専用（特定の画面だけで使うグリッドの指定）
@@ -713,4 +721,14 @@
 .payment-amount-breakdown-grid .ag-spanned-cell {
   padding-left: var(--ag-cell-horizontal-padding);
   padding-right: var(--ag-cell-horizontal-padding);
+}
+
+/* 集計表（印のクラス grid-summary-table）の見出しは、入力できる列があっても灰色にせず、
+   全列を共通テーマの薄い青＋紺の文字にする（手売り・自販機の支払情報サマリの色味をそろえる。
+   入力できる列〈差異理由など〉はセルの入力できる色で分かる。→ UI/UX分科会 20261210 追加回 決定事項17・UI/UX UX-234、
+   02 §7「ヘッダーの配色」）。灰色は共通関数 gridHeaderStyle が公式の headerStyle（要素の style）で付けるため、!important で打ち消す */
+.grid-summary-table .ag-header-cell,
+.grid-summary-table .ag-header-group-cell {
+  background-color: transparent !important;
+  color: var(--ag-header-text-color) !important;
 }

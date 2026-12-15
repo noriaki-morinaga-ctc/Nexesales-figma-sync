@@ -946,7 +946,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // 列状態（列幅・ソート・固定・表示）を localStorage へ保存／復元する共通フック。
     // 画面独自の onGridReady（API 保持・計算式ハイライトの API 捕捉）は option 経由で連結する。
     const gridColumnStateProps = useGridColumnState(
-      'Sim.detail.columnState.v3',
+      'Sim.detail.columnState.v4',
       {
         onGridReady: (e: GridReadyEvent) => {
           mainGridApiRef.current = e.api;

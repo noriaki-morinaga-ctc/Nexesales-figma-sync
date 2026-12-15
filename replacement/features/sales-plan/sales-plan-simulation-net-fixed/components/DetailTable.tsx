@@ -965,7 +965,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // 列状態（列幅・並び順・ソート等）の永続化。画面独自の onGridReady は復元後に連結実行する。
     const gridColumnStateProps = useGridColumnState(
-      'SimW.detail.columnState.v3',
+      'SimW.detail.columnState.v4',
       {
         onGridReady: (e: GridReadyEvent) => {
           mainGridApiRef.current = e.api;

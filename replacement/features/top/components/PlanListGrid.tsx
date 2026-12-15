@@ -94,18 +94,24 @@ const COLUMN_DEFS = withHeaderTooltips<PlanListRow>([
   },
 ]);
 
+// 代表の組は、商流販売店内部コードの降順で先頭の組とする（6.イベント一覧 EV-01 の③）
+const findRepresentative = (rows: PlanListChildRow[]) =>
+  [...rows].sort((a, b) => b.innerCode.localeCompare(a.innerCode))[0];
+
 // 展開した一次店・三次店は、代表を先頭に、以降は一次店コード・三次店コードの昇順に並べる
 // （5.項目一覧 No.10）
-const sortCombinations = (rows: PlanListChildRow[]) =>
-  [...rows].sort((a, b) => {
-    if (!!a.isRepresentative !== !!b.isRepresentative) {
-      return a.isRepresentative ? -1 : 1;
+const sortCombinations = (rows: PlanListChildRow[]) => {
+  const representative = findRepresentative(rows);
+  return [...rows].sort((a, b) => {
+    if ((a === representative) !== (b === representative)) {
+      return a === representative ? -1 : 1;
     }
     return (
       a.primaryCode.localeCompare(b.primaryCode) ||
       a.thirdCode.localeCompare(b.thirdCode)
     );
   });
+};
 
 // 展開行（詳細グリッド）の設定。計画一覧（sales-plan/plan-list）の展開と同じ列定義・同じ指定にする
 // （列は三次店→一次店の 2 列・名称だけ・どちらも左寄せ・幅は自動調整〈公式 autoSizeStrategy。全列を flex で等分しない → 02 §7・UX-225〉、

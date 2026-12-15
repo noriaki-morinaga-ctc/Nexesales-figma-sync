@@ -451,7 +451,7 @@ export default function SalesPlanSimulationMarginRateFixed() {
               </section>
 
               {/* 販売計画(集計)エリア */}
-              <section aria-labelledby="aggregation-heading" className="mb-6">
+              <section aria-labelledby="aggregation-heading">
                 <h2 id="aggregation-heading" className="sr-only">
                   販売計画(集計)
                 </h2>
@@ -476,7 +476,7 @@ export default function SalesPlanSimulationMarginRateFixed() {
 
               {/* 販売計画(詳細) */}
               {/* シミュレーション（詳細）は影付きの開閉カード（中の枠は外した → 05「白カード」・UX-065） */}
-              <section className="mb-4">
+              <section>
                 {/* 開閉カードの枠・見出しの行は DetailTable（SimulationDetailCard）が持つ */}
                 <DetailTable
                   ref={detailTableRef}

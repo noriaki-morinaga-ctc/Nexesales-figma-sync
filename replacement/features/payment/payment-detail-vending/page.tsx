@@ -143,6 +143,7 @@ import { QuoteSourcePane } from './components/QuoteSourcePane';
 import { DeleteDetailDialog } from './components/DeleteDetailDialog';
 import { PaymentDetailFooter } from './components/PaymentDetailFooter';
 import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/paymentFooterActions';
+import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
@@ -178,7 +179,6 @@ const DETAIL_REQUIRED_COLUMNS = [
 const PREPAYMENT_REQUIRED_COLUMNS = [
   '税区分',
   '費用負担部署',
-  'amortAccrualDate',
   'amortStartDate',
   'amortEndDate',
   'amortMgmtCodeCode',
@@ -285,17 +285,24 @@ export default function PaymentDetailVending() {
   const [pendingNavigation, setPendingNavigation] =
     useState<NavigationTarget | null>(null);
   // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
-  // 行き来する。理由は備考欄へ書く（→ 20260724_第23回_共通 決定事項8）。
+  // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
   const [isNoPayment, setIsNoPayment] = useState(false);
   // フッターのボタンの活性（手売りの支払詳細と同じくステータスで決める。UI/UX UX-072）。
   // 支払無しを押した回は、ステータスを「支払無し」として扱う。
   const footerActions = paymentFooterActionStateOf(
     isNoPayment ? '支払無し' : status
   );
+  // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, recordAction } = usePaymentCommentLog({
+    userName: CURRENT_USER_NAME,
+    commentInput,
+    setCommentInput,
+    status: isNoPayment ? '支払無し' : status,
+  });
   // 戻る確認
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null); // 申請/承認等の確認
 
-  // 支払引用追加ペイン（下ペイン）の開閉と入力値。「支払引用追加」ボタンで開く。
+  // 支払回数追加（引用）ペイン（下ペイン）の開閉と入力値。「支払回数追加（引用）」ボタンで開く。
   const [isQuoteSourcePaneOpen, setIsQuoteSourcePaneOpen] = useState(false);
   const [quoteSourceRound, setQuoteSourceRound] = useState(
     QUOTE_SOURCE_ROUND_OPTIONS[0]
@@ -320,28 +327,8 @@ export default function PaymentDetailVending() {
   const [summaryAmountUnit, setSummaryAmountUnit] = useState<
     'yen' | 'thousand'
   >('thousand');
-  const summaryUnitLabel = summaryAmountUnit === 'thousand' ? '千円' : '円';
-
-  // 金額単位を切り替えても列の並び・幅をリセットしないため、列ヘッダーの単位表記は
-  // headerName を作り直さず headerValueGetter（参照固定）で差し込む。
-  // headerName を変えると columnDefs ごと差し替わり、AG Grid が列定義を適用し直す際に
-  // 列の並びと明示幅（集計対象の勘定科目）が既定へ戻ってしまうため（→ 02 §7.1）。
-  // 実際の描き直しは単位切替時の refreshHeader()（公式API）で行う。
-  const summaryUnitLabelRef = useRef(summaryUnitLabel);
-  const summaryGridRef = useRef<AgGridReact>(null);
-  useEffect(() => {
-    summaryUnitLabelRef.current = summaryUnitLabel;
-    summaryGridRef.current?.api?.refreshHeader();
-  }, [summaryUnitLabel]);
-
-  // 金額列のヘッダー定義（「項目名 (円/千円)」）。参照を固定するため useCallback で保持する。
-  const amountHeaderColDef = useCallback(
-    (name: string): Pick<ColDef, 'headerName' | 'headerValueGetter'> => ({
-      headerName: name,
-      headerValueGetter: () => `${name} (${summaryUnitLabelRef.current})`,
-    }),
-    []
-  );
+  // 列名に単位（(千円)・(円)）は付けない。単位は見出しの行の「表示単位」の切替で分かる
+  //（支払情報サマリは単位を表記しない。→ UI/UX分科会 20261210 追加回 決定事項15・16、UI/UX UX-234）。
 
   // 支払明細情報カードのグリッド表示切替（青枠ボタン群）。
   // 'payment'＝経費明細グリッド／'prepayment'＝ロケ契約料前払金グリッド。
@@ -407,6 +394,7 @@ export default function PaymentDetailVending() {
     gridRef.current?.api?.refreshCells({ force: true });
     // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
     rounds.resetInput();
+    recordAction('save');
     toast.success('保存が完了しました。');
   };
 
@@ -428,6 +416,7 @@ export default function PaymentDetailVending() {
     if (!confirmAction) return;
     const { toast: toastMessage } = CONFIRM_MESSAGE_MAP[confirmAction];
     // TODO: 支払データの承認/差戻し処理（API連携・未実装）
+    recordAction(confirmAction);
     toast.success(toastMessage);
     setConfirmAction(null);
   };
@@ -743,14 +732,14 @@ export default function PaymentDetailVending() {
     [updateEvidenceOfRound]
   );
 
-  // 支払引用追加ボタン：引用元を選ぶ下ペインを開く。
+  // 支払回数追加（引用）ボタン：引用元を選ぶ下ペインを開く。
   const handleQuotePaymentInfo = useCallback(() => {
     setIsQuoteSourcePaneOpen(true);
     // 開いた下ペインで隠れないよう、支払情報エリアの先頭を画面の上へ送る（Figma 支払詳細(追加口請求書有) #71・UI/UX UX-177）
     scrollToPaymentInfo();
   }, []);
 
-  // 支払引用追加ペインの「引用」押下：引用元の支払情報・支払明細を、
+  // 支払回数追加（引用）ペインの「引用」押下：引用元の支払情報・支払明細を、
   // 支払回数の最大値＋1の回として追加し、その回を表示する。
   // 新しい回のため、ステータスは未申請・発生日と申請組織/申請者/申請日はブランクで開始する。
   const handleApplyQuoteSource = useCallback(() => {
@@ -1068,8 +1057,8 @@ export default function PaymentDetailVending() {
 
   // 管理項目別合計値グリッドの列定義
   const summaryColumnDefs: ColDef[] = useMemo(
-    () => buildSummaryColumnDefs(amountHeaderColDef),
-    [amountHeaderColDef]
+    () => buildSummaryColumnDefs(),
+    []
   );
 
   // ===== 各サマリーバーの表示項目 =====
@@ -1084,6 +1073,7 @@ export default function PaymentDetailVending() {
   // 支払回数のタブに出す回ごとの要約（ステータス・支払金額。UI/UX UX-168）。
   // 表示中の回は入力中の明細、他の回は回ごとの保存内容（roundStore）から求める。
   // 自販機の明細はデータ元（請求方法）を持たないため、請求方法は出さない。
+  // 未着の請求書がある回は「未着」のバッジを出す（回ごとの根拠資料と正式証憑格納済から導出。UI/UX UX-233）。
   // ※ roundStore は ref のため、他の回の値は描画のたびに読み直す（内容が変わるのは回の追加・引用時のみ）。
   const roundSummaries = Object.fromEntries(
     rounds.roundBarProps.roundOptions.map((round) => {
@@ -1093,21 +1083,28 @@ export default function PaymentDetailVending() {
           {
             status: isNoPayment ? '支払無し' : status,
             payTotal: sumExclTaxAmount([...expenseData, ...prepaymentData]),
+            hasUnarrivedInvoice: hasUnarrivedInvoice,
           },
         ];
       }
       const stored = roundStore.current[round];
       return [
         round,
-        stored
-          ? {
-              status: stored.status,
-              payTotal: sumExclTaxAmount([
-                ...stored.expenseData,
-                ...stored.prepaymentData,
-              ]),
-            }
-          : {},
+        {
+          ...(stored
+            ? {
+                status: stored.status,
+                payTotal: sumExclTaxAmount([
+                  ...stored.expenseData,
+                  ...stored.prepaymentData,
+                ]),
+              }
+            : {}),
+          hasUnarrivedInvoice: isPaymentUnarrived(
+            evidenceFilesByRound[round] ?? [],
+            !!unarrivedResolvedByRound[round]
+          ),
+        },
       ];
     })
   );
@@ -1159,7 +1156,7 @@ export default function PaymentDetailVending() {
     [columnDefs]
   );
 
-  // 支払引用追加ペインの支払明細情報グリッド。経費明細の列から右端アクション列を除いて
+  // 支払回数追加（引用）ペインの支払明細情報グリッド。経費明細の列から右端アクション列を除いて
   // 流用し、引用元の参照専用のため全列を入力不可（グレー背景）にする。
   const quoteSourceColumnDefsWithTooltip = useMemo(
     () =>
@@ -1413,7 +1410,6 @@ export default function PaymentDetailVending() {
                   {/* 規約例外（集計表）：表示項目（管理区分）ごとの行が決まっている集計表（支払情報サマリ）のため、件数表示（statusBar）は付けない */}
                   <AgGridReact
                     className="grid-summary-table"
-                    ref={summaryGridRef}
                     rowData={summaryData}
                     getRowId={getSummaryRowId}
                     columnDefs={summaryColumnDefsWithTooltip}
@@ -1715,7 +1711,7 @@ export default function PaymentDetailVending() {
           </div>
         </div>
 
-        {/* 支払引用追加ペイン（下ペイン）：「支払引用追加」ボタンで開く。 */}
+        {/* 支払回数追加（引用）ペイン（下ペイン）：「支払回数追加（引用）」ボタンで開く。 */}
         <QuoteSourcePane
           open={isQuoteSourcePaneOpen}
           onClose={() => setIsQuoteSourcePaneOpen(false)}
@@ -1739,6 +1735,7 @@ export default function PaymentDetailVending() {
             onChange: setCommentInput,
             disabled: !footerActions.comment,
           }}
+          log={commentLog}
         />
 
         {/* 明細削除確認ダイアログ */}
@@ -1759,7 +1756,10 @@ export default function PaymentDetailVending() {
         onOpenHistory={() => setIsCommentPanelOpen((prev) => !prev)}
         isHistoryOpen={isCommentPanelOpen}
         isNoPayment={isNoPayment}
-        onToggleNoPayment={() => setIsNoPayment((prev) => !prev)}
+        onToggleNoPayment={() => {
+          recordAction('noPayment');
+          setIsNoPayment((prev) => !prev);
+        }}
         onBack={() => setPendingNavigation('paymentList')}
         onConfirmAction={(action) => {
           // 申請の前に必須の項目を確かめる（→ UX-089）

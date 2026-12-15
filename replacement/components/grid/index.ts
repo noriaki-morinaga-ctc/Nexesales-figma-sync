@@ -57,6 +57,10 @@ export {
   withNumberOnlyCellEditors,
 } from './numberOnlyCellEditor';
 export { useRevealNewRows } from './useRevealNewRows';
+// 列フィルタ中は合計の固定行を表示中の行だけで計算し直す（→ 02 §8「合計の固定行」）
+export { useFilteredRowNos } from './useFilteredRowNos';
+// 固定の行で、指定した列までを横に結合する（列数を固定値で持たない → 02 §7）
+export { pinnedColSpanThrough } from './pinnedColSpanThrough';
 export { viewportGridHeight } from './gridHeight';
 export type { GridFilterLockContext } from './gridFilterClearMenu';
 export { cellHoverCopyHandlers, CellHoverCopyButton } from './CellHoverCopy';

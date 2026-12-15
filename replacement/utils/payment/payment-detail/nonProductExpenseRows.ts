@@ -400,7 +400,7 @@ export const createNetUnapprovedRow = (item: {
   billPage: item.billPage ?? '',
 });
 
-// 引用（支払引用追加の「引用」ボタン）した明細を拡売費明細（その他拡売費）へ変換する。
+// 引用（支払回数追加（引用）の「引用」ボタン）した明細を拡売費明細（その他拡売費）へ変換する。
 // 引用で新しい支払回を追加する場合は、その回の初期明細としてこの結果を渡す。
 // 未承認NET明細ではないため isNetUnapproved は付けない。
 export const createQuotedExpenseRows = (

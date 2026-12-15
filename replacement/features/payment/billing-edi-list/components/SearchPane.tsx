@@ -1,5 +1,3 @@
-import { Search } from 'lucide-react';
-
 import { SearchRangeField } from '@/components/ui/search-range-field';
 import { CopyableArea } from '@/components/ui/copyable-area';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
@@ -14,6 +12,7 @@ import { BILLING_EDI_PAYEE_OPTIONS } from '@/mocks/payment/billing-edi-list';
 import { SEARCH_GRID_CLASS, SEARCH_LABEL_CLASS } from '@/styles/commonStyles';
 import { INITIAL_SEARCH_CRITERIA } from '@/mocks/payment/billing-edi-list';
 import type { BillingEdiSearchCriteria } from '@/types/billingEdi';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 interface SearchPaneProps {
   criteria: BillingEdiSearchCriteria;
@@ -51,12 +50,7 @@ export function SearchPane({ criteria, onChange }: SearchPaneProps) {
   return (
     <CopyableArea className="shrink-0">
       <CollapsibleCard
-        title={
-          <span className="flex items-center gap-2">
-            <Search className="h-5 w-5 text-gray-700" />
-            検索条件
-          </span>
-        }
+        title={<SearchCardTitle />}
         // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
         className="shrink-0"
         // クリアボタンはヘッダーバーに置き、専用の行を使わない（計画一覧と同一体裁）

@@ -269,7 +269,22 @@ const range = (from: number, to: number): number[] => {
   return out;
 };
 
-// 期間別の集計（当月／累計＝1月〜当月／年間＝1〜12月）
+// 累計の期間（月。1〜12。開始月〜終了月。開始と終了を逆に入れたときは小さいほうから数える）
+export interface CumulativeRange {
+  start: number;
+  end: number;
+}
+
+// 累計の月インデックス。期間の指定が無ければ 1月〜当月
+const cumulativeMonths = (month: number, cumulative?: CumulativeRange) =>
+  cumulative
+    ? range(
+        Math.min(cumulative.start, cumulative.end) - 1,
+        Math.max(cumulative.start, cumulative.end) - 1
+      )
+    : range(0, month - 1);
+
+// 期間別の集計（当月／累計＝指定の期間〔既定は1月〜当月〕／年間＝1〜12月）
 export interface PeriodAmounts {
   monthly: AggAmounts;
   cumulative: AggAmounts;
@@ -288,13 +303,19 @@ const filtered = (source: AggregationSource, filter: AggFilter) => ({
 export const computePeriods = (
   source: AggregationSource,
   month: number,
-  filter: AggFilter = {}
+  filter: AggFilter = {},
+  cumulative?: CumulativeRange
 ): PeriodAmounts => {
   const { products, expenses } = filtered(source, filter);
   const m = month - 1;
   return {
     monthly: computeForMonths(products, expenses, [m], filter),
-    cumulative: computeForMonths(products, expenses, range(0, m), filter),
+    cumulative: computeForMonths(
+      products,
+      expenses,
+      cumulativeMonths(month, cumulative),
+      filter
+    ),
     yearly: computeForMonths(products, expenses, range(0, 11), filter),
   };
 };
@@ -399,11 +420,12 @@ export const computeUnitMatrix = (
 // 月インデックス集合のヘルパ（当月/累計/年間/上期/下期/四半期）
 export const monthsForPeriod = (
   period: 'monthly' | 'cumulative' | 'yearly',
-  month: number
+  month: number,
+  cumulative?: CumulativeRange
 ): number[] => {
   const m = month - 1;
   if (period === 'monthly') return [m];
-  if (period === 'cumulative') return range(0, m);
+  if (period === 'cumulative') return cumulativeMonths(month, cumulative);
   return range(0, 11);
 };
 

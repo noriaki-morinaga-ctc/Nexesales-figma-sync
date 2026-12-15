@@ -221,11 +221,8 @@ export const buildSummaryData = (
 };
 
 // 管理項目別合計値グリッドの列定義
-export const buildSummaryColumnDefs = (
-  amountHeaderColDef: (
-    name: string
-  ) => Pick<ColDef, 'headerName' | 'headerValueGetter'>
-): ColDef[] => {
+// 列名に単位（(千円)・(円)・(％)）は付けない（→ UI/UX分科会 20261210 追加回 決定事項15・16、UI/UX UX-234）
+export const buildSummaryColumnDefs = (): ColDef[] => {
   return [
     { headerName: '管理区分', field: 'managementCode' },
     {
@@ -237,42 +234,42 @@ export const buildSummaryColumnDefs = (
         isExpenseAggregateRow(params.data) ? undefined : 'cell-indent-1',
     },
     {
-      ...amountHeaderColDef('支払合計'),
+      headerName: '支払合計',
       field: 'amount',
       cellClass: 'cell-right',
     },
     {
-      ...amountHeaderColDef('他部門へ'),
+      headerName: '他部門へ',
       field: 'chargeTo',
       cellClass: 'cell-right',
     },
     {
-      ...amountHeaderColDef('他部門から'),
+      headerName: '他部門から',
       field: 'chargeFrom',
       cellClass: 'cell-right',
     },
     {
-      ...amountHeaderColDef('負担額合計'),
+      headerName: '負担額合計',
       field: 'monthlyTotal',
       cellClass: 'cell-right',
     },
     {
-      headerName: '前年比 (％)',
+      headerName: '前年比',
       field: 'yearOverYear',
       cellClass: 'cell-right',
     },
     {
-      ...amountHeaderColDef('計画金額'),
+      headerName: '計画金額',
       field: 'planAmount',
       cellClass: 'cell-right',
     },
     {
-      ...amountHeaderColDef('計画差'),
+      headerName: '計画差',
       field: 'planDifference',
       cellClass: 'cell-right',
     },
     {
-      headerName: '計画差異 (％)',
+      headerName: '計画差異',
       field: 'planDifferenceRate',
       cellClass: 'cell-right',
     },

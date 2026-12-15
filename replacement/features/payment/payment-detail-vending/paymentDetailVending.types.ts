@@ -63,7 +63,6 @@ export interface ExpenseItemData {
   splitPrimaryStore?: string;
   splitDestGuide?: string; // 分割先の分割案内
   // ===== ロケ契約料前払金グリッド（償却情報／償却仕訳情報）関連 =====
-  amortAccrualDate?: string; // 発生日(計上開始初月)
   amortStartDate?: string; // 償却期間開始
   amortEndDate?: string; // 償却期間終了
   crmCode?: string; // CRMコード
@@ -112,7 +111,7 @@ export interface PaymentRoundData {
   prepaymentData: ExpenseItemData[];
 }
 
-// 引用元（「支払引用追加」で取り込む、選択した支払回数の支払情報・明細）
+// 引用元（「支払回数追加（引用）」で取り込む、選択した支払回数の支払情報・明細）
 export interface QuoteSourceData {
   destination: string; // 支払先
   occurrenceDate: string; // 発生日

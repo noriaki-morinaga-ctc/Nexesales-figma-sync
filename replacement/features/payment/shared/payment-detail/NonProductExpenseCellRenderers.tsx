@@ -1,13 +1,6 @@
 // 拡売費一覧（PaymentNonProductExpensePane）のヘッダー・セルの部品（計画対象の全選択・枝番行の開閉・行メニュー）
 import { ICellRendererParams, IHeaderParams } from 'ag-grid-community';
-import {
-  ChevronDown,
-  Split,
-  ListChecks,
-  Copy,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
+import { ChevronDown, ListChecks, Copy, Trash2, Undo2 } from 'lucide-react';
 import {
   ExpandCollapseButton,
   HEADER_BUTTON_ICON_CLASS,
@@ -20,6 +13,7 @@ import {
   isSplitDestData,
   isBranchData,
 } from '@/utils/payment/payment-detail/nonProductExpenseRows';
+import { SplitIcon } from '@/components/shared/common/SplitIcon';
 
 // 選択チェックボックス列のヘッダー。「全選択」「全解除」のボタンを置き、
 // 押下で表示中の一覧の明細を全てチェック／全て解除する
@@ -159,7 +153,7 @@ export const RowMenuCellRenderer = (props: ICellRendererParams) => {
   const actions: RowAction[] = [
     {
       label: '分割',
-      icon: Split,
+      icon: SplitIcon,
       tone: 'blue',
       onClick: () => onSplitCost?.(props.data),
       disabled: splitDisabled,

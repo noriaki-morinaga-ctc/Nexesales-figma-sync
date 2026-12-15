@@ -25,7 +25,7 @@ export interface PlanListChildRow {
   primary: string; // 一次店
   thirdCode: string; // 三次店コード（展開の並び順に使う。画面には表示しない）
   third: string; // 三次店
-  isRepresentative?: boolean; // 代表の組（商流販売店代表フラグ）
+  innerCode: string; // 商流販売店内部コード（降順で先頭の組を代表にする。画面には表示しない）
 }
 
 export interface PlanListRow {

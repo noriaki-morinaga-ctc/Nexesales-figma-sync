@@ -167,7 +167,6 @@ export const SPLIT_SOURCE_INFO_HIDDEN_COL_IDS = [
 
 // 償却情報グループ（前払金グリッド）の子列 colId。
 export const AMORTIZATION_INFO_COL_IDS = [
-  'amortAccrualDate',
   'amortStartDate',
   'amortEndDate',
   'crmCode',
@@ -599,16 +598,6 @@ export const SPLIT_COLLAPSE_COLUMN_DEF: ColDef = {
 
 // 償却情報グループ（前払金グリッド）の子列定義。編集セルは白・名称/コード列は検索付きセレクト。
 export const AMORTIZATION_INFO_COLUMN_DEFS: ColDef[] = [
-  {
-    headerName: '発生日（計上開始初月）',
-    colId: 'amortAccrualDate',
-    field: 'amortAccrualDate',
-    editable: true,
-    cellEditor: DateMonthYearCellEditor,
-    cellEditorParams: DATE_CELL_EDITOR_PARAMS,
-    cellEditorPopup: true,
-    cellStyle: { backgroundColor: EDITABLE_CELL_BG },
-  },
   {
     headerName: '償却期間開始',
     colId: 'amortStartDate',

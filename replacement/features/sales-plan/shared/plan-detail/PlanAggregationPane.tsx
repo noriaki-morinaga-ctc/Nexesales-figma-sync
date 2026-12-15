@@ -58,6 +58,7 @@ import {
   type PlanAggPeriod,
   type PlanAggView,
 } from './PlanAggregationConditionBar';
+import { usePlanAggPeriod } from './usePlanAggPeriod';
 
 interface PlanAggregationPaneProps {
   // 対象年月（販売計画エリアの対象年月。集計値・「○月合計」表記を駆動する）
@@ -95,7 +96,7 @@ export function PlanAggregationPane({
 }: PlanAggregationPaneProps = {}) {
   const [isOpen, setIsOpen] = useState(true);
   // 対象年月は基本情報（PlanSearchPane）の対象年月に従う。
-  // selectedMonth は「○月合計」「1〜○月累計」の表記と、集計対象月の両方を駆動する。
+  // selectedMonth は「○月合計」の表記・累計の期間の初期値（1〜○月）・集計対象月を駆動する。
   // 月の解釈は utils/common/yearMonth の monthIndex0Of に集約する（page.tsx の月別展開と基準を揃えるため）。
   const monthIdx0 = monthIndex0Of(targetYearMonth) ?? DEFAULT_TARGET_MONTH_IDX0;
   const selectedMonth = String(monthIdx0 + 1);
@@ -191,7 +192,9 @@ export function PlanAggregationPane({
 
   // 表示する集計（タイトル行の切替）と、詳細・グラフの期間（タイトル行の「›」の右の切替）
   const [activeTab, setActiveTab] = useState<PlanAggView>('graph');
-  const [period, setPeriod] = useState<PlanAggPeriod>('monthly');
+  // 累計の期間は 1月〜対象月から始め、「累計」の右の入力欄で変える（UX-237）
+  const periodSwitch = usePlanAggPeriod(monthIdx0 + 1);
+  const { period, cumulativeRange } = periodSwitch;
   // 集計表の高さ（ドラッグで拡縮）
   // 年間集計・拡売費集計は共通の初期値、詳細タブのみ 620
   const PANEL_HEIGHT = 700;
@@ -229,8 +232,8 @@ export function PlanAggregationPane({
   );
 
   const periods = useMemo(
-    () => computePeriods(source, monthIdx0 + 1, aggFilter),
-    [source, monthIdx0, aggFilter]
+    () => computePeriods(source, monthIdx0 + 1, aggFilter, cumulativeRange),
+    [source, monthIdx0, aggFilter, cumulativeRange]
   );
 
   // グラフ（初期表示）に出すカード（6項目固定・資料 課題0623「計画詳細_グラフタブ」の〇項目に統一）：
@@ -293,12 +296,12 @@ export function PlanAggregationPane({
       makeTreeValueFor(
         computeMonthsRange(
           source,
-          monthsForPeriod(period, monthIdx0 + 1),
+          monthsForPeriod(period, monthIdx0 + 1, cumulativeRange),
           aggFilter
         ),
         displayUnit
       ),
-    [source, period, monthIdx0, aggFilter, displayUnit]
+    [source, period, monthIdx0, aggFilter, displayUnit, cumulativeRange]
   );
 
   const renderKpiCard = (data: any, index: number) => {
@@ -375,7 +378,6 @@ export function PlanAggregationPane({
       title="販売計画(集計)"
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       titleClassName={PLAN_CARD_TITLE_CLASS}
       // 上段：原価軸（タイトルのすぐ右。販売計画のカードの原価軸と縦にそろえる。実原価の閲覧権限がある部署のみ）、
       // 表示する集計の切替と、詳細・グラフの期間の切替、表示単位（UI/UX分科会 第2回 決定4・6・7・9・UX-134）
@@ -390,8 +392,7 @@ export function PlanAggregationPane({
           <PlanAggregationViewSwitch
             view={activeTab}
             onViewChange={setActiveTab}
-            period={period}
-            onPeriodChange={setPeriod}
+            {...periodSwitch}
             month={selectedMonth}
             displayUnit={displayUnit}
             onDisplayUnitChange={setDisplayUnit}

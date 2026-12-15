@@ -3,7 +3,6 @@
 // data-screen-footer は下ペインがこのバーの上へドックするための目印。
 
 import {
-  Ban,
   Save,
   Send,
   Check,
@@ -16,10 +15,8 @@ import {
 import type { ConfirmAction } from '@/features/payment/payment-detail-vending/paymentDetailVending.types';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
-import {
-  NO_PAYMENT_TITLE,
-  type PaymentFooterActionState,
-} from '@/utils/payment/payment-detail/paymentFooterActions';
+import { type PaymentFooterActionState } from '@/utils/payment/payment-detail/paymentFooterActions';
+import { NoPaymentButton } from '@/features/payment/shared/payment-detail/NoPaymentButton';
 
 interface PaymentDetailFooterProps {
   // 承認・差戻し等のコメント（入力は右ペインの上。入力があればボタンに印を出す）
@@ -83,19 +80,13 @@ export function PaymentDetailFooter({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-          {/* 支払無し：当月は支払が発生しない伝票にする。理由は支払情報の備考へ書く
-                （→ 20260724_第23回_共通 決定事項8）。置き場所は操作ボタンの先頭（UI/UX UX-167） */}
-          <button
-            type="button"
-            onClick={onToggleNoPayment}
+          {/* 支払無し：当月は支払が発生しない伝票にする。置き場所は操作ボタンの先頭（UI/UX UX-167）。
+              説明はマウスを乗せるとすぐ出る（NoPaymentButton） */}
+          <NoPaymentButton
+            isNoPayment={isNoPayment}
+            onToggle={onToggleNoPayment}
             disabled={!actions.noPayment}
-            className="btn-action-base btn-action-outline"
-            aria-label={isNoPayment ? '支払無しを解除' : '支払無しにする'}
-            title={NO_PAYMENT_TITLE.note}
-          >
-            <Ban className="h-4 w-4" />
-            {isNoPayment ? '支払無しを解除' : '支払無し'}
-          </button>
+          />
           <button
             className="btn-action-base btn-action-red"
             onClick={() => onConfirmAction('reject')}

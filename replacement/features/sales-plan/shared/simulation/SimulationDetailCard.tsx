@@ -18,6 +18,7 @@ import {
   BUTTON_STYLES,
   FORM_LABEL_CLASS,
   GRID_CARD_BODY_CLASS,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
 } from '@/styles/commonStyles';
 import { CONDITION_BAR_CLASS } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
 
@@ -105,7 +106,7 @@ export function SimulationDetailCard({
           <button
             type="button"
             onClick={onToggleReference}
-            className={`flex items-center gap-1 px-3 py-1 text-sm whitespace-nowrap ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
+            className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-3 py-1 text-sm whitespace-nowrap ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
           >
             <FileSearch className="h-4 w-4" />
             販売計画(コピー元)

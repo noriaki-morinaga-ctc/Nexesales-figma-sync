@@ -116,7 +116,7 @@ const buildColumnDefs = (
     ...monthOffsets.map(
       (offset, i): ColDef<SummaryCountRow> => ({
         colId: monthColId(offset),
-        headerName: `${monthOf(offset)}月分`,
+        headerName: `${monthOf(offset)}月`,
         valueGetter: (p) => p.data?.counts[i],
         // 列設定をリセットしたときの幅（初期表示は自動調整 → UX-225）
         width: 90,
@@ -130,14 +130,14 @@ const buildColumnDefs = (
 
 // 販売計画は X-1 月〜X+2 月の4か月分を表示する
 const PLAN_COLUMN_DEFS = buildColumnDefs(
-  '販売計画',
+  '販売計画（対象月）',
   GRID_COLORS.salesCategoryBg,
   SUMMARY_PLAN_MONTH_OFFSETS,
   PLAN_LINK
 );
 // 支払は X 月だけを表示する
 const PAYMENT_COLUMN_DEFS = buildColumnDefs(
-  '支払',
+  '支払（計上月）',
   GRID_COLORS.paymentCategoryBg,
   SUMMARY_PAYMENT_MONTH_OFFSETS,
   PAYMENT_LINK

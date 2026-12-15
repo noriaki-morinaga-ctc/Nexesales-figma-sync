@@ -1,22 +1,27 @@
-// 支払詳細の「支払回数」の行（回ごとのタブ・支払回数追加・支払引用追加）。
+// 支払詳細の「支払回数」の行（回ごとのタブ・支払回数追加・支払回数追加（引用））。
 // 手売り（追加口請求書有・追加口請求書無・商流販売店紐づけなし）と自販機で共通（UI/UX UX-113 → 02 §10.4）。
 //
 // 支払回数はタブで切り替える（UI/UX UX-168。Figma 支払詳細(追加口請求書有) #58＝梶田案）。
 // ・タブには「N回目」とステータス、その下に請求方法と支払金額を出す（渡された分だけ）
+// ・未着の請求書がある回は、ステータスの右にオレンジの「未着」のバッジを出す（無い回は出さない。
+//   未着のある回をタブで見分けられるように。UI/UX分科会 20261210 追加回 決定事項1・UI/UX UX-233）
 // ・タブの並びの下の線が、下の枠（PAYMENT_ROUND_FRAME_CLASS）の上の辺になる。並びは枠の左端から始め、
 //   「支払回数」の項目名は出さない（読み上げ用の名前だけ持つ）（UI/UX UX-186。Figma #18）
 // ・選んでいる回のタブは、下の枠と同じ細い薄い青の線・ごく薄い青の背景で囲み（下の辺なし）、タブから下の枠までを
 //   ひと続きに囲む。タブの上端に青の線を引き、文字を濃く太くする。ほかの回は枠の無い灰色の文字
 //   （梶田案の囲みを残して線・背景を薄くした。UI/UX分科会 第3回 決定2・UI/UX UX-194）
 // ・末尾の点線のボタン「支払回数追加」で回を足す。切替・追加の確認は今までどおり呼び出し側（usePaymentRounds）
+// ・支払情報を引用して回を足す「支払回数追加（引用）」は、「支払回数追加」のすぐ右に並べる。どちらも1クリックで回を足す
+//   （離れていると同じく回を足すボタンだと分からないため。UI/UX分科会 20261210 追加回 決定事項11〜13・UI/UX UX-232）
 // ・回が多いときは折り返さず横にスクロールし、選んだ回のタブを見える位置へ送る
-// ・画面を開いた後に増えた回（支払回数追加・支払引用追加の引用）のタブは、左から現れる動きで出す
+// ・画面を開いた後に増えた回（支払回数追加・支払回数追加（引用））のタブは、左から現れる動きで出す
 //   （いきなり増えて戸惑わないように。UI/UX分科会 第3回 決定3・UI/UX UX-195）
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Copy } from 'lucide-react';
 
 import { PAYMENT_INFO_TOP_ATTR } from './scrollToPaymentInfo';
+import { UnarrivedBadge } from './UnarrivedBadge';
 import type { InputActivityIgnoreHandlers } from '@/components/ui/use-input-activity';
 import type { PaymentRoundSummary } from '@/types/paymentDetail';
 
@@ -29,7 +34,7 @@ interface PaymentRoundBarProps {
   onSelectRound: (round: string) => void;
   // 支払回数追加
   onAddRound: () => void;
-  // 支払引用追加（支払引用追加ペインを開く）。渡さないときはボタンを出さない
+  // 支払回数追加（引用）（引用元を選ぶ下ペインを開く）。渡さないときはボタンを出さない
   onQuotePaymentInfo?: () => void;
   // 画面の入力の見張り（ui/use-input-activity）で、支払回数の選択を入力として数えないための印
   inputIgnoreHandlers?: InputActivityIgnoreHandlers;
@@ -57,9 +62,9 @@ const TAB_ADDED_CLASS =
   'animate-in fade-in slide-in-from-left-8 duration-500 motion-reduce:animate-none';
 const TAB_INACTIVE_CLASS =
   'border border-transparent border-t-2 border-b-blue-300 font-medium text-gray-600 hover:bg-white/60';
-// タブの並びの残り（支払回数追加・支払引用追加の行）。下の辺が枠の上の辺になる。
+// タブの並びの残り（支払回数追加・支払回数追加（引用）の行）。下の辺が枠の上の辺になる。
 // 余りの幅へ伸ばすが、ボタンの幅より縮めない（grow・shrink-0）。回が増えて幅が足りないときはタブの並びの側が
-// 縮んで横にスクロールし、支払引用追加が画面の右へ押し出されて見切れないようにする
+// 縮んで横にスクロールし、ボタンが画面の右へ押し出されて見切れないようにする
 const BAR_REST_CLASS =
   'flex grow shrink-0 items-center gap-x-2 border-b border-blue-300 pr-3';
 
@@ -131,6 +136,7 @@ export function PaymentRoundBar({
                     {summary.status}
                   </span>
                 )}
+                {summary?.hasUnarrivedInvoice && <UnarrivedBadge />}
               </span>
               {hasSecondLine && (
                 <span className="flex items-center gap-1 text-xs font-normal whitespace-nowrap text-gray-500">
@@ -157,23 +163,22 @@ export function PaymentRoundBar({
         {/* 支払回数追加（タブの並びの末尾の点線のボタン） */}
         <button
           type="button"
-          className="ml-1 mr-2 inline-flex self-center shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-blue-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
+          className="ml-1 inline-flex self-center shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-blue-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
           onClick={onAddRound}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           支払回数追加
         </button>
-        {/* 支払引用追加（行の右端に置く。回が増えて詰まっても支払回数追加との間は全角1文字分＝1rem を保つ
-            ＝並びの間隔 gap-x-2 と支払回数追加の右の余白 mr-2） */}
+        {/* 支払回数追加（引用）（支払回数追加のすぐ右。間は並びの間隔 gap-x-2） */}
         {onQuotePaymentInfo && (
           <button
             type="button"
-            className="btn-toolbar-outline ml-auto shrink-0 self-center"
+            className="btn-toolbar-outline shrink-0 self-center"
             onClick={onQuotePaymentInfo}
-            aria-label="支払引用追加"
+            aria-label="支払回数追加（引用）"
           >
             <Copy className="h-4 w-4" />
-            支払引用追加
+            支払回数追加（引用）
           </button>
         )}
       </div>

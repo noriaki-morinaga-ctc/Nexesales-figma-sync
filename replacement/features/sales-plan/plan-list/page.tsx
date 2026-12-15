@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { Check, Plus, Search } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type {
@@ -25,6 +25,7 @@ import {
   BUTTON_BASE,
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
 } from '@/styles/commonStyles';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
@@ -51,6 +52,7 @@ import type { SalesPlanData } from './planList.types';
 import { storeDetailCellRendererParams } from './storeDetailGrid';
 import { usePlanListGridExtras } from './usePlanListGridExtras';
 import { buildPlanListColumnDefs } from './utilsColumns';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 検索条件のステータス・チャネルの選択肢（未選択＝条件なし。「全て」は持たない）
 const STATUS_OPTIONS: MultiComboboxOption[] = [
@@ -319,12 +321,7 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
             className="shrink-0"
             // クリアボタンはヘッダーバーに置き、専用の行を使わない（検索はリアルタイムのため検索ボタンは廃止）
@@ -405,7 +402,7 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
               <button
                 onClick={handleBulkApproval}
                 disabled={selectedRows.size === 0}
-                className={`flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${BUTTON_BASE} ${
+                className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${BUTTON_BASE} ${
                   selectedRows.size === 0
                     ? BUTTON_STYLES.disabled
                     : BUTTON_STYLES.approve
@@ -422,7 +419,7 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
               <>
                 <button
                   onClick={() => navigate('promotion-cost-plan-unlinked')}
-                  className={`flex items-center gap-1 px-2 py-1 focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
+                  className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 py-1 focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
                   aria-label="商流販売店紐づけなし計画追加"
                 >
                   <Plus className="h-4 w-4" />

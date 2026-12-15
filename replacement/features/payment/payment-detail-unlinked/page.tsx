@@ -6,7 +6,6 @@
 // 計画を作成していないイレギュラーは明細追加＋計画欄手入力で対応する（RFP 203）。
 import React, { useState, useRef, useCallback } from 'react';
 import {
-  Ban,
   Save,
   Send,
   Check,
@@ -100,11 +99,10 @@ import { paymentRoundSummaryOf } from '@/utils/payment/payment-detail/paymentRou
 import type { AmountBreakdown } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
 import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
-import {
-  paymentFooterActionStateOf,
-  NO_PAYMENT_TITLE,
-} from '@/utils/payment/payment-detail/paymentFooterActions';
+import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/paymentFooterActions';
+import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
+import { NoPaymentButton } from '@/features/payment/shared/payment-detail/NoPaymentButton';
 
 // 拡売費一覧の明細行（親行）の商流・組織列に表示する、画面の基本情報の値。
 // 本画面は商流販売店に紐づかない支払のため、一次店・三次店・販売店はダミーコードを表示する。
@@ -530,6 +528,7 @@ export default function PaymentDetailUnlinked() {
     // TODO: 拡売費支払データの保存処理（API連携・未実装）
     // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
     rounds.resetInput();
+    recordAction('save');
     toast.success('保存が完了しました。');
   };
 
@@ -544,6 +543,7 @@ export default function PaymentDetailUnlinked() {
     if (!confirmAction) return;
     const { toast: toastMessage } = CONFIRM_MESSAGE_MAP[confirmAction];
     // TODO: 拡売費支払データの申請/承認/検印/差戻し処理（API連携・未実装）
+    recordAction(confirmAction);
     toast.success(toastMessage);
     setConfirmAction(null);
   };
@@ -554,24 +554,31 @@ export default function PaymentDetailUnlinked() {
   // 販売計画選択（下ペイン）。本画面は商流販売店に紐づかない支払を扱うが、
   // 計画パターン②〜④も選択の対象に含める（→ 20260821_第31回 決定事項6）。
   // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
-  // 行き来する。理由は画面下部のコメント欄へ書く（本画面は支払情報に備考が無いため）。
+  // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
   const [isNoPayment, setIsNoPayment] = useState(false);
   // フッターのボタンの活性（支払詳細(追加口請求書有・無)と同じくステータスで決める。UI/UX UX-072）。
   // 支払無しを押した回は、ステータスを「支払無し」として扱う。
   const footerActions = paymentFooterActionStateOf(
     isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS
   );
+  // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, recordAction } = usePaymentCommentLog({
+    userName: CURRENT_USER_NAME,
+    commentInput,
+    setCommentInput,
+    status: isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS,
+  });
   const [isPlanSelectionPaneShown, setIsPlanSelectionPaneShown] =
     useState(false);
   // 拡売費一覧（明細の追加・計画項目の設定）操作用。
   const expenseTableRef = useRef<PaymentNonProductExpensePaneHandle>(null);
 
-  // 支払引用追加（下ペイン）。「支払引用追加」ボタンから開き、選んだ伝票の明細を
+  // 支払回数追加（引用）（下ペイン）。「支払回数追加（引用）」ボタンから開き、選んだ伝票の明細を
   // 新しい支払回へ引用する（支払詳細(追加口請求書有)と同じ流れ）。
   const [isQuoteSelectionPaneShown, setIsQuoteSelectionPaneShown] =
     useState(false);
-  // 支払引用追加ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
-  // 支払引用追加の検索条件（対象年月 From-To・支払先）。
+  // 支払回数追加（引用）ペイン操作用（ペインタイトル右の「引用」から呼ぶ）。
+  // 支払回数追加（引用）の検索条件（対象年月 From-To・支払先）。
   const [quoteMonthFrom, setQuoteMonthFrom] = useState(QUOTE_TARGET_MONTH_FROM);
   const [quoteMonthTo, setQuoteMonthTo] = useState(QUOTE_TARGET_MONTH_TO);
   const [quotePayee, setQuotePayee] = useState(QUOTE_PAYEE_ALL);
@@ -612,7 +619,7 @@ export default function PaymentDetailUnlinked() {
     })
   );
 
-  // 「支払引用追加」押下：支払引用追加ペイン（下ペイン）のみを開く。
+  // 「支払回数追加（引用）」押下：支払回数追加（引用）ペイン（下ペイン）のみを開く。
   // 支払回数の追加は同ペインの「引用」で行う。
   const handleQuote = () => {
     const isOpen = isQuoteSelectionPaneShown;
@@ -644,7 +651,7 @@ export default function PaymentDetailUnlinked() {
   const handleOpenPlanSelection = () => {
     const isOpen = isPlanSelectionPaneShown;
     closeAllRightPanes();
-    // 下ペインは1つだけ開く（支払引用追加ペインを閉じる）。
+    // 下ペインは1つだけ開く（支払回数追加（引用）ペインを閉じる）。
     setIsQuoteSelectionPaneShown(false);
     // 開くボタン再押下で閉じる（トグル）
     setIsPlanSelectionPaneShown(!isOpen);
@@ -727,7 +734,7 @@ export default function PaymentDetailUnlinked() {
                   </section>
 
                   {/* 拡売費一覧（独立カード） */}
-                  <section className="mb-4" aria-labelledby="expense-heading">
+                  <section aria-labelledby="expense-heading">
                     <h2 id="expense-heading" className="sr-only">
                       拡売費
                     </h2>
@@ -797,21 +804,16 @@ export default function PaymentDetailUnlinked() {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
-              {/* 支払無し：当月は支払が発生しない伝票にする。理由はコメント欄へ書く
-                  （→ 20260724_第23回_共通 決定事項8）。押下でステータスが
-                  未申請⇔支払無しの間を行き来する（支払一覧のボタンと同じ扱い）。
-                  置き場所は操作ボタンの先頭（UI/UX UX-167） */}
-              <button
-                type="button"
-                onClick={() => setIsNoPayment((prev) => !prev)}
+              {/* 支払無し：当月は支払が発生しない伝票にする。置き場所は操作ボタンの先頭（UI/UX UX-167）。
+                  説明はマウスを乗せるとすぐ出る（NoPaymentButton） */}
+              <NoPaymentButton
+                isNoPayment={isNoPayment}
+                onToggle={() => {
+                  recordAction('noPayment');
+                  setIsNoPayment((prev) => !prev);
+                }}
                 disabled={!footerActions.noPayment}
-                className="btn-action-base btn-action-outline"
-                aria-label={isNoPayment ? '支払無しを解除' : '支払無しにする'}
-                title={NO_PAYMENT_TITLE.comment}
-              >
-                <Ban className="h-4 w-4" />
-                {isNoPayment ? '支払無しを解除' : '支払無し'}
-              </button>
+              />
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
@@ -953,6 +955,7 @@ export default function PaymentDetailUnlinked() {
           onChange: setCommentInput,
           disabled: !footerActions.comment,
         }}
+        log={commentLog}
       />
 
       {/* 下ペイン：拡売費計画引用。拡売費一覧の「拡売費計画引用」ボタンから開き、
@@ -991,12 +994,12 @@ export default function PaymentDetailUnlinked() {
         />
       </BottomPane>
 
-      {/* 下ペイン：支払引用追加 画面（支払回数右の「引用」ボタンから開く）。
+      {/* 下ペイン：支払回数追加（引用） 画面（支払回数右の「引用」ボタンから開く）。
           引用で追加した支払回へ引用する支払明細を選択する。 */}
       <BottomPane
         open={isQuoteSelectionPaneShown}
         onClose={() => setIsQuoteSelectionPaneShown(false)}
-        title="支払引用追加"
+        title="支払回数追加（引用）"
         // タイトルの右（固定ヘッダー内）へ検索条件
         //（対象年月 From-To・支払先）を配置する。
         // ヘッダーはスクロールしないため常に見える。

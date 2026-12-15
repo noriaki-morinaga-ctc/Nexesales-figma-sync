@@ -93,7 +93,6 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
           {headerActions}
         </>
       }
-      className="mb-6"
     >
       {/* 項目・行構成・表示体裁を計画詳細(マージン率固定・NET入力)へ統一する。
           等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃え、コードを持つ項目は

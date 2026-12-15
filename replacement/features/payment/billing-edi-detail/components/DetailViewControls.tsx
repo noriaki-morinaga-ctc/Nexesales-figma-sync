@@ -4,7 +4,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
-import { BUTTON_STYLES, BUTTON_BASE } from '@/styles/commonStyles';
+import {
+  BUTTON_STYLES,
+  BUTTON_BASE,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
+} from '@/styles/commonStyles';
 
 // 未修正の入力可セルの件数、フォーカス中のセルが何件目か（0始まり。対象外なら -1）、前後に移動先があるか
 export interface ErrorCellNavState {
@@ -37,7 +41,7 @@ export function DetailViewControls({
         type="button"
         onClick={() => onJumpError('prev')}
         disabled={!errorCellNav.hasPrev}
-        className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${errorCellNav.hasPrev ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
+        className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 whitespace-nowrap text-sm ${errorCellNav.hasPrev ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
         aria-label="前のエラー"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -51,7 +55,7 @@ export function DetailViewControls({
         type="button"
         onClick={() => onJumpError('next')}
         disabled={!errorCellNav.hasNext}
-        className={`flex items-center gap-1 px-2 py-0.5 whitespace-nowrap text-sm ${errorCellNav.hasNext ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
+        className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 whitespace-nowrap text-sm ${errorCellNav.hasNext ? BUTTON_STYLES.outline : BUTTON_STYLES.disabled} ${BUTTON_BASE}`}
         aria-label="次のエラー"
       >
         次のエラー

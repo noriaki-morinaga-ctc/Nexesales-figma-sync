@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { BUTTON_BASE, BUTTON_STYLES } from '@/styles/commonStyles';
+import { BUTTON_BASE, BUTTON_STYLES, CARD_HEADER_BUTTON_HEIGHT_CLASS } from '@/styles/commonStyles';
 
 interface SearchClearButtonProps {
   // 検索条件を初期値へ戻す処理
@@ -20,7 +20,7 @@ export function SearchClearButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${
+      className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${
         disabled ? BUTTON_STYLES.disabled : BUTTON_STYLES.cancel
       } ${BUTTON_BASE}`}
     >

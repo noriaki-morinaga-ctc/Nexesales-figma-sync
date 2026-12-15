@@ -6,7 +6,6 @@
 // ・並び（全画面共通の 5 列）：1 段目 チャネル・販売店・三次店・一次店、2 段目 事業場・部署・営業担当・（空き）・取引制度区分（右端）
 // ・ラベル列は型1 と同じく、その列の最長ラベルに合わせる（→ 05 ラベルが幅に収まらない画面）
 
-import { Search } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { CopyableArea } from '@/components/ui/copyable-area';
 import {
@@ -36,6 +35,7 @@ import {
   RETAILER_OPTIONS,
   TERTIARY_WHOLESALER_OPTIONS,
 } from '@/features/master/distribution-retailer-master/masterOptions';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 /** 検索条件の入力欄の ID の頭 */
 export const SEARCH_ID_PREFIX = 'distribution-retailer-search';
@@ -164,12 +164,7 @@ export function SearchCard({
   return (
     <CopyableArea className="shrink-0">
       <CollapsibleCard
-        title={
-          <span className="flex items-center gap-2">
-            <Search className="h-5 w-5 text-gray-700" aria-hidden="true" />
-            検索条件
-          </span>
-        }
+        title={<SearchCardTitle />}
         // 画面が低くても一覧カードに押しつぶされないよう縮めない
         className="shrink-0"
         headerActions={<SearchClearButton onClick={onClear} />}

@@ -1,5 +1,9 @@
 import { Eye } from 'lucide-react';
-import { CARD_TITLE_CLASS, CARD_CLASS } from '@/styles/commonStyles';
+import {
+  CARD_TITLE_CLASS,
+  CARD_CLASS,
+  CARD_HEADER_CLASS,
+} from '@/styles/commonStyles';
 import {
   type NoticeDraft,
   bodyPreviewText,
@@ -29,7 +33,8 @@ export function NoticePreview({ draft }: NoticePreviewProps) {
   ) : null;
   return (
     <div className={`${CARD_CLASS} self-start`}>
-      <div className="px-3 py-1.5 flex items-center gap-2">
+      {/* 見出しの行は全画面共通（高さ 3rem・金の下線 → UX-229）。角丸の内側に収めるため上の角も丸める */}
+      <div className={`${CARD_HEADER_CLASS} gap-2 rounded-t-lg`}>
         <Eye className="h-5 w-5 text-gray-700" aria-hidden="true" />
         <h2 className={CARD_TITLE_CLASS}>プレビュー</h2>
       </div>

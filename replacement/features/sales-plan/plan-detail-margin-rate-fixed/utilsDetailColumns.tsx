@@ -17,6 +17,7 @@ import {
   rowActionsColumnWidths,
   withNegativeMark,
   withRequiredHeader,
+  pinnedColSpanThrough,
 } from '@/components/grid';
 import {
   GRID_EMPTY_TEXT,
@@ -202,6 +203,9 @@ export const buildDetailColumnDefs = ({
     // 行頭マーカー：実販EDIの突合の状態（自動・手動・追加）と追加の行のドラッグハンドル（補足8-7）。
     // 左端の列のため、コピー由来カラーバーとその凡例（見出しのツールチップ）もこの列に付ける。
     buildEdiMarkerColumn(whiteCellStyle),
+    // コード値・区分値の列（既定は非表示）は名称の列のすぐ前に置き、列選択でコード・名称の順に並べる
+    //（UI/UX分科会 20261210 追加回 決定事項20・UI/UX UX-236。PJルール：名称と別の列で保持）
+    codeColumns.metaBrandCode,
     {
       headerName: 'メタブランド',
       field: 'metaBrand',
@@ -210,10 +214,11 @@ export const buildDetailColumnDefs = ({
       cellStyle: whiteCellStyle,
       filter: true,
       // 合計行は先頭の列（メタブランド・容器容量G・サマリ商品名）を結合して「合計」表示
-      colSpan: (params: any) => (params.node?.rowPinned ? 3 : 1),
+      colSpan: pinnedColSpanThrough('summaryProduct'),
       headerTooltip:
         'メタブランド[自動表示]サマリ商品に紐づくメタブランドを取得表示',
     },
+    codeColumns.containerCapacityCode,
     {
       headerName: '容器容量G',
       field: 'containerCapacityG',
@@ -223,6 +228,7 @@ export const buildDetailColumnDefs = ({
       filter: true,
       headerTooltip: '容器容量G[自動表示]サマリ商品に紐づく容器容量Gを取得表示',
     },
+    codeColumns.summaryProductCode,
     withRequiredHeader({
       // 定番商品=グレー（一般卸メッシュを使用）、新商品/特殊/ギフト=黄（セレクトボックス）
       headerName: 'サマリ商品',
@@ -271,10 +277,6 @@ export const buildDetailColumnDefs = ({
         rowIdOf: linkedRowKeyOf(['plan', 'planPrice', 'price', 'margin']),
       }),
     }),
-    // コード値・区分値の列（PJルール：名称と別列で保持。既定は非表示で列メニューから表示できる）
-    codeColumns.metaBrandCode,
-    codeColumns.containerCapacityCode,
-    codeColumns.summaryProductCode,
     {
       // 終売区分：商品区分によらず全行を非活性（グレー）。
       // 中身はランダムなYYYY/MM（一部はデータなし＝ー表示）。
@@ -288,7 +290,7 @@ export const buildDetailColumnDefs = ({
       valueGetter: (params: any) =>
         params.node?.rowPinned ? '' : endSaleDummy(params),
       // 合計行はスクロール列（終売区分～販売期間）を結合（表示は空欄）
-      colSpan: (params: any) => (params.node?.rowPinned ? 4 : 1),
+      colSpan: pinnedColSpanThrough('period'),
       valueFormatter: withNegativeMark((params: any) =>
         params.node?.rowPinned ? '' : formatEmptyAsDash(params)
       ),

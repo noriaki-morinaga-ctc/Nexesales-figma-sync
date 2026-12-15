@@ -719,7 +719,7 @@ export const SAMPLE_ROUND_SETTINGS: Record<
   '9': { status: '検印済', role: '申請者' },
 };
 
-// 支払引用追加ペインの表示値。対象年月は引用元が固定のため入力不可で表示する。
+// 支払回数追加（引用）ペインの表示値。対象年月は引用元が固定のため入力不可で表示する。
 export const QUOTE_SOURCE_TARGET_MONTH = '2025/04';
 
 export const QUOTE_SOURCE_PAYMENT_NO = 'C2400NTO1';
@@ -740,7 +740,7 @@ export const QUOTE_SOURCE_ROUND2_RENUMBERED_IDS: Record<string, string> = {
 };
 
 // 引用元の支払情報・経費明細（モック・参照専用）。支払回数の選択で切り替える。
-// 支払引用追加ペインでの表示と、引用時のコピー元で共用する
+// 支払回数追加（引用）ペインでの表示と、引用時のコピー元で共用する
 // （ロケ契約料前払金は引用対象外のため持たない）。
 export const QUOTE_SOURCE_BY_ROUND: Record<string, QuoteSourceData> = {
   '1': {

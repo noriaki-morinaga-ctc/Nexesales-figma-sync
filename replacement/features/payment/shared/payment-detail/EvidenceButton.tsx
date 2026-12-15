@@ -1,5 +1,7 @@
 import { FileText } from 'lucide-react';
 
+import { UnarrivedBadge } from './UnarrivedBadge';
+
 interface EvidenceButtonProps {
   // 押したとき（支払根拠資料のペインを開く）
   onClick?: () => void;
@@ -27,12 +29,7 @@ export function EvidenceButton({
     >
       <FileText className="h-4 w-4" aria-hidden="true" />
       根拠資料
-      {hasUnarrivedInvoice && (
-        // 未着のバッジ（支払根拠資料ペインの「未着」の印と同じ色）
-        <span className="rounded-md bg-orange-100 px-1.5 text-xs font-bold text-orange-700">
-          未着
-        </span>
-      )}
+      {hasUnarrivedInvoice && <UnarrivedBadge />}
     </button>
   );
 }

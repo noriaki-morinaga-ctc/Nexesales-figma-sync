@@ -125,7 +125,6 @@ export function PlanSearchPane({
       title="基本情報"
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       headerActions={collapsedSummary}
     >
       <div className={BASIC_INFO_BODY_CLASS}>

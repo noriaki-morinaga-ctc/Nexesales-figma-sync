@@ -10,11 +10,13 @@ import { useState } from 'react';
 import { RightPane } from '@/components/ui/right-pane';
 import {
   CommentDraftField,
+  PendingCommentList,
   type CommentDraftFieldProps,
 } from '@/components/shared/common/CommentDraftField';
 import {
   CommentHistoryCard,
   type CommentHistoryItem,
+  type CommentLog,
 } from '@/components/shared/common/CommentHistoryCard';
 
 // 履歴の1件の型は CommentHistoryCard に置き、ここからも読み込めるようにする
@@ -107,6 +109,9 @@ interface CommentHistoryPaneProps {
   draft?: CommentDraftFieldProps;
   // 見出し（既定は「コメント履歴」。履歴の無い画面は「コメント」）
   title?: string;
+  // 今回入力したコメントと、フッターの操作で履歴に入れたコメント（useCommentLog の戻り値。UX-238）。
+  // 渡さない画面は、今回入力したコメントをペインの中で持つだけ（操作を付けて履歴には入らない）
+  log?: CommentLog;
 }
 
 export function CommentHistoryPane({
@@ -115,20 +120,21 @@ export function CommentHistoryPane({
   items = COMMENT_HISTORY_DATA,
   draft,
   title = 'コメント履歴',
+  log,
 }: CommentHistoryPaneProps) {
-  // 「コメントを追加」で足したコメント（新しい順。UI/UX UX-167・Figma #16）
-  const [addedItems, setAddedItems] = useState<CommentHistoryItem[]>([]);
+  // log を渡さない画面の、今回入力したコメント（新しい順。UI/UX UX-167・Figma #16）
+  const [localPending, setLocalPending] = useState<CommentHistoryItem[]>([]);
+  const pending = log?.pending ?? localPending;
+  const handleAddPending =
+    log?.addPending ??
+    ((item: CommentHistoryItem) => setLocalPending((prev) => [item, ...prev]));
   // 直近の操作がペインの先頭に来るよう、新しい順で表示する。
-  const view = [...addedItems, ...[...items].reverse()];
+  const view = [...(log?.logged ?? []), ...[...items].reverse()];
   return (
     <RightPane open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
-        {draft && (
-          <CommentDraftField
-            {...draft}
-            onAdd={(item) => setAddedItems((prev) => [item, ...prev])}
-          />
-        )}
+        {draft && <CommentDraftField {...draft} onAdd={handleAddPending} />}
+        <PendingCommentList items={pending} />
         {view.map((item, index) => (
           <CommentHistoryCard key={index} item={item} />
         ))}

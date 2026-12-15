@@ -523,17 +523,14 @@ export function AggregationPane({
         }
         return {
           rowKey: r.key,
-          // 金額の行は表示単位を項目名に付ける（例：納品金額 (千円)。切替に合わせて変わる → UI/UX UX-077）
-          label:
-            r.kind === 'amount'
-              ? `${r.label} (${displayUnit === 'thousand' ? '千円' : '円'})`
-              : r.label,
+          // 項目名に単位（(千円)・(円)）は付けない（単位は「表示単位」の切替で分かる。→ UI/UX分科会 20261210 追加回 決定事項15・16、UI/UX UX-234）
+          label: r.label,
           _tooltip: buildRowTooltip(r),
           ...vals,
           ...tips,
         };
       });
-  }, [valueByKey, isFoldedShown, rows, displayUnit]);
+  }, [valueByKey, isFoldedShown, rows]);
 
   // 値セルのスタイル（データ行は右寄せ）
   const valueCellStyle = () => ({ textAlign: 'right' as const });
@@ -590,7 +587,6 @@ export function AggregationPane({
       title={<span className={CARD_TITLE_CLASS}>支払情報サマリ</span>}
       open={isOpen}
       onOpenChange={setIsOpen}
-      className="mb-4"
       titleActions={
         // 表示の切替はタイトル行の左（→ 02 §6）。
         // 詳細／分割（IN）／振替（IN）：詳細＝支払No.、分割（IN）・振替（IN）＝他部門から分割・振替を受けた経費明細

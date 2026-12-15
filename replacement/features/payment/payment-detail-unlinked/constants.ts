@@ -1,4 +1,4 @@
-// 支払引用追加エリア（共通部品 shared/payment/quote/QuoteSelectionPane）の本画面の設定と、検索条件の初期値
+// 支払回数追加（引用）エリア（共通部品 shared/payment/quote/QuoteSelectionPane）の本画面の設定と、検索条件の初期値
 import { TARGET_MONTH } from './components/SearchPane';
 import {
   quoteTargetMonthFrom,

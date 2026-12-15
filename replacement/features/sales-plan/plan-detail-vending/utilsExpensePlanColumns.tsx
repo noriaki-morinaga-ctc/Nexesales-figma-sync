@@ -1,7 +1,7 @@
 // 計画詳細(自販機)：経費計画グリッドの列の定義（転置：行＝経費項目、列＝拠点／区分の2段の見出し）。画面の状態・処理は引数で受け取る。
 // 画面は最初の描画で1回だけ作る（列の定義を作り直さない。値は ref から読む）。
 import type { MutableRefObject, Dispatch, SetStateAction } from 'react';
-import type { CellClassParams, GridApi } from 'ag-grid-community';
+import type { CellClassParams, GridApi, IRowNode } from 'ag-grid-community';
 import type {
   createExpensePlanInitialRows,
   EXPENSE_BASELINE,
@@ -18,6 +18,35 @@ import { REF_HIGHLIGHT_BORDER } from './constants';
 import { formatDecimal1, formatExpenseNumber } from './utils';
 
 type ExpensePlanRow = ReturnType<typeof createExpensePlanInitialRows>[number];
+
+// 経費計画の上に固定する段：単位の行と、経費金額合計（expensePlanData の0行目）。
+// 合計行は表の一番上に固定し、スクロールしても残す（手売り・自販機共通。
+// → UI/UX分科会 20261210 追加回 決定事項14・UI/UX UX-235）。
+// 計算・色・入力の可否・数式ガイドは expensePlanData の何行目か（行の番号）で決めているため、
+// AG Grid の行の位置（rowIndex）ではなく、下の expenseRowNo／expenseNodeAt で読み替える。
+const EXPENSE_UNIT_ROW_CATEGORY = '単位';
+
+// 単位の行（固定の段の1行目）か
+export const isExpenseUnitRow = (node: IRowNode | null | undefined) =>
+  !!node?.rowPinned && node.data?.category === EXPENSE_UNIT_ROW_CATEGORY;
+
+// 行の番号（expensePlanData の何行目か）。経費金額合計＝0、単位の行＝-1、本体の行＝表の位置＋1
+export const expenseRowNo = (node: IRowNode | null | undefined): number => {
+  if (!node) return -1;
+  if (node.rowPinned) return isExpenseUnitRow(node) ? -1 : 0;
+  return node.rowIndex == null ? -1 : node.rowIndex + 1;
+};
+
+// 行の番号から表の行を引く（経費金額合計は固定の段の2行目＝単位の行の下）
+export const expenseNodeAt = (
+  api: GridApi | null | undefined,
+  rowNo: number
+): IRowNode | undefined =>
+  rowNo === 0
+    ? api?.getPinnedTopRow(1)
+    : rowNo > 0
+      ? api?.getDisplayedRowAtIndex(rowNo - 1)
+      : undefined;
 
 // 画面から受け取る状態・処理
 interface ExpensePlanColumnDeps {
@@ -53,7 +82,7 @@ export const buildExpensePlanColumnDefs = ({
 
   const onBranchChanged = (params: any) => {
     const newData = expensePlanDataRef.current.map((row, idx) =>
-      idx === params.node.rowIndex ? { ...row, ...params.data } : row
+      idx === expenseRowNo(params.node) ? { ...row, ...params.data } : row
     );
     setExpensePlanData(newData);
     recalculateExpensePlan();
@@ -66,7 +95,7 @@ export const buildExpensePlanColumnDefs = ({
   //       自販機関係費(16〜18)の拠点列は「－」のため、0 と 1 は同じ値になる → UI/UX UX-120）
   const branchValue = (api: any, rowIndex: number, field: string): number => {
     const rawAt = (i: number) => {
-      const node = api?.getDisplayedRowAtIndex(i);
+      const node = expenseNodeAt(api, i);
       const data = node?.data ?? expensePlanDataRef.current[i];
       return num((data as any)?.[field]);
     };
@@ -88,12 +117,12 @@ export const buildExpensePlanColumnDefs = ({
     autoHeaderHeight: true,
     width: 88,
     editable: (params: any) =>
-      isExpenseCellEditable(params.node?.rowIndex ?? -1, field),
+      isExpenseCellEditable(expenseRowNo(params.node), field),
     valueGetter: (params: any) => {
       // 固定上段（単位行）は生値をそのまま表示
-      if (params.node?.rowPinned) return params.data[field];
+      if (isExpenseUnitRow(params.node)) return params.data[field];
       if (params.data?.isParent && !params.data?.showAsValue) return '';
-      const r = params.node?.rowIndex ?? -1;
+      const r = expenseRowNo(params.node);
       // 経費金額合計(0)・営業経費 小計(1)・前払金(償却)(12) は算出行のため合算値を返す
       if (r === 0 || r === 1 || r === 12)
         return branchValue(params.api, r, field);
@@ -113,9 +142,9 @@ export const buildExpensePlanColumnDefs = ({
     width,
     editable: false,
     valueGetter: (params: any) => {
-      if (params.node?.rowPinned) return params.data[field];
+      if (isExpenseUnitRow(params.node)) return params.data[field];
       if (params.data?.isParent && !params.data?.showAsValue) return '';
-      const r = params.node?.rowIndex ?? -1;
+      const r = expenseRowNo(params.node);
       // 計算行（経費金額合計=0・営業経費 小計=1・条件口=2・条件口率=6・ロケ運転費率=8・
       // 自販機関係費 小計=15）の前月実績・予算・前年同月実績は、設定数式に基づく計算値を表示する。
       // ロケ運転費(7)は数式を削除し固定値のため生データをそのまま表示する。
@@ -132,8 +161,8 @@ export const buildExpensePlanColumnDefs = ({
     valueFormatter: withNegativeMark((params: any) => {
       // 条件口率(6)・ロケ運転費率(8) は率行のため % 付きで表示。
       // 小数第1位まで表示（小数第2位を四捨五入）。
-      const r = params.node?.rowIndex ?? -1;
-      if ((r === 6 || r === 8) && !params.node?.rowPinned) {
+      const r = expenseRowNo(params.node);
+      if ((r === 6 || r === 8) && !isExpenseUnitRow(params.node)) {
         const v = params.value;
         if (v === null || v === undefined || v === '' || v === '－')
           return v ?? '';
@@ -172,14 +201,14 @@ export const buildExpensePlanColumnDefs = ({
       lockPosition: true,
       // 横寄せは共通クラスで指定する（上段に固定した行は中央。→ 02 §6 セルの寄せ）
       cellClass: (params: any) =>
-        params.node?.rowPinned === 'top' ? 'cell-center' : 'ag-cell-left',
+        isExpenseUnitRow(params.node) ? 'cell-center' : 'ag-cell-left',
       cellStyle: (params: any) => {
-        if (params.node?.rowPinned === 'top') {
+        if (isExpenseUnitRow(params.node)) {
           return {
             backgroundColor: GRID_COLORS.readonly,
           };
         }
-        const rowIndex = params.node?.rowIndex ?? -1;
+        const rowIndex = expenseRowNo(params.node);
         const rowData = params.data;
         // 字下げ：経費金額合計（rowIndex 0）・区切り行（営業経費／自販機関係費）は字下げしない。
         // 区切り行の配下の項目は1段（1rem）、その子行（オペ条件口など）は2段字下げして
@@ -205,13 +234,13 @@ export const buildExpensePlanColumnDefs = ({
       },
       cellRenderer: (params: any) => {
         const label = params.value != null ? String(params.value) : '';
-        if (params.node?.rowPinned) return label;
+        if (isExpenseUnitRow(params.node)) return label;
         const data = params.data;
         // レート行（オペ条件口=exp_col16 等）は項目名の右に、項目名「率」と
         // 参照用のレート（オペ条件口率）を編集可能なテキストボックスで表示（UX-175）
         if (data?.rateField) {
           const rate = data[data.rateField] ?? '';
-          const rowIndex = params.node?.rowIndex ?? -1;
+          const rowIndex = expenseRowNo(params.node);
           // レート(オペ条件口率・帳合料率)を小数第1位まで % 付きで表示。
           // "－"・空・非数値は素通し。
           const formatRate = (v: any): string => {
@@ -357,12 +386,12 @@ export const buildExpensePlanColumnDefs = ({
       field: 'catPlan',
       width: 96,
       editable: (params: any) =>
-        isExpenseCellEditable(params.node?.rowIndex ?? -1, 'catPlan'),
+        isExpenseCellEditable(expenseRowNo(params.node), 'catPlan'),
       valueGetter: (params: any) => {
         // 固定上段（単位行）は生値をそのまま表示
-        if (params.node?.rowPinned) return params.data.catPlan;
+        if (isExpenseUnitRow(params.node)) return params.data.catPlan;
         if (params.data?.isParent && !params.data?.showAsValue) return '';
-        const r = params.node?.rowIndex ?? -1;
+        const r = expenseRowNo(params.node);
         // ロケ運転費金額(7) は手入力で数式クリア済みなら生値
         if (r === 7 && !params.data?.catPlan_formula) {
           return params.data.catPlan;
@@ -376,14 +405,14 @@ export const buildExpensePlanColumnDefs = ({
         // ロケ運転費(7)は入力後、数式を適用せず入力値を採用する。
         // 数式を undefined にすると valueGetter/computeCatPlanValues が
         // 生の入力値を使用する（後続の {...row, ...params.data} で上書き反映）。
-        if ((params.node?.rowIndex ?? -1) === 7) {
+        if (expenseRowNo(params.node) === 7) {
           params.data.catPlan_formula = undefined;
         }
         return true;
       },
       valueFormatter: withNegativeMark((params: any) => {
         if (params.data?.isParent && !params.data?.showAsValue) return '';
-        const r = params.node?.rowIndex ?? -1;
+        const r = expenseRowNo(params.node);
         if (r === 6) {
           // 条件口率：計算値（数値）は小数第1位まで % 付きで表示
           return typeof params.value === 'number'
@@ -402,7 +431,7 @@ export const buildExpensePlanColumnDefs = ({
       cellStyle: (params: any) => getExpenseCellStyle(params),
       onCellValueChanged: (params: any) => {
         const newData = expensePlanDataRef.current.map((row, idx) =>
-          idx === params.node.rowIndex ? { ...row, ...params.data } : row
+          idx === expenseRowNo(params.node) ? { ...row, ...params.data } : row
         );
         setExpensePlanData(newData);
         recalculateExpensePlan();

@@ -19,7 +19,6 @@ import {
   type NonProductExpensePaneHandle,
   type ExpenseRow,
 } from './components/NonProductExpensePane';
-import { RightPane } from '@/components/ui/right-pane';
 import { STORE_NONE } from '@/constants/storeHierarchy';
 import {
   ReferenceTable,
@@ -29,54 +28,69 @@ import {
 } from './components/ReferenceTable';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
-import { CommentDraftField } from '@/components/shared/common/CommentDraftField';
+import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
+import type { CommentHistoryItem } from '@/components/shared/common/CommentHistoryCard';
+import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 
 // ── モックデータ ────────────────────────────────────────────
 
-// コメント履歴のモックデータ（支払詳細(追加口請求書有)と同形式）
-const COMMENT_HISTORY_DATA = [
-  {
-    actionType: '承認',
-    datetime: '2025/02/21 12:47:05',
-    userName: '◇山　〇郎',
-    comment: '',
-  },
-  {
-    actionType: '振替申請承認',
-    datetime: '2025/02/21 9:30:45',
-    userName: '河〇　雅◇',
-    comment: '振替先部署を首都圏営業第二部へ修正。',
-  },
+// コメント履歴のモックデータ（古い順。ステータスは持たない。共通の CommentHistoryPane で新しい順に出す）
+const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
   {
     actionType: '保存',
-    datetime: '2025/02/21 9:20:45',
+    status: '',
+    datetime: '2025/02/20 15:54:45',
     userName: '河〇　雅◇',
-    comment: '振替先部署を首都圏営業第二部へ修正。',
-  },
-  {
-    actionType: '振替差戻し',
-    datetime: '2025/02/20 18:47:05',
-    userName: '◇山　〇郎',
-    comment: '振替先部署が誤っているため修正すること。',
+    comment: '検印済み明細より振替処理を実施。',
   },
   {
     actionType: '振替申請',
+    status: '',
     datetime: '2025/02/20 16:14:25',
     userName: '河〇　雅◇',
     comment: '検印済み明細より振替処理を実施。',
   },
   {
+    actionType: '振替差戻し',
+    status: '',
+    datetime: '2025/02/20 18:47:05',
+    userName: '◇山　〇郎',
+    comment: '振替先部署が誤っているため修正すること。',
+  },
+  {
     actionType: '保存',
-    datetime: '2025/02/20 15:54:45',
+    status: '',
+    datetime: '2025/02/21 9:20:45',
     userName: '河〇　雅◇',
-    comment: '検印済み明細より振替処理を実施。',
+    comment: '振替先部署を首都圏営業第二部へ修正。',
+  },
+  {
+    actionType: '振替申請承認',
+    status: '',
+    datetime: '2025/02/21 9:30:45',
+    userName: '河〇　雅◇',
+    comment: '振替先部署を首都圏営業第二部へ修正。',
+  },
+  {
+    actionType: '承認',
+    status: '',
+    datetime: '2025/02/21 12:47:05',
+    userName: '◇山　〇郎',
+    comment: '',
   },
 ];
 
 export default function TransferDetail() {
   // フッターのコメント入力（差戻し理由など。支払詳細(その他)と同様）
   const [commentInput, setCommentInput] = useState('');
+  // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, recordAction } = usePaymentCommentLog({
+    userName: CURRENT_USER_NAME,
+    commentInput,
+    setCommentInput,
+    items: COMMENT_HISTORY_DATA,
+  });
   // コメント履歴（右ペイン）。基本情報のステータス横のボタンから開く。
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
@@ -232,7 +246,7 @@ export default function TransferDetail() {
                 {/* 検印済み明細（振替元）：基本情報と振替明細の間に 1 枚のカードとして表示する。
                     「振替処理」ボタン：押下行を当グリッドから取り除き、振替明細の最終行へ移動する。
                     「振替元を固定する」のときは、基本情報の値を検索条件の初期値として反映する。 */}
-                <section className="mb-4" aria-labelledby="reference-heading">
+                <section aria-labelledby="reference-heading">
                   <h2 id="reference-heading" className="sr-only">
                     検印済み明細（振替元）
                   </h2>
@@ -257,7 +271,7 @@ export default function TransferDetail() {
                 </section>
 
                 {/* 振替明細一覧（独立カード） */}
-                <section className="mb-4" aria-labelledby="expense-heading">
+                <section aria-labelledby="expense-heading">
                   <h2 id="expense-heading" className="sr-only">
                     振替明細
                   </h2>
@@ -311,6 +325,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
+                onClick={() => recordAction('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -318,6 +333,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="承認"
+                onClick={() => recordAction('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -326,6 +342,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="検印"
+                onClick={() => recordAction('seal')}
               >
                 <Stamp className="h-4 w-4" />
                 検印
@@ -333,6 +350,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-outline-blue"
                 aria-label="取戻し"
+                onClick={() => recordAction('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -340,6 +358,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="申請"
+                onClick={() => recordAction('apply')}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -347,6 +366,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-blue"
                 aria-label="保存"
+                onClick={() => recordAction('save')}
               >
                 <Save className="h-4 w-4" />
                 保存
@@ -356,41 +376,19 @@ export default function TransferDetail() {
         </div>
       </div>
 
-      {/* 右ペイン：コメント履歴（基本情報のステータス横のボタンから開く） */}
-      <RightPane
+      {/* 右ペイン：コメント履歴（基本情報のステータス横のボタン・フッターの「コメント」から開く。支払詳細と共通） */}
+      <CommentHistoryPane
         open={isCommentHistoryPaneShown}
         onClose={() => setIsCommentHistoryPaneShown(false)}
-        title="コメント履歴"
-      >
-        <div className="space-y-3">
-          {/* コメントの入力欄（フッターの「コメント」で開く。UI/UX UX-167） */}
-          <CommentDraftField
-            userName={CURRENT_USER_NAME}
-            id="payment-c-comment"
-            value={commentInput}
-            onChange={setCommentInput}
-          />
-          {COMMENT_HISTORY_DATA.map((item, index) => (
-            <div
-              key={index}
-              className="bg-gray-50 p-4 rounded-lg space-y-2 border border-gray-200"
-            >
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-gray-900">
-                  {item.actionType}
-                </span>
-                <span className="text-sm text-gray-600">{item.datetime}</span>
-                <span className="text-sm text-gray-900">{item.userName}</span>
-              </div>
-              {item.comment && (
-                <div className="text-sm text-gray-700 bg-white p-2 rounded border border-gray-200">
-                  {item.comment}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </RightPane>
+        items={COMMENT_HISTORY_DATA}
+        draft={{
+          userName: CURRENT_USER_NAME,
+          id: 'payment-c-comment',
+          value: commentInput,
+          onChange: setCommentInput,
+        }}
+        log={commentLog}
+      />
     </div>
   );
 }

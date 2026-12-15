@@ -94,6 +94,7 @@ import {
   clearSlotAt,
   isLockedByResolved,
 } from '@/features/payment/payment-detail-vending/evidencePaneRules';
+import { UnarrivedBadge } from '@/features/payment/shared/payment-detail/UnarrivedBadge';
 
 // 文字の上下の位置の補正（2026-11-13 の Figma コメント B-2「文字が微妙に上に寄っている」）。
 // メイリオは文字が字面の枠の上に寄って見えるため、画素で測って上下の余白がそろうように下げる。
@@ -2092,16 +2093,14 @@ export const EvidenceUploadPane = forwardRef<
         <div className="relative px-6 pt-5 pb-4 border-b border-gray-200 shrink-0">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className={SCREEN_TITLE_CLASS}>支払根拠資料</h2>
-            {/* 支払回数の状態のバッジ。未着のときは赤の「未着」、正式証憑格納済のときは橙の
-                「正式証憑格納済」（表示タブの「正式証憑」のバッジ EvidenceViewerPane.tsx の FORMAL_BADGE_COLOR と同じ色・書き方）。
+            {/* 支払回数の状態のバッジ。未着のときは支払回数のタブ・「根拠資料」ボタンと同じオレンジの「未着」
+                （共通部品 UnarrivedBadge。UI/UX分科会 20261210 追加回 決定事項1・2・UI/UX UX-240）、
+                正式証憑格納済のときは濃い青の「正式証憑格納済」（表示タブの代替証憑の印の格納済の色と同じ）。
                 未着なしのときは出さない。検印後に［正式証憑格納］／［未着に戻す］を押した時点で、［登録］の前でも切り替わる */}
-            {roundUnarrivedState !== '未着なし' && (
+            {roundUnarrivedState === '未着' && <UnarrivedBadge />}
+            {roundUnarrivedState === '正式証憑格納済' && (
               <span
-                className={`shrink-0 rounded px-2 text-xs font-bold text-white ${BADGE_PAD_Y_CLASS} ${
-                  roundUnarrivedState === '正式証憑格納済'
-                    ? 'bg-orange-500'
-                    : 'bg-red-600'
-                }`}
+                className={`shrink-0 rounded bg-blue-700 px-2 text-xs font-bold text-white ${BADGE_PAD_Y_CLASS}`}
               >
                 {roundUnarrivedState}
               </span>

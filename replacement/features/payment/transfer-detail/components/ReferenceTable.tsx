@@ -9,7 +9,6 @@ import {
   ICellRendererParams,
   RowDoubleClickedEvent,
 } from 'ag-grid-community';
-import { Search } from 'lucide-react';
 
 import {
   GRID_DEFAULT_COL_DEF,
@@ -56,6 +55,7 @@ import {
   SingleCombobox,
   type SingleComboboxOption,
 } from '@/components/ui/single-combobox';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 参照行（振替元で検印済みの明細）。
 // 列構成は振替明細一覧の「支払No」〜「一次店」に準拠する。
@@ -1207,12 +1207,7 @@ export function ReferenceTable({
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea>
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             open={isSearchOpen}
             onOpenChange={setIsSearchOpen}
             collapsedSummary={searchSummary}

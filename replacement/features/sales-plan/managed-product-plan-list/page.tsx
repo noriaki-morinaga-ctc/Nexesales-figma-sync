@@ -1,4 +1,4 @@
-import { FileText, CheckCircle, Search } from 'lucide-react';
+import { FileText, CheckCircle } from 'lucide-react';
 import { useState, useMemo, useRef } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type {
@@ -40,6 +40,7 @@ import {
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 interface SalesPlanData {
   id: string;
@@ -569,12 +570,7 @@ export default function ManagedProductPlanList({
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
             className="shrink-0"
             // クリアボタンはヘッダーバーに置き、専用の行を使わない（検索はリアルタイムのため検索ボタンは廃止）

@@ -1,4 +1,4 @@
-import { Search, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { AgGridReact } from 'ag-grid-react';
@@ -13,11 +13,8 @@ import { CopyableArea } from '@/components/ui/copyable-area';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { SearchClearButton } from '@/components/ui/search-clear-button';
 import { Input } from '@/components/ui/input';
-import {
-  FORM_LABEL_CLASS,
-  TEXT_INPUT_CLASS,
-  CARD_CLASS,
-} from '@/styles/commonStyles';
+import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
+import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { BottomPane } from '@/components/ui/bottom-pane';
 import {
   GRID_BASE_PROPS,
@@ -32,6 +29,7 @@ import {
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { fixedListCellEditor } from '@/components/ui/combo-cell-editor-col-def';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // メタデータメンテナンス画面
 // AWS Glue Data Catalog（参照元）／ Aurora PostgreSQL（実体）のメタデータを保守する。
@@ -763,16 +761,12 @@ export default function MetadataMaintenance() {
         {/* 検索条件カード（管理対象商品一覧と同じレイアウト・検索ボタンなし） */}
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
-          <div className={`${CARD_CLASS} overflow-hidden mb-3`}>
-            {/* 検索条件ヘッダー（クリアボタンはヘッダー右端に置き、専用の行を使わない。計画一覧と同一体裁） */}
-            <div className="px-3 py-1.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                <h2 className="text-gray-900 font-bold text-base">検索条件</h2>
-              </div>
-              <SearchClearButton onClick={handleClear} />
-            </div>
-
+          {/* ほかの一覧画面と同じ開閉カード（CollapsibleCard）。クリアは見出しの行の右端に置き、専用の行を使わない（UX-229） */}
+          <CollapsibleCard
+            title={<SearchCardTitle />}
+            className="shrink-0"
+            headerActions={<SearchClearButton onClick={handleClear} />}
+          >
             <div className="px-4 py-1.5">
               {/* 1行目: スキーマ、テーブル種別、分類、テーブル名 */}
               <div className="flex items-center flex-wrap gap-2">
@@ -865,26 +859,28 @@ export default function MetadataMaintenance() {
                 </div>
               </div>
             </div>
-          </div>
+          </CollapsibleCard>
         </CopyableArea>
 
-        {/* テーブル一覧（管理対象商品一覧のグリッドエリアと同じ体裁：タイトル・黄色下線なし／shadow-md）。
-            高さは残り画面に追従（flex-1＋min-h-0）。全体の下限は root の min-h-180 が担い、
+        {/* テーブル一覧（ほかの一覧画面と同じ開閉カード。見出しの行の右端にダウンロード → UX-229）。
+            高さは残り画面に追従（fillParent）。全体の下限は root の min-h-180 が担い、
             画面高さが下限を割ると <main> 全体に縦スクロールが出る。 */}
-        <div
-          className={`${CARD_CLASS} overflow-hidden p-2 flex flex-col flex-1 min-h-0`}
-        >
-          {/* グリッド上部ボタン群（右寄せ） */}
-          <div className="flex items-center gap-2 mb-2">
+        <CollapsibleCard
+          title="テーブル一覧"
+          fillParent
+          className="data-[state=open]:min-h-95"
+          contentClassName="p-2 flex flex-col flex-1 min-h-0"
+          headerActions={
             <button
-              className="btn-toolbar-outline ml-auto"
-              aria-label="ダウンロード"
+              type="button"
+              className="btn-toolbar-outline"
               onClick={handleDownload}
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" aria-hidden="true" />
               ダウンロード
             </button>
-          </div>
+          }
+        >
           {/* グリッドは残り画面高さに追従（domLayout="normal"＋flex-1）。min-h-0 は AG Grid が
               height:100% で高さ解決するために必須（外すとヘッダーのみに潰れる）。下限はカード側の floor が担う。 */}
           <div className="sales-plan-list-grid flex-1 min-h-0">
@@ -906,7 +902,7 @@ export default function MetadataMaintenance() {
               {...tableGridColumnStateProps}
             />
           </div>
-        </div>
+        </CollapsibleCard>
       </div>
 
       {/* カラム詳細（下ペイン・全幅・高さリサイズ可）。テーブル行クリックで開く */}

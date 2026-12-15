@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { useState, useMemo, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type { CustomCellRendererProps } from 'ag-grid-react';
@@ -65,6 +64,7 @@ import {
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { PAYMENT_STATUS_ICONS } from '@/components/shared/common/StatusLabel';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 検索条件の初期値（クリアボタンで戻す値）
 const INITIAL_DATE_BASIS = 'accounting'; // 計上年月
@@ -241,7 +241,7 @@ interface PaymentListGridContext {
 
 // 詳細ボタンレンダラー（クリック時の処理は context 経由で呼ぶ）。
 // ※引用は支払一覧では行わない（8/14 手売りセッション決定事項1〜4により、
-//   支払詳細画面の支払回数追加の隣の引用ボタン→支払引用追加の下ペインへ一本化）。
+//   支払詳細画面の支払回数追加の隣の引用ボタン→支払回数追加（引用）の下ペインへ一本化）。
 // ※「支払無し」「未申請」の切替ボタンは置かない（9/4 ASD結論。切替は支払詳細画面のフッターで行う）。
 // 再生成によるグリッド再描画を避けるためモジュールスコープに定義する。
 const DetailButtonRenderer = (
@@ -1353,12 +1353,7 @@ export default function PaymentList() {
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
             className="shrink-0"
             // クリアボタンはヘッダーバーに置き、専用の行を使わない（計画一覧と同一体裁）

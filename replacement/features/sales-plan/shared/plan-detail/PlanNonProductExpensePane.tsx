@@ -11,10 +11,8 @@ import { AgGridReact } from 'ag-grid-react';
 import {
   ColDef,
   ColGroupDef,
-  FilterChangedEvent,
   GetRowIdParams,
   GridApi,
-  RowDataUpdatedEvent,
 } from 'ag-grid-community';
 import { Plus, Copy } from 'lucide-react';
 
@@ -37,6 +35,7 @@ import {
   withHeaderTooltips,
   withSpanSafeHeaderHeight,
   useRevealNewRows,
+  useFilteredRowNos,
   useChangedCells,
   useLinkedCellUndo,
   GRID_MONTH_TEXT_FILTER,
@@ -588,34 +587,9 @@ export const PlanNonProductExpensePane = forwardRef<
   // スクロール・並べ替え・フィルタの対象にしない。
   // 合計は年契基本分・取組強化マージンも含め、集計表の拡売費計画と一致させる。
   // 列フィルタを通過した拡売費行の no（フィルタ無しは null）。合計行を表示中の行だけで計算し直すために使う
-  // （画面設計標準 4.4 ③）。公式の onFilterChanged／forEachNodeAfterFilter で取得する。
-  // 行の追加・編集・削除で行が変わったときも、フィルタを掛け直した結果で取り直す（onRowDataUpdated）。
-  const [filteredRowNos, setFilteredRowNos] = useState<Set<number> | null>(
-    null
-  );
-  const collectFilteredRowNos = useCallback((api: GridApi) => {
-    if (!api.isAnyFilterPresent()) {
-      setFilteredRowNos(null);
-      return;
-    }
-    const nos = new Set<number>();
-    api.forEachNodeAfterFilter((node) => {
-      if (node.data) nos.add(node.data.no);
-    });
-    setFilteredRowNos(nos);
-  }, []);
-  const handleFilterChanged = useCallback(
-    (e: FilterChangedEvent) => collectFilteredRowNos(e.api),
-    [collectFilteredRowNos]
-  );
-  const { onRowDataUpdated: revealOnRowDataUpdated } = reveal;
-  const handleRowDataUpdated = useCallback(
-    (e: RowDataUpdatedEvent) => {
-      revealOnRowDataUpdated(e);
-      collectFilteredRowNos(e.api);
-    },
-    [revealOnRowDataUpdated, collectFilteredRowNos]
-  );
+  //（画面設計標準 4.4 ③。共通フック useFilteredRowNos → 02 §8「合計の固定行」）。
+  const filtered = useFilteredRowNos(reveal.onRowDataUpdated);
+  const { filteredRowNos } = filtered;
 
   // 列フィルタ中は、フィルタを通過した拡売費行だけで合計する（年契基本分・取組強化マージンの行は固定行のため常に含める）。
   const pinnedTopRows = useMemo(() => {
@@ -1139,8 +1113,8 @@ export const PlanNonProductExpensePane = forwardRef<
           statusBar={GRID_STATUS_BAR}
           context={gridContext}
           getRowId={getExpenseRowId}
-          onRowDataUpdated={handleRowDataUpdated}
-          onFilterChanged={handleFilterChanged}
+          onRowDataUpdated={filtered.onRowDataUpdated}
+          onFilterChanged={filtered.onFilterChanged}
           {...GRID_BASE_PROPS}
           {...gridColumnStateProps}
         />

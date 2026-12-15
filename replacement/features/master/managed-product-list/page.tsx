@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import 'ag-grid-enterprise';
 import { AgGridReact } from 'ag-grid-react';
@@ -12,6 +11,7 @@ import {
   SEARCH_LABEL_CLASS,
   BUTTON_STYLES,
   BUTTON_BASE,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
 } from '@/styles/commonStyles';
 import {
   GRID_DEFAULT_COL_DEF,
@@ -43,6 +43,7 @@ import type { ProductTargetData } from './managedProductList.types';
 import { EMPTY_TARGET_FORM, INITIAL_SEARCH_FILTERS } from './constants';
 import { isAreaOverlapped } from './utils';
 import { ACTIONS_CELL_COLUMN } from './components/ActionsCellRenderer';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 一覧グリッドの行ID（→ 画面設計標準 4.7）。サンプルデータの id、新規登録行は登録時に採番した id を使う
 const getRowId = (params: GetRowIdParams<ProductTargetData>) => params.data.id;
@@ -473,12 +474,7 @@ export default function ManagedProductList() {
           {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
           <CopyableArea className="shrink-0">
             <CollapsibleCard
-              title={
-                <span className="flex items-center gap-2">
-                  <Search className="h-5 w-5 text-gray-700" />
-                  検索条件
-                </span>
-              }
+              title={<SearchCardTitle />}
               // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
               className="shrink-0"
               // クリアボタンはヘッダーバーに置く（計画一覧と同一体裁。検索はリアルタイムのため検索ボタンは廃止）
@@ -606,7 +602,7 @@ export default function ManagedProductList() {
             headerActions={
               <>
                 <button
-                  className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
+                  className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} ${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
                   onClick={handleAddRow}
                   aria-label="+管理対象商品登録"
                 >

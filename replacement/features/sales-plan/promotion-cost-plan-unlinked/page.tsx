@@ -30,6 +30,7 @@ import {
 } from './components/NonProductExpensePane';
 import { RightPane } from '@/components/ui/right-pane';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
+import { usePlanCommentLog } from '@/features/sales-plan/shared/plan-detail/usePlanCommentLog';
 import { Label } from '@/components/ui/label';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { ExpenseBlockFields } from '@/features/sales-plan/shared/common/ExpenseBlockFields';
@@ -69,6 +70,13 @@ const requiredMsg = (fields: string[]): string =>
 export default function PromotionCostPlanUnlinked() {
   // フッターのコメント入力（差戻し理由など）
   const [commentInput, setCommentInput] = useState('');
+  // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
+  const { log: commentLog, handleActionWithToast } = usePlanCommentLog({
+    userName: CURRENT_USER_NAME,
+    items: COMMENT_HISTORY_DATA,
+    commentInput,
+    setCommentInput,
+  });
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
   // 拡売費グリッドへの行操作ハンドル（追加/コピー/編集/削除を反映）
@@ -224,7 +232,7 @@ export default function PromotionCostPlanUnlinked() {
               </section>
 
               {/* 拡売費計画（タブ廃止・カード表示） */}
-              <section className="mb-4" aria-labelledby="expense-heading">
+              <section aria-labelledby="expense-heading">
                 <h2 id="expense-heading" className="sr-only">
                   拡売費計画
                 </h2>
@@ -320,7 +328,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
-                onClick={() => toast.success('差し戻しました。')}
+                onClick={() => handleActionWithToast('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -328,7 +336,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => toast.success('承認しました。')}
+                onClick={() => handleActionWithToast('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -336,7 +344,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => toast.success('計画を取り戻しました。')}
+                onClick={() => handleActionWithToast('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -344,7 +352,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => toast.success('計画承認申請を送信しました。')}
+                onClick={() => handleActionWithToast('apply')}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -357,7 +365,7 @@ export default function PromotionCostPlanUnlinked() {
                   expenseGridRef.current?.clearSavedMarks?.();
                   // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
                   activity.reset();
-                  toast.success('販売計画を保存しました。');
+                  handleActionWithToast('save');
                 }}
               >
                 <Save className="h-4 w-4" />
@@ -512,6 +520,7 @@ export default function PromotionCostPlanUnlinked() {
           value: commentInput,
           onChange: setCommentInput,
         }}
+        log={commentLog}
       />
     </div>
   );

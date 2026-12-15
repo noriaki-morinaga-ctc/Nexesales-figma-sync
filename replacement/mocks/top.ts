@@ -332,25 +332,28 @@ export const PLAN_LIST_ROWS: PlanListRow[] = [
         primary: '日本アクセス札幌支店',
         thirdCode: '30510',
         third: '日本アクセス株式会社北海道FC',
+        innerCode: '10000012',
       },
       {
         primaryCode: '1101',
         primary: '三菱食品株式会社北見営業所',
         thirdCode: '30420',
         third: '三菱食品株式会社広島FC',
-        isRepresentative: true,
+        innerCode: '10000047',
       },
       {
         primaryCode: '1105',
         primary: '伊藤忠食品札幌支店',
         thirdCode: '30230',
         third: '伊藤忠食品株式会社東北支社',
+        innerCode: '10000031',
       },
       {
         primaryCode: '1101',
         primary: '三菱食品株式会社北見営業所',
         thirdCode: '30110',
         third: '三菱食品株式会社札幌FC',
+        innerCode: '10000025',
       },
     ],
   },
@@ -383,13 +386,14 @@ export const PLAN_LIST_ROWS: PlanListRow[] = [
         primary: '加藤産業仙台支店',
         thirdCode: '40120',
         third: '加藤産業株式会社東北FC',
+        innerCode: '10000058',
       },
       {
         primaryCode: '2205',
         primary: '日本アクセス仙台営業所',
         thirdCode: '40210',
         third: '日本アクセス株式会社首都圏支社',
-        isRepresentative: true,
+        innerCode: '10000063',
       },
     ],
   },
@@ -433,7 +437,7 @@ const withTotalRow = (rows: SummaryCountRow[]): SummaryCountRow[] => [
   },
 ];
 
-// 販売計画（5月分・6月分・7月分・8月分）
+// 販売計画（5月・6月・7月・8月）
 export const SUMMARY_PLAN_ROWS: SummaryCountRow[] = withTotalRow([
   { category: '未申請', counts: [45, 320, 540, 610] },
   { category: '承認待ち', counts: [128, 586, 1839, 2058] },
@@ -443,11 +447,11 @@ export const SUMMARY_PLAN_ROWS: SummaryCountRow[] = withTotalRow([
   { category: '未承認確定', counts: [214, 95, 60, 41] },
 ]);
 
-// 支払（6月分）
+// 支払（6月）
 export const SUMMARY_PAYMENT_ROWS: SummaryCountRow[] = withTotalRow([
   { category: '未申請', counts: [210] },
   { category: '承認待ち', counts: [2] },
-  { category: '差戻し', counts: [13] },
+  { category: '承認差戻し', counts: [13] },
   { category: '検印待ち', counts: [487] },
   { category: '検印差戻し', counts: [67] },
   { category: '検印済', counts: [556] },

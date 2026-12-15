@@ -350,6 +350,8 @@ input[type='number'].no-spinner {
 
 /* ツールバーのアウトライン補助ボタン（青枠・小） */
 .btn-toolbar-outline {
+  /* カードの見出しの行のボタンは高さ 2rem にそろえる（UX-229 → 02 §11） */
+  height: 2rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;

@@ -6,7 +6,6 @@
 // サイズは h-4 w-4（既存ステータス列の h-5 w-5 より一段小さくする）。
 // 色は Tailwind 標準クラスのみを使い、任意値・inline style は使わない。
 import {
-  Split,
   ArrowLeftRight,
   Circle,
   Contrast,
@@ -16,6 +15,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { EmptyValue } from '@/components/ui/empty-value';
 import { Badge } from '@/components/ui/badge';
+import { SplitIcon } from '@/components/shared/common/SplitIcon';
 
 interface StatusMarkProps {
   /** 表示するアイコン（lucide-react） */
@@ -108,7 +108,7 @@ export function SplitTransferMarks({
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {isSplit && (
         <LabeledStatusMark
-          icon={Split}
+          icon={SplitIcon}
           label="分割有"
           colorClass="text-blue-700"
         />
@@ -141,7 +141,7 @@ export function SplitPresenceBadge({ hasSplit }: SplitPresenceBadgeProps) {
       variant="outline"
       className="rounded-full border-blue-300 bg-blue-50 font-bold text-blue-700"
     >
-      <Split aria-hidden="true" />
+      <SplitIcon aria-hidden="true" />
       分割あり
     </Badge>
   ) : (

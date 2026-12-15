@@ -105,12 +105,7 @@ export function SearchPane({
 
   return (
     <>
-      <CollapsibleCard
-        title="基本情報"
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        className="mb-4"
-      >
+      <CollapsibleCard title="基本情報" open={isOpen} onOpenChange={setIsOpen}>
         <div className={BASIC_INFO_BODY_CLASS}>
           {/* 1行目: 対象年月（月ストリップ）とステータス */}
           {/* ステータスの位置は対象年月の col-span で制御する（等幅5列を維持）。

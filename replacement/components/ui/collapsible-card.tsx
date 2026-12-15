@@ -6,7 +6,11 @@ import {
   CollapsibleTrigger,
 } from './collapsible';
 import { cn } from './utils';
-import { CARD_CLASS, CARD_TITLE_CLASS } from '@/styles/commonStyles';
+import {
+  CARD_CLASS,
+  CARD_HEADER_CLASS,
+  CARD_TITLE_CLASS,
+} from '@/styles/commonStyles';
 
 interface CollapsibleCardProps {
   // ヘッダーに表示するタイトル（文字列・任意要素どちらも可）
@@ -147,7 +151,7 @@ export function CollapsibleCard({
         // 操作要素がある場合：トリガーを「タイトル」と「シェブロン」に分け、
         // 操作要素はトリガーの外側に置く。シェブロンは常にバー右端。
         // titleActions はタイトルのすぐ右、headerActions はシェブロンの左（右寄せ）。
-        <div className="card-header-accent bg-white flex w-full items-center gap-2 px-3 py-2 hover:bg-slate-50 transition-colors">
+        <div className={cn(CARD_HEADER_CLASS, 'w-full gap-2 hover:bg-slate-50 transition-colors')}>
           {/* 開閉トリガーは画面ロック（screen-locked）下でも操作可能に保つ。
               data-keep-active でグレーアウト対象から除外し、pointer-events-auto で
               クリックを有効化する（ロック外では無害）。 */}
@@ -201,7 +205,10 @@ export function CollapsibleCard({
         // 操作要素が無い場合：バー全体が開閉トリガー
         <CollapsibleTrigger
           data-keep-active
-          className="group bg-white px-3 py-2 card-header-accent flex w-full items-center justify-between gap-4 hover:bg-slate-50 transition-colors outline-none focus:outline-none focus-visible:outline-none focus:ring-0 pointer-events-auto"
+          className={cn(
+            CARD_HEADER_CLASS,
+            'group w-full justify-between gap-4 hover:bg-slate-50 transition-colors outline-none focus:outline-none focus-visible:outline-none focus:ring-0 pointer-events-auto'
+          )}
         >
           <span
             className={cn(

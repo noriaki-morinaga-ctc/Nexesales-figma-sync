@@ -14,7 +14,7 @@ import type {
   GetRowIdParams,
   RowDoubleClickedEvent,
 } from 'ag-grid-community';
-import { Search, Clock, CheckCircle, Plus, Trash2 } from 'lucide-react';
+import { Clock, CheckCircle, Plus, Trash2 } from 'lucide-react';
 import { SearchRangeField } from '@/components/ui/search-range-field';
 import { CopyableArea } from '@/components/ui/copyable-area';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
@@ -43,6 +43,7 @@ import {
   FIT_CELL_CLASS,
   FIT_GRID_CLASS,
   FIT_LABEL_CLASS,
+  CARD_HEADER_BUTTON_HEIGHT_CLASS,
 } from '@/styles/commonStyles';
 import { BILLING_LIST } from '@/mocks/common/billing';
 import {
@@ -57,6 +58,7 @@ import {
 import type { BillingRow, BillingStatus } from '@/types/billing';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 選択条件の未選択（＝絞り込まない）を表す値。未選択は「指定なし」と表示し、
 // 「全て」の選択肢は持たない（→ 02 §9）。
@@ -508,12 +510,7 @@ export default function BillingList() {
         {/* 検索条件の値は Ctrl+C／右クリック「コピー」で表示中の値をコピーできる（CopyableArea → 02 §15） */}
         <CopyableArea className="shrink-0">
           <CollapsibleCard
-            title={
-              <span className="flex items-center gap-2">
-                <Search className="h-5 w-5 text-gray-700" />
-                検索条件
-              </span>
-            }
+            title={<SearchCardTitle />}
             // 画面が低くてもグリッドに押しつぶされないよう縮めない（足りない分は画面側がスクロールする）
             className="shrink-0"
             // クリアボタンはヘッダーバーに置き、専用の行を使わない（検索はリアルタイムのため検索ボタンは廃止。計画一覧と同一体裁）
@@ -635,7 +632,7 @@ export default function BillingList() {
             /* 新規作成：明細0件の入力単位で請求詳細を開く（カード開閉はしない） */
             <button
               onClick={handleCreate}
-              className={`flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
+              className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} flex items-center gap-1 px-2 py-1 whitespace-nowrap text-sm ${BUTTON_STYLES.outline} ${BUTTON_BASE}`}
               aria-label="新規作成"
             >
               <Plus className="h-4 w-4" />

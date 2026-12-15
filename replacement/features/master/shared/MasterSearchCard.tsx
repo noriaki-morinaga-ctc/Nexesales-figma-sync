@@ -16,7 +16,7 @@
 // 右ペイン・一覧の見出しは項目名（label）のまま
 
 import { Fragment } from 'react';
-import { Search } from 'lucide-react';
+
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { CopyableArea } from '@/components/ui/copyable-area';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
@@ -47,6 +47,7 @@ import {
   startToKey,
   toComboOptions,
 } from './masterUtils';
+import { SearchCardTitle } from '@/components/ui/search-card-title';
 
 // 検索条件の並び：ラベル列（max-content＝その列で最も長いラベル）＋入力列（minmax(0,1fr)＝残りを 5 列で等分）を 5 組（→ 05 ラベルが幅に収まらない画面）
 const SEARCH_FORM_CLASS =
@@ -277,12 +278,7 @@ export function MasterSearchCard({
   return (
     <CopyableArea className="shrink-0">
       <CollapsibleCard
-        title={
-          <span className="flex items-center gap-2">
-            <Search className="h-5 w-5 text-gray-700" aria-hidden="true" />
-            検索条件
-          </span>
-        }
+        title={<SearchCardTitle />}
         // 画面が低くても一覧カードに押しつぶされないよう縮めない（→ 05 一覧画面の型）
         className="shrink-0"
         // クリアはヘッダーに置き、専用の行を使わない（検索はリアルタイムのため検索ボタンは設けない）

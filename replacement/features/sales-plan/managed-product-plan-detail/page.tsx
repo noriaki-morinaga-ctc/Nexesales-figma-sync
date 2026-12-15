@@ -470,7 +470,7 @@ export default function ManagedProductPlanDetail() {
         <div className="flex-1 overflow-x-auto overflow-y-auto">
           <div className="min-w-300">
             {/* ヘッダ部（タイトル + 情報カード） */}
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-6 pt-3">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="計画詳細(管理対象商品)" />
 
@@ -584,8 +584,8 @@ export default function ManagedProductPlanDetail() {
               </CollapsibleCard>
             </div>
 
-            {/* グリッド部 */}
-            <div className="px-6 pt-3 pb-2">
+            {/* グリッド部（基本情報との間は基本情報のカードの mb-3 だけ → UX-229） */}
+            <div className="px-6 pb-2">
               <div>
                 <div className={`${CARD_CLASS} overflow-hidden`}>
                   {/* グリッド本体（1920x1080 のPCで画面いっぱいに表示）。減算値 7.5rem は

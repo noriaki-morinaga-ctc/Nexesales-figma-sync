@@ -20,6 +20,7 @@ import {
   withNegativeMark,
   withLegendHeader,
   copySourceLegendItems,
+  pinnedColSpanThrough,
 } from '@/components/grid';
 import { DeltaCell } from '@/components/ui/delta-cell';
 import {
@@ -284,7 +285,7 @@ export const buildDetailColumnDefs = ({
           ...copySourceLeftBorder(params.data?._copySource),
         }),
         // 合計行は対象年月＋企画（固定列）を結合して「合計」と表示
-        colSpan: (params: any) => (params.node?.rowPinned ? 2 : 1),
+        colSpan: pinnedColSpanThrough('campaign'),
         // 編集不可（自動表示）。読み取り専用のため editor 設定は持たない。
         editable: false,
       },
@@ -318,7 +319,7 @@ export const buildDetailColumnDefs = ({
       cellClass: 'ag-cell-left',
       cellStyle: requiredCellStyle,
       // 合計行は企画名～一般卸メッシュ（スクロール列）を結合（表示は空欄）
-      colSpan: (params: any) => (params.node?.rowPinned ? 8 : 1),
+      colSpan: pinnedColSpanThrough('wholesaleMesh'),
       editable: baseEditable,
       cellEditor: 'agTextCellEditor',
       valueFormatter: withNegativeMark((params: any) =>
@@ -440,6 +441,9 @@ export const buildDetailColumnDefs = ({
       headerTooltip:
         '販促区分[自動表示]サマリ商品/一般卸メッシュに紐づく販促区分を取得表示',
     },
+    // コード値・区分値の列（既定は非表示）は名称の列のすぐ前に置き、列選択でコード・名称の順に並べる
+    //（UI/UX分科会 20261210 追加回 決定事項20・UI/UX UX-236。PJルール：名称と別の列で保持）
+    codeColumns.metaBrandCode,
     {
       headerName: 'メタブランド',
       field: 'metaBrand',
@@ -450,6 +454,7 @@ export const buildDetailColumnDefs = ({
       headerTooltip:
         'メタブランド[自動表示]サマリ商品/一般卸メッシュに紐づくメタブランドを取得表示',
     },
+    codeColumns.containerCapacityCode,
     {
       headerName: '容器容量G',
       field: 'containerCapacityG',
@@ -460,6 +465,7 @@ export const buildDetailColumnDefs = ({
       headerTooltip:
         '容器容量G[自動表示]サマリ商品/一般卸メッシュに紐づく容器容量Gを取得表示',
     },
+    codeColumns.summaryProductCode,
     {
       // 定番商品=グレー（一般卸メッシュを使用）、新商品/特殊/ギフト=黄（セレクトボックス）
       headerName: 'サマリ商品',
@@ -472,6 +478,7 @@ export const buildDetailColumnDefs = ({
       filter: true,
       headerTooltip: 'サマリ商品[自動表示]前年同月実績のサマリ商品を取得表示',
     },
+    codeColumns.wholesaleMeshCode,
     {
       // 定番商品=黄（セレクトボックス）、新商品=白、特殊商品=グレー（不使用）、ギフト=白（自動表示）
       headerName: '一般卸メッシュ',
@@ -485,11 +492,6 @@ export const buildDetailColumnDefs = ({
       headerTooltip:
         '一般卸メッシュ[自動表示]前年同月実績の一般卸メッシュを取得表示',
     },
-    // コード値・区分値の列（PJルール：名称と別列で保持。既定は非表示で列メニューから表示できる）
-    codeColumns.metaBrandCode,
-    codeColumns.containerCapacityCode,
-    codeColumns.summaryProductCode,
-    codeColumns.wholesaleMeshCode,
     {
       // ギフトは上旬/中旬/下旬の3行1セット。販売期間はセット構成として自動表示（非活性）。
       // セル結合対象外（行ごとに表示）。

@@ -54,11 +54,55 @@ export const paymentFooterActionStateOf = (
   };
 };
 
-// 「支払無し」ボタンの説明（マウスを乗せると出る）。理由を書く欄は、画面に実際にある欄を案内する（UI/UX UX-073）。
-//   note    … 支払情報に「備考」がある画面（→ 20260724_第23回_共通 決定事項8「理由は備考欄へ書く」）
-//   comment … 備考が無い画面（フッターのコメント欄へ書く）
-export const NO_PAYMENT_TITLE = {
-  note: '当月は支払が発生しない伝票にします。理由は支払情報の備考へ入力してください',
-  comment:
-    '当月は支払が発生しない伝票にします。理由は画面下部のコメントへ入力してください',
-} as const;
+// 「支払無し」ボタンの説明（マウスを乗せるとすぐ出る吹き出し。NoPaymentButton が出す）。
+// 理由の入力先はフッターの「コメント」と案内する（手売り・自販機共通。→ UI/UX分科会 20261210 追加回 決定事項7）。
+export const NO_PAYMENT_GUIDE =
+  '当月は支払が発生しない伝票にします。理由はコメントへ入力してください。';
+
+// フッターの操作（コメント履歴の操作名を付けるもの。UI/UX分科会 20261210 追加回 決定8、UX-238）
+export type PaymentFooterAction =
+  | 'save'
+  | 'apply'
+  | 'withdraw'
+  | 'approve'
+  | 'reject'
+  | 'seal'
+  | 'noPayment';
+
+// コメント履歴に出す操作名
+export const PAYMENT_FOOTER_ACTION_LABEL: Record<PaymentFooterAction, string> =
+  {
+    save: '保存',
+    apply: '申請',
+    withdraw: '取戻し',
+    approve: '承認',
+    reject: '差戻し',
+    seal: '検印',
+    noPayment: '支払無し',
+  };
+
+// 操作の後のステータス（コメント履歴に付ける。モックはステータスを変えないため、行き先をここで決める）。
+//   保存 … 変わらない／申請 … 承認待ち（検印差戻しからは検印待ち）／取戻し … 未申請／承認 … 検印待ち
+//   差戻し … 承認差戻し（検印待ちからは検印差戻し）／検印 … 検印済／支払無し … 支払無し⇔未申請
+// TODO: API 連携時は、操作の登録で返ってきたステータスを使う。
+export const paymentStatusAfterAction = (
+  action: PaymentFooterAction,
+  status: string
+): string => {
+  switch (action) {
+    case 'save':
+      return status;
+    case 'apply':
+      return status === '検印差戻し' ? '検印待ち' : '承認待ち';
+    case 'withdraw':
+      return '未申請';
+    case 'approve':
+      return '検印待ち';
+    case 'reject':
+      return status === '検印待ち' ? '検印差戻し' : '承認差戻し';
+    case 'seal':
+      return '検印済';
+    case 'noPayment':
+      return status === '支払無し' ? '未申請' : '支払無し';
+  }
+};
