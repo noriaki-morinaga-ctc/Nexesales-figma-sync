@@ -21,6 +21,7 @@ import {
   GRID_SORT_ICONS,
 } from './gridCommon';
 import { applyInputGridTheme } from './gridInputTheme';
+import { installRowEnterMotion } from './rowEnterMotion';
 import { gridMainMenuItems } from './gridFilterClearMenu';
 import { cellHoverCopyHandlers } from './CellHoverCopy';
 import { recordAutoSizedColumnWidths } from './columnStandardWidth';
@@ -48,8 +49,12 @@ export function setupAgGrid(): void {
     localeText: AG_GRID_LOCALE_JA, // 全グリッド共通の日本語ロケール
     theme: GRID_THEME, // 全画面共通グリッドテーマ
     // 入力できる列がある表は縦罫線を引くテーマ（GRID_INPUT_THEME）に切り替える（→ grid/gridInputTheme・UX-125）。
-    // 画面で onNewColumnsLoaded を渡さない（渡すとこれが効かない）
-    onNewColumnsLoaded: applyInputGridTheme,
+    // 画面で onNewColumnsLoaded を渡さない（渡すとこれが効かない）。
+    // あわせて、行の開閉で加わった行を下の行がずれ始めてから現れさせる動きを登録する（→ grid/rowEnterMotion・UX-250）
+    onNewColumnsLoaded: (event) => {
+      applyInputGridTheme(event);
+      installRowEnterMotion(event.api);
+    },
     // 右クリックメニューの共通化（フィルタ項目の追加＋エクスポートの全件出力化）。
     // グリッド側で getContextMenuItems= を指定しない場合はこれが適用される
     //（個別指定があればそちらが優先。指定する場合も同じ関数を渡すこと）。

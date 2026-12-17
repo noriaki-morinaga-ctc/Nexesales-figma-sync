@@ -1,5 +1,11 @@
+import { useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { RowActionMenu } from './GridComponents';
 
 // 明細の行の操作（コピー・削除・分割など）を出す共通部品（UI/UX UX-126。UI/UX分科会 第2回 決定10 → 02 §7「行の操作」）。
@@ -26,6 +32,12 @@ export interface RowAction {
   disabledReason?: string | null;
   /** 理由を出さずに押せなくする */
   disabled?: boolean;
+  /**
+   * 押したときに、アイコンのすぐ下に小さい窓（Popover）を出して中身を描く（行数を入れて分割するなど）。
+   * 渡すと onClick は呼ばない（窓の中の操作で close を呼んで閉じる）。「︙」のメニューにまとめたときは onClick を呼ぶ。
+   * ※ UI/UX分科会 検討事項 No.4 の試作（支払詳細(自販機)の分割の行数）
+   */
+  popover?: (close: () => void) => ReactNode;
 }
 
 // 色ごとのクラス（並べるアイコン・メニューの項目）
@@ -96,6 +108,10 @@ export function RowActions({ actions, subject }: RowActionsProps) {
     <div className="flex h-full items-center justify-center gap-1">
       {actions.map((a) => {
         const off = a.disabled || !!a.disabledReason;
+        if (a.popover && !off)
+          return (
+            <PopoverActionButton key={a.label} action={a} subject={subject} />
+          );
         const Icon = a.icon;
         return (
           <button
@@ -119,5 +135,35 @@ export function RowActions({ actions, subject }: RowActionsProps) {
         );
       })}
     </div>
+  );
+}
+
+// 押すと小さい窓を開く操作のアイコン（RowAction.popover）。見た目は並べるアイコンと同じ
+function PopoverActionButton({
+  action,
+  subject,
+}: {
+  action: RowAction;
+  subject?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const Icon = action.icon;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={subject ? `${subject}を${action.label}` : action.label}
+          aria-haspopup="dialog"
+          title={action.label}
+          className={`rounded p-1 transition-colors focus:ring-2 focus:outline-none ${INLINE_TONE_CLASS[action.tone]}`}
+        >
+          <Icon className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto p-3">
+        {action.popover?.(() => setOpen(false))}
+      </PopoverContent>
+    </Popover>
   );
 }

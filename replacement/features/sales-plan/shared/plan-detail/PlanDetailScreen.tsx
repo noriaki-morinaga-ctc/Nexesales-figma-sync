@@ -8,7 +8,6 @@ import {
   Send,
   Check,
   Undo2,
-  Copy,
   CornerUpLeft,
   ArrowLeft,
 } from 'lucide-react';
@@ -231,7 +230,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
 
   // 対象年月の月インデックス（0始まり）。月別展開・拡売費の計上月ずらしの基準になる。
   // 月の解釈は utils/common/yearMonth の monthIndex0Of に集約する。PlanAggregationPane の
-  // 「○月合計／1〜○月累計」も同じヘルパーを使うため、独自解釈するとソースの基準月と
+  // 「○月／累計」も同じヘルパーを使うため、独自解釈するとソースの基準月と
   // 表示期間がズレる（基本情報の対象年月＝集計の基準月、という不変条件を壊さない）。
   const targetMonthIdx0 =
     monthIndex0Of(targetYearMonth) ?? DEFAULT_TARGET_MONTH_IDX0;
@@ -743,15 +742,12 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         </div>
 
         {/* 拡売費「参照」下ペイン：自計画（過去12か月）を表示し、コピーボタンで拡売費計画へ追加。
-            プッシュ式：親画面に被さらず中身を押し上げるため、参照表と拡売費計画を同時に視認できる。 */}
+            プッシュ式：親画面に被さらず中身を押し上げるため、参照表と拡売費計画を同時に視認できる。
+            開くのは拡売費計画の見出しの［拡売費計画(コピー元)］だけ。閉じているときの画面下のつまみ
+            「過去の拡売費計画からコピー」は出さず、その分の高さを販売計画のカードに回す（Figma 計画詳細(NET) #72・UX-248）。 */}
         <BottomPane
-          open
-          collapsed={!isReferencePaneShown}
-          onCollapsedChange={(next) => setIsReferencePaneShown(!next)}
+          open={isReferencePaneShown}
           onClose={() => setIsReferencePaneShown(false)}
-          prominentTab
-          collapsedTabLabel="過去の拡売費計画からコピー"
-          collapsedTabIcon={<Copy className="h-4 w-4" />}
           title="拡売費計画(コピー元)"
           titleExtra={
             <PlanReferencePeriodField

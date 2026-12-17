@@ -823,9 +823,10 @@ export default function PaymentDetailVending() {
     [setActiveDetailData, expandSplitGroup]
   );
 
-  // 分割ボタン（行アクション）：押した行を分割元とし、分割先行を1件追加する。
+  // 分割ボタン（行アクション）：押した行を分割元とし、分割先行を count 件追加する
+  //（行数は分割アイコンの小さい窓で入れる。UI/UX分科会 検討事項 No.4 の試作）。
   const handleSplitRow = useCallback(
-    (row: ExpenseItemData) => {
+    (row: ExpenseItemData, count = 1) => {
       setActiveDetailData((prev) => {
         // 分割元行を「分割済」にする。
         const withSource = prev.map((item) =>
@@ -860,14 +861,22 @@ export default function PaymentDetailVending() {
           splitDestNote1: row.note1,
           splitDestNote2: row.note2,
         };
-        // 同じ分割グループの最下行の直後へ挿入する。
+        // 同じ分割グループの最下行の直後へ挿入する。2件目以降はその下へ続けて足す
         const next = [...withSource];
         next.splice(insertIndex, 0, newRow);
+        for (let k = 1; k < count; k++) {
+          const more = splitGroupInsertInfo(next, row.id);
+          next.splice(more.insertIndex, 0, { ...newRow, id: more.nextId });
+        }
         return next;
       });
       // 折り畳み中に追加すると追加行が隠れてしまうため、対象グループを開く。
       expandSplitGroup(row.id);
-      toast.success('分割行を追加しました。');
+      toast.success(
+        count > 1
+          ? `分割行を${count}件追加しました。`
+          : '分割行を追加しました。'
+      );
     },
     [setActiveDetailData, expandSplitGroup]
   );

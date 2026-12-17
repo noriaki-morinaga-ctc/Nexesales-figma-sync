@@ -46,6 +46,7 @@ import {
   splitGroupRowClassRules,
   redrawSplitRows,
   codeNameColumns,
+  autoSizeOpenedGroupColumns,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
@@ -2119,9 +2120,10 @@ export const NonProductExpensePane = forwardRef<
             rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
             suppressMovableColumns={true}
             ensureDomOrder={true}
-            // 列幅・並び順・ソートの永続化（→ 02 §7）。列幅は設計値を優先するため
-            // 初回の自動フィット（autoSize）は行わない。
+            // 列幅・並び順・ソートの永続化（→ 02 §7）。保存済みの状態が無い初回は列の幅を値に合わせる
             {...gridColumnStateProps}
+            // 経費項目の列グループを開いたら、出てきた列の幅も値に合わせる（→ 02 §7・UX-242）
+            onColumnGroupOpened={autoSizeOpenedGroupColumns}
             onRowDataUpdated={(e) => {
               // 枝番の増減で変わる分割のまとまりの線を付け直す（UX-168）。光らせより先に描き直す
               redrawSplitRows<ExpenseRow>(

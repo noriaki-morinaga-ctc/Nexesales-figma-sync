@@ -38,7 +38,8 @@ export function DeleteDetailDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>明細削除</DialogTitle>
-          <DialogDescription>
+          {/* 本文はほぼ黒（→ 02 §10） */}
+          <DialogDescription className="text-gray-900">
             {hasDestRows
               ? '選択した明細と、紐づく分割先の明細をすべて削除します。よろしいですか？'
               : '選択した明細を削除してもよろしいですか？'}
@@ -46,10 +47,10 @@ export function DeleteDetailDialog({
         </DialogHeader>
         {target && (
           <div className="py-4">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-900">
               <strong>経費項目:</strong> {target.expenseItem || '（未設定）'}
             </p>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-900">
               <strong>金額 (円):</strong> {target.amount}
             </p>
           </div>

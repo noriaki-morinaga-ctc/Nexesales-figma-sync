@@ -166,8 +166,9 @@ export default function ManagedProductPlanList({
   // ※商品販売計画No を対象年月の右へ移動したため v4 へ更新
   //   （旧保存状態のままだと移動前の並び順で復元されるため）。
   // ※詳細ボタン列の廃止・商品販売計画Noのリンク化・列の並び順変更に伴い v5 へ更新。
+  // ※列の flex・minWidth を外し、値に合わせた幅にしたため v6 へ更新（旧保存幅を無効化）。
   const gridColumnStateProps = useGridColumnState(
-    'productSalesPlanList.columnState.v5'
+    'productSalesPlanList.columnState.v6'
   );
 
   const [targetYearMonthStart, setTargetYearMonthStart] = useState('2026/01');
@@ -426,21 +427,17 @@ export default function ManagedProductPlanList({
 
   const columnDefs: ColDef<SalesPlanData>[] = useMemo(
     () => [
-      // データ列は flex で残り幅を分配し、右端に空白列が出ないようにする
+      // 列の幅は値に合わせて自動調整する（flex・minWidth で広げない。右に空きが出てもよい → 02 §7「列状態の永続化」）
       {
         headerName: '商品販売計画No',
         field: 'monthlyPlanNo',
         cellRenderer: PlanNoLinkRenderer,
-        flex: 1.2,
-        minWidth: 112,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '対象年月',
         field: 'targetMonth',
         ...GRID_MONTH_TEXT_FILTER,
-        flex: 1,
-        minWidth: 88,
         cellClass: DATA_CELL_CLASS,
         // データは 'YYYYMM'（検索条件との比較・ソート用）のまま保持し、表示のみ 'YYYY/MM' にする
         valueFormatter: withNegativeMark((params) => {
@@ -453,94 +450,68 @@ export default function ManagedProductPlanList({
       {
         headerName: '販売店コード',
         field: 'retailerCode',
-        flex: 1,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '販売店名称',
         field: 'retailer',
-        flex: 1.5,
-        minWidth: 104,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: 'ステータス',
         field: 'status',
         cellRenderer: StatusRenderer,
-        flex: 1,
-        minWidth: 96,
         // ステータスはアイコン＋文言のため左寄せ（他の一覧画面と同じ。→ 02 §7）
         cellClass: 'cell-left',
       },
       {
         headerName: '三次店コード',
         field: 'tertiaryStoreCode',
-        flex: 1,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '三次店名称',
         field: 'tertiaryStore',
-        flex: 2,
-        minWidth: 144,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '一次店コード',
         field: 'primaryStoreCode',
-        flex: 1,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '一次店名称',
         field: 'primaryStore',
-        flex: 2,
-        minWidth: 144,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '事業場コード',
         field: 'officeCode',
-        flex: 1,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '事業場名称',
         field: 'office',
-        flex: 1,
-        minWidth: 88,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '部署コード',
         field: 'departmentCode',
-        flex: 1,
-        minWidth: 88,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '部署名称',
         field: 'department',
-        flex: 1.3,
-        minWidth: 104,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '作成者コード',
         field: 'salesRepCode',
-        flex: 1,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
       {
         headerName: '作成者名称',
         field: 'salesRep',
-        flex: 1.2,
-        minWidth: 96,
         cellClass: DATA_CELL_CLASS,
       },
     ],

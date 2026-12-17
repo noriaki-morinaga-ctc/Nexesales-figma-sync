@@ -11,6 +11,7 @@ import {
   ColGroupDef,
   GetRowIdParams,
   ICellRendererParams,
+  ModelUpdatedEvent,
 } from 'ag-grid-community';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -27,6 +28,7 @@ import {
   gridHeaderStyle,
   rateOverTextColor,
   withNegativeMark,
+  useFitGridHeightToRows,
 } from '@/components/grid';
 
 // 予算比・前年比の行の 100%超過の文字色（経費の項目は赤・それ以外は青。#20 の依頼で
@@ -74,6 +76,7 @@ import {
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
 import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
+import { useAggItemSpanFit, useReportAggItemHeight } from './useAggItemSpanFit';
 
 // 拡売費の項目名。算出内訳（売上連動拡売費＋直接固定費）を併記し、項目セルで2行に改行表示する
 // （GroupCellRenderer が white-space: pre-line のため \n で改行される）。
@@ -134,13 +137,10 @@ interface AnnualTotalData {
 
 // 行ID（→ 画面設計標準 4.7）。項目名（groupName）は項目ごとに一意、サブ項目（計画／実績・予算・
 // 予算差 等）は項目内で一意のため、その組み合わせで一意にする。
-// ただし項目の先頭行は結合行数（groupRowSpan）も含める。AG Grid の rowSpan はセルの生成時にしか
-// 評価されないため、開閉で可視行数が変わったときは先頭行を作り直させて結合を正しく保つ。
-const getRowId = (params: GetRowIdParams<AnnualTotalData>) => {
-  const { groupName, subItem, isFirstInGroup, groupRowSpan } = params.data;
-  const baseId = `${groupName}::${subItem}`;
-  return isFirstInGroup ? `${baseId}::span${groupRowSpan ?? 1}` : baseId;
-};
+// 開閉で結合する行の数が変わったときは、共通フック useAggItemSpanFit がその項目の先頭の行だけ作り直す
+// （id に結合の数を入れると、開閉のたびに先頭の行が新しい行として現れ直して点滅する。UX-250）。
+const getRowId = (params: GetRowIdParams<AnnualTotalData>) =>
+  `${params.data.groupName}::${params.data.subItem}`;
 
 // セルレンダラへ AG Grid の context で渡す開閉状態。
 // 列定義（columnDefs）を作り直さずに chevron の向き・件数表示を追従させるために使う
@@ -149,6 +149,25 @@ interface AnnualTotalGridContext {
   expandedItems: Set<string>;
   expandedRows: Set<string>;
   toggleItem: (itemName: string) => void;
+  // 項目名の高さを知らせる（項目名が結合したセルに収まらないとき先頭の行を高くする → useAggItemSpanFit・UX-249）
+  reportItemHeight: (groupName: string, heightPx: number) => void;
+}
+
+// 年間集計の凡例（選択実績セル）。「サンプル → 説明」の順（決定事項32）。
+// 「反映」ではユーザーが選択した実績か自動反映かの区別が付かないため「選択実績セル」とする。
+// 計画詳細では条件の帯の右端に出す（PlanAggregationPane。UX-245）
+export function AnnualTotalLegend() {
+  return (
+    <div className="flex items-center gap-1 text-sm">
+      <span
+        className="text-black px-2 py-1 font-medium"
+        style={existingFuncCellStyle()}
+      >
+        XXX,XXX
+      </span>
+      <span className="text-black px-2 py-1">：選択実績セル</span>
+    </div>
+  );
 }
 
 interface AnnualTotalTabProps {
@@ -166,6 +185,16 @@ interface AnnualTotalTabProps {
    * 指定時は内部の累計月選択を出さず、この月で「○月」「○月迄累計」を集計する。
    */
   targetMonth?: string;
+  /**
+   * 高さの上限（px）。渡すと表の高さを表示している行の数に合わせ、この高さで止めて表の中で縦にスクロールする
+   * （表の下に空きを作らない → 02 §7「集計表の幅と高さ」・UX-242）。渡さないときは親の高さいっぱい
+   */
+  maxHeight?: number;
+  /**
+   * 凡例を表の上に出さない（親が条件の帯の右端に出すとき。→ 02 §6「販売計画(集計)の条件エリア」・UX-245）。
+   * 表の上の行にほかに出すもの（累計月選択・表示単位）が無ければ、その行ごと出さない
+   */
+  hideLegend?: boolean;
 }
 
 export function AnnualTotalTab({
@@ -175,6 +204,8 @@ export function AnnualTotalTab({
   aggFilter = {},
   source,
   targetMonth,
+  maxHeight,
+  hideLegend = false,
 }: AnnualTotalTabProps) {
   const [internalMonth, setSelectedMonth] = useState('7');
   const selectedMonth = targetMonth ?? internalMonth;
@@ -629,11 +660,39 @@ export function AnnualTotalTab({
     });
   }, [rowData, expandedRows, expandedItems]);
 
+  // 高さの上限を渡されたときは、表の高さを表示している行の数に合わせ、上限で止める（→ 02 §7・UX-242）
+  const isFitHeight = maxHeight !== undefined;
+  // 表の上の行（累計月選択・表示単位・凡例）に出すものがあるか
+  const hasTopRow =
+    targetMonth === undefined || displayUnitProp === undefined || !hideLegend;
+  const fitHeight = useFitGridHeightToRows({
+    rowCount: displayRows.length,
+    maxRows: Number.POSITIVE_INFINITY,
+    minRows: 1,
+    maxHeight,
+  });
+
   // セルレンダラに渡す開閉状態（AG Grid 標準の context）。開閉時は displayRows の変化で
   // 下の refreshCells({ force: true }) が走り、各セルがこの最新の context で再描画される。
+  // 絞り込んだ後の行に合わせて項目のセルを結合し、項目名が収まらない行を高くする（Figma 計画詳細(NET) #20・UX-249）
+  const spanFit = useAggItemSpanFit();
   const gridContext = useMemo<AnnualTotalGridContext>(
-    () => ({ expandedItems, expandedRows, toggleItem }),
-    [expandedItems, expandedRows, toggleItem]
+    () => ({
+      expandedItems,
+      expandedRows,
+      toggleItem,
+      reportItemHeight: spanFit.reportItemHeight,
+    }),
+    [expandedItems, expandedRows, toggleItem, spanFit.reportItemHeight]
+  );
+  // 表の高さを行に合わせる動き（fitHeight）と、結合の数え直し（spanFit）の両方を行の変化で動かす
+  const fitOnModelUpdated = fitHeight.gridProps.onModelUpdated;
+  const handleModelUpdated = useCallback(
+    (event: ModelUpdatedEvent) => {
+      if (isFitHeight) fitOnModelUpdated(event);
+      spanFit.handleModelUpdated(event);
+    },
+    [isFitHeight, fitOnModelUpdated, spanFit]
   );
 
   // 表示行・表示単位（円/千円）・列表示が変わるたびに、セルを強制再描画してから列幅を再調整する。
@@ -880,7 +939,8 @@ export function AnnualTotalTab({
 
     if (isParent) {
       return (
-        <div className="flex h-full cursor-pointer items-center gap-0.5 select-none">
+        // 背の高い行（項目名が収まらず高くした行 → UX-249）でも1行目の高さ（共通の行の高さ 2.25rem）にそろえる
+        <div className="flex h-full max-h-9 cursor-pointer items-center gap-0.5 select-none">
           {expanded ? (
             <ChevronDown className="h-4 w-4 text-gray-500" />
           ) : (
@@ -893,14 +953,23 @@ export function AnnualTotalTab({
 
     return (
       // 子行（額/率）は親の下に1段インデントして表示
-      <div className={`flex h-full items-center ${isChild ? 'pl-5' : ''}`}>
+      <div
+        className={`flex h-full max-h-9 items-center ${isChild ? 'pl-5' : ''}`}
+      >
         {data?.displayLabel ?? params.value}
       </div>
     );
   };
 
   const GroupCellRenderer = (params: ICellRendererParams) => {
-    if (!params.data?.isFirstInGroup) return null;
+    const contentRef = useRef<HTMLDivElement>(null);
+    const isFirst = !!params.data?.isFirstInGroup;
+    useReportAggItemHeight(
+      contentRef,
+      isFirst ? (params.data?.groupName ?? '') : undefined,
+      (params.context as AnnualTotalGridContext).reportItemHeight
+    );
+    if (!isFirst) return null;
     const data = params.data as AnnualTotalData;
     // 項目階層：ネスト分インデント、子項目を持つ項目は chevron＋（折りたたみ時）件数を表示。
     const level = data.itemLevel ?? 0;
@@ -914,6 +983,7 @@ export function AnnualTotalTab({
     return (
       // 項目は左上・太字（集計表の共通の書式 → aggregationTableStyle.ts・UX-095）
       <div
+        ref={contentRef}
         className={AGG_ITEM_CONTENT_CLASS}
         style={{
           whiteSpace: 'pre-line',
@@ -1071,11 +1141,8 @@ export function AnnualTotalTab({
               if (d?.isFirstInGroup && d.itemHasChildren && d.groupName)
                 toggleItem(d.groupName);
             },
-            rowSpan: (params) => {
-              return params.data?.isFirstInGroup
-                ? params.data?.groupRowSpan || 1
-                : 1;
-            },
+            // 結合する行の数は絞り込んだ後に残った行の数（→ useAggItemSpanFit・UX-249）
+            rowSpan: spanFit.rowSpan,
             // 先頭列の左寄せは ag-cell-left、結合したセルの中身は上に置く cell-span-top
             // （grid.css。項目は左上・太字 → 02 §7「集計表の項目と計画／実績の行」・UX-095）
             cellClass: AGG_ITEM_CELL_CLASS,
@@ -1412,53 +1479,50 @@ ${note}`
   }, []);
 
   return (
-    <div className="p-4 overflow-hidden flex flex-col h-full">
-      <div className="flex flex-row items-center justify-between mb-3">
-        <div className="flex items-center gap-4">
-          {/* 基準月を親から渡された場合は選択させない。対象月は基本情報の対象年月で選んでおり
+    <div
+      className={`${hasTopRow ? 'p-4' : 'px-4 pb-4'} overflow-hidden flex flex-col ${isFitHeight ? '' : 'h-full'}`}
+    >
+      {hasTopRow && (
+        <div className="flex flex-row items-center justify-between mb-3">
+          <div className="flex items-center gap-4">
+            {/* 基準月を親から渡された場合は選択させない。対象月は基本情報の対象年月で選んでおり
               グリッドの列見出しでも分かるため、「対象月：X月」は表示しない（第1回手売りセッション 決定事項11） */}
-          {targetMonth === undefined && (
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
-                累計月選択
-              </label>
-              <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
-            </div>
-          )}
+            {targetMonth === undefined && (
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
+                  累計月選択
+                </label>
+                <MonthPicker
+                  value={selectedMonth}
+                  onChange={setSelectedMonth}
+                />
+              </div>
+            )}
 
-          {/* 月別（1〜12月）の表示/非表示は AG Grid 列グループ「月別（1〜12月）」の
+            {/* 月別（1〜12月）の表示/非表示は AG Grid 列グループ「月別（1〜12月）」の
               ヘッダにある折りたたみ/展開トグル（< / >）で行う（専用ボタンは廃止）。 */}
 
-          {/* 表示単位トグル（親から制御される場合は非表示） */}
-          {displayUnitProp === undefined && (
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
-                表示単位
-              </label>
-              <SegmentToggle
-                ariaLabel="表示単位"
-                options={[
-                  { value: 'yen', label: '円' },
-                  { value: 'thousand', label: '千円' },
-                ]}
-                value={displayUnit}
-                onChange={setInternalDisplayUnit}
-              />
-            </div>
-          )}
+            {/* 表示単位トグル（親から制御される場合は非表示） */}
+            {displayUnitProp === undefined && (
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-blue-900 whitespace-nowrap font-bold">
+                  表示単位
+                </label>
+                <SegmentToggle
+                  ariaLabel="表示単位"
+                  options={[
+                    { value: 'yen', label: '円' },
+                    { value: 'thousand', label: '千円' },
+                  ]}
+                  value={displayUnit}
+                  onChange={setInternalDisplayUnit}
+                />
+              </div>
+            )}
+          </div>
+          {!hideLegend && <AnnualTotalLegend />}
         </div>
-        {/* 凡例は「サンプル → 説明」の順で表示し、右端に配置する（決定事項32）。
-            「反映」ではユーザーが選択した実績か自動反映かの区別が付かないため「選択実績セル」とする */}
-        <div className="flex items-center gap-1 text-sm">
-          <span
-            className="text-black px-2 py-1 font-medium"
-            style={existingFuncCellStyle()}
-          >
-            XXX,XXX
-          </span>
-          <span className="text-black bg-white px-2 py-1">：選択実績セル</span>
-        </div>
-      </div>
+      )}
 
       {isColumnSettingsShown && (
         <div className="mb-3 p-4 border rounded-lg bg-gray-50">
@@ -1771,7 +1835,12 @@ ${note}`
       <div className="py-0 w-full flex-1 overflow-hidden">
         <div
           className="annual-total-grid"
-          style={{ height: '100%', width: '100%' }}
+          ref={isFitHeight ? fitHeight.containerRef : undefined}
+          style={
+            isFitHeight
+              ? { ...fitHeight.containerStyle, width: '100%' }
+              : { height: '100%', width: '100%' }
+          }
         >
           <style>{`
               /* （見出しの背景色・文字色は共通テーマ GRID_THEME に委ねる → 02 §7「ヘッダーの配色」・UI/UX UX-031）
@@ -1834,6 +1903,11 @@ ${note}`
             {...GRID_BASE_PROPS}
             ref={gridRef}
             rowData={displayRows}
+            // 高さを行の数に合わせる（行の数・開閉＝onModelUpdated、表の大きさ＝onGridSizeChanged）
+            {...(isFitHeight ? fitHeight.gridProps : {})}
+            onModelUpdated={handleModelUpdated}
+            // 項目名が結合したセルに収まらない項目の先頭の行だけ高くする（AG Grid 公式 getRowHeight。UX-249）
+            getRowHeight={spanFit.getRowHeight}
             getRowId={getRowId}
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}

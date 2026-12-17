@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { NameCodeValue, PlanStoreTier } from '@/types/planDetail';
 import { joinCodeName } from '@/utils/common/nameCode';
+import { ExpandArea } from '@/components/shared/common/ExpandArea';
 import {
   DISPLAY_VALUE_HEIGHT_CLASS,
   FORM_VALUE_CLASS,
@@ -90,31 +91,36 @@ export function StoreTierFields({
         </div>
       </div>
 
-      {/* 開いたときの残りの組。次の行の2列目から右端までを使い、三次店の値の左端（ラベル幅 5.625rem＋間隔 0.5rem）にそろえる */}
-      {hasRest && isExpanded && (
-        <ul
+      {/* 開いたときの残りの組。次の行の2列目から右端までを使い、三次店の値の左端（ラベル幅 5.625rem＋間隔 0.5rem）にそろえる。
+          開閉は開閉カードと同じ動き（ExpandArea。UX-250） */}
+      {hasRest && (
+        <ExpandArea
+          open={isExpanded}
           id={restListId}
-          className="row-start-2 col-start-2 col-span-4 -mt-2 grid grid-cols-subgrid pt-1 border-t border-gray-200 max-h-80 overflow-y-auto"
+          className="row-start-2 col-start-2 col-span-4 -mt-2 grid grid-cols-subgrid"
+          contentClassName="col-span-4 grid grid-cols-subgrid"
         >
-          {restTiers.map((tier, index) => (
-            <li
-              key={`${index}:${tier.third.code}:${tier.first.code}`}
-              className="col-span-4 grid grid-cols-subgrid"
-            >
-              {/* 三次店の値の真下 */}
-              <span className={REST_VALUE_CLASS} title={codeName(tier.third)}>
-                <span className="truncate">{codeName(tier.third)}</span>
-              </span>
-              {/* 一次店の値の真下（代表の一次店と同じ列幅） */}
-              <span
-                className={`${REST_VALUE_CLASS} ${firstStoreColSpanClass}`}
-                title={codeName(tier.first)}
+          <ul className="col-span-4 grid grid-cols-subgrid pt-1 border-t border-gray-200 max-h-80 overflow-y-auto">
+            {restTiers.map((tier, index) => (
+              <li
+                key={`${index}:${tier.third.code}:${tier.first.code}`}
+                className="col-span-4 grid grid-cols-subgrid"
               >
-                <span className="truncate">{codeName(tier.first)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+                {/* 三次店の値の真下 */}
+                <span className={REST_VALUE_CLASS} title={codeName(tier.third)}>
+                  <span className="truncate">{codeName(tier.third)}</span>
+                </span>
+                {/* 一次店の値の真下（代表の一次店と同じ列幅） */}
+                <span
+                  className={`${REST_VALUE_CLASS} ${firstStoreColSpanClass}`}
+                  title={codeName(tier.first)}
+                >
+                  <span className="truncate">{codeName(tier.first)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </ExpandArea>
       )}
     </>
   );

@@ -85,7 +85,10 @@ export function ConfirmDialog({
         </button>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          {/* 本文はほぼ黒（text-gray-900）にして読みやすくする（既定の text-muted-foreground は薄い → 02 §10） */}
+          <AlertDialogDescription className="text-gray-900">
+            {description}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           {!acknowledgeOnly && (

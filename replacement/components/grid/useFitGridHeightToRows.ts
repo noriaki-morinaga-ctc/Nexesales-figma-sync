@@ -23,12 +23,16 @@ interface FitGridHeightToRowsOptions {
   maxRows?: number;
   // 見せる行の数の下限（既定 3）
   minRows?: number;
+  // 高さの上限（px）。行が多くてもこの高さで止め、表の中で縦にスクロールする（行を開くと行が増える集計表など。
+  // 指定しないときは maxRows で止める → 02 §7「集計表の幅と高さ」・UI/UX UX-242）
+  maxHeight?: number;
 }
 
 export function useFitGridHeightToRows({
   rowCount,
   maxRows = DEFAULT_MAX_ROWS,
   minRows = DEFAULT_MIN_ROWS,
+  maxHeight,
 }: FitGridHeightToRowsOptions) {
   // グリッドの入れ物（余白を付けない div に付ける）
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,12 +56,19 @@ export function useFitGridHeightToRows({
         return;
       const rowPx = api.getSizesForCurrentTheme().rowHeight;
       const chromePx = box.clientHeight - viewport.clientHeight;
-      const next = Math.ceil(
-        chromePx + rowPx * clampRows(api.getDisplayedRowCount())
-      );
+      // 見せる行の高さを足す（行ごとに高さが違う表＝項目名が収まらない行を高くした集計表 UX-249 もあるため、
+      // 表示している行の実際の高さで足す。行が下限より少ないときは共通の行の高さで埋める）
+      const shown = clampRows(api.getDisplayedRowCount());
+      let rowsPx = 0;
+      for (let i = 0; i < shown; i++) {
+        rowsPx += api.getDisplayedRowAtIndex(i)?.rowHeight ?? rowPx;
+      }
+      const fitted = Math.ceil(chromePx + rowsPx);
+      const next =
+        maxHeight === undefined ? fitted : Math.min(fitted, maxHeight);
       setHeightPx((prev) => (prev === next ? prev : next));
     },
-    [clampRows]
+    [clampRows, maxHeight]
   );
 
   const fit = useCallback(
@@ -73,10 +84,11 @@ export function useFitGridHeightToRows({
     [measure]
   );
 
+  const estimate = `${INITIAL_CHROME_REM + ROW_HEIGHT_REM * clampRows(rowCount)}rem`;
   const containerStyle: CSSProperties = {
     height:
       heightPx ??
-      `${INITIAL_CHROME_REM + ROW_HEIGHT_REM * clampRows(rowCount)}rem`,
+      (maxHeight === undefined ? estimate : `min(${estimate}, ${maxHeight}px)`),
   };
 
   return {

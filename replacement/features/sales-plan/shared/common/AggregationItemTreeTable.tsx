@@ -36,6 +36,8 @@ import {
   type FormulaDefs,
   GRID_NO_FILTER_COLUMN_TYPES,
   useGridColumnState,
+  autoSizeOpenedGroupColumns,
+  useFitGridHeightToRows,
 } from '@/components/grid';
 import { formulaTooltip } from '@/components/grid/gridCommon';
 import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
@@ -249,8 +251,11 @@ export interface AggregationItemTreeTableProps {
   valueFor?: (row: AggTreeNodeRef, columnKey: string) => string | number;
   // 対象期間サブタブ（指定時はタブを表示し、選択期間の valueFor を使用）
   periodTabs?: AggTreePeriodTab[];
-  // グリッド高さ（px 相当の数値。省略時 420）
+  // グリッド高さ（px 相当の数値。省略時 420）。maxHeight を渡したときは使わない
   height?: number;
+  // 高さの上限（px）。渡すと高さを表示している行の数に合わせ、この高さで止めて表の中で縦にスクロールする
+  //（表の下に空きを作らない → 02 §7「集計表の幅と高さ」・UX-242）
+  maxHeight?: number;
   // ドリルダウン開閉状態を localStorage へ保存するときのキー（画面・表ごとに一意）。
   // 省略時は保存せず、従来どおり常に全て折りたたんだ状態で表示する。
   expandStateKey?: string;
@@ -269,8 +274,8 @@ const DEFAULT_COLUMNS: AggTreeColumn[] = [
   { key: 'prevYearDiff', headerName: '前年差' },
 ];
 
-// シミュレーションの集計表の数値列の幅（固定）。
-const SIMULATION_VALUE_COLUMN_WIDTH_PX = 88;
+// 数値列の列定義の幅（列設定をリセットしたとき・自動調整の前の幅）。初期表示と列グループを開いたときに値に合わせる
+const VALUE_COLUMN_WIDTH_PX = 88;
 
 // グリッドへ渡す行。AggTreeRow に各列の表示値を載せたもの。
 type AggGridRow = AggTreeRow & Record<string, unknown>;
@@ -285,6 +290,7 @@ export function AggregationItemTreeTable({
   valueFor,
   periodTabs,
   height = 420,
+  maxHeight,
   expandStateKey,
   columnStateKey,
 }: AggregationItemTreeTableProps) {
@@ -375,6 +381,16 @@ export function AggregationItemTreeTable({
     columns,
     activeValueFor,
   ]);
+
+  // 高さの上限を渡されたときは、高さを表示している行（開いた行を含む）の数に合わせ、上限で止める（→ 02 §7・UX-242）
+  const isFitHeight = maxHeight !== undefined;
+  const fitHeight = useFitGridHeightToRows({
+    rowCount: rows.filter((r) => (r.hierarchyPath as string[]).length === 1)
+      .length,
+    maxRows: Number.POSITIVE_INFINITY,
+    minRows: 1,
+    maxHeight,
+  });
 
   // 計算式ツールチップの実値行は、画面に出ていない算出元（× 非表示・△ 非表示・
   // 折りたたみ中）の値も表示する。可視性を無視した全ノードの表示値を引けるようにする。
@@ -508,10 +524,9 @@ export function AggregationItemTreeTable({
       headerName,
       field,
       colId: field,
-      // シミュレーションは横幅いっぱいにせず左に詰める。金額のセルを押すと比・差の列が右側に開く
-      ...(isSimulationView
-        ? { width: SIMULATION_VALUE_COLUMN_WIDTH_PX }
-        : { flex: 1, minWidth: 77 }),
+      // 横幅いっぱいに広げず（flex にしない）値に合わせて左に詰める。flex にすると、閉じていた比・差の列が
+      // 開いたときに表の余りの幅を全部取って横に長くなる（UI/UX UX-242）
+      width: VALUE_COLUMN_WIDTH_PX,
       cellStyle: opts.isRate ? rateCellStyle : numberCellStyle,
       ...(opts.collapse ? { columnGroupShow: 'open' as const } : {}),
     });
@@ -550,7 +565,7 @@ export function AggregationItemTreeTable({
         ],
       },
     ];
-  }, [isSimulationView, expandHeaderStore]);
+  }, [expandHeaderStore]);
 
   const defaultColDef = useMemo(
     () => ({
@@ -621,7 +636,11 @@ ${note}`
           })}
         </div>
       )}
-      <div style={{ height }} className="w-full">
+      <div
+        ref={isFitHeight ? fitHeight.containerRef : undefined}
+        style={isFitHeight ? fitHeight.containerStyle : { height }}
+        className="w-full"
+      >
         <AgGridReact
           {...GRID_BASE_PROPS}
           // ツリー表示に必要な設定は共通設定の後ろに置いて優先する
@@ -640,6 +659,10 @@ ${note}`
           onRowDataUpdated={handleRestoreExpandState}
           // 開閉のたびに現在の状態を保存する（AG Grid 公式イベント）
           onRowGroupOpened={handleSaveExpandState}
+          // 予算・前年の比／差の列を開いたら、その列の幅を値に合わせる（→ 02 §7・UX-242）
+          onColumnGroupOpened={autoSizeOpenedGroupColumns}
+          // 高さを行の数に合わせる（行の数・開閉＝onModelUpdated、表の大きさ＝onGridSizeChanged）
+          {...(isFitHeight ? fitHeight.gridProps : {})}
           // 全展開・折り畳みの結果も保存する（AG Grid 公式イベント）
           onExpandOrCollapseAll={handleSaveExpandState}
           onCellMouseOver={formulaHL.onCellMouseOver}

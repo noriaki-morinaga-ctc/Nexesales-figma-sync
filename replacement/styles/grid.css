@@ -41,6 +41,47 @@
    公式の suppressRowHoverHighlight を共通の設定（grid/gridSetup）で付けるため、ここで行・セルのホバーの色を書かない。
    クリックしたセルの枠（フォーカス）は AG Grid 標準のまま。 */
 
+/* 行の開閉の動き（全グリッド共通。Figma 計画詳細(NET) #18・UI/UX UX-250）。
+   AG Grid 標準の行の動き（animateRows）は下の行を 0.4 秒でずらすが、開いた行はその場にいきなり出るため
+   「ぱっ」と開いて見える。下の行は右ペイン・開閉カードと同じ 0.5 秒・同じ緩急（globals.css の --open-motion-duration ほか）でずらし、
+   開いた行（grid/rowEnterMotion が付ける grid-row-enter）は、下の行がずれ始めてから（0.17 秒後）0.33 秒で現れ、下の行と同じ 0.5 秒で動き終わるようにする。
+   動きを止める指定（ag-prevent-animation）は AG Grid の !important のまま効く */
+.ag-row-animation .ag-row {
+  transition:
+    transform var(--open-motion-duration) var(--open-close-motion-ease),
+    top var(--open-motion-duration) var(--open-close-motion-ease),
+    opacity 0.2s;
+}
+.ag-row-animation .ag-row.ag-after-created {
+  transition:
+    transform var(--open-motion-duration) var(--open-close-motion-ease),
+    top var(--open-motion-duration) var(--open-close-motion-ease),
+    height var(--open-motion-duration) var(--open-close-motion-ease),
+    opacity 0.2s;
+}
+@keyframes grid-row-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ag-row.grid-row-enter {
+  /* 開く時間（--open-motion-duration 0.5 秒）の 34% 待って、残りの 66% で現れる（0.17 秒待って 0.33 秒） */
+  animation: grid-row-enter calc(var(--open-motion-duration) * 0.66) ease-out
+    calc(var(--open-motion-duration) * 0.34) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-row-animation .ag-row,
+  .ag-row-animation .ag-row.ag-after-created {
+    transition: none;
+  }
+  .ag-row.grid-row-enter {
+    animation: none;
+  }
+}
+
 /* ============================================
    AG Grid チェックボックス中央配置
    ============================================ */

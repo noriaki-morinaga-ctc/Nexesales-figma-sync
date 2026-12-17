@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/components/ui/utils';
+import { ExpandArea } from '@/components/shared/common/ExpandArea';
 import { formatBreakdownAmount } from '@/utils/payment/payment-detail/paymentAmountBreakdown';
 import type { DataSource } from '@/constants/dataSource';
 import { AmountChip } from './AmountChip';
@@ -47,7 +48,7 @@ export function CollapsibleBreakdownTable({
   return (
     // 開いているときは置き場所の行の幅いっぱいを取る（横に並ぶ行〈拡売費カードの明細追加の行〉の中でも縮まず、
     // 合計表に横スクロールを出さない。UX-210）。閉じているときは中身の幅
-    <div className={cn('space-y-2', className, isOpen && 'w-full basis-full')}>
+    <div className={cn(className, isOpen && 'w-full basis-full')}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="sr-only">{ariaLabel}</span>
         {/* 閉じているときの金額（項目名＋金額の枠 → AmountChip） */}
@@ -76,14 +77,18 @@ export function CollapsibleBreakdownTable({
           {isOpen ? '内訳を閉じる' : '税率別・データ元別の内訳'}
         </button>
       </div>
-      {isOpen && (
-        <PaymentAmountBreakdownTable
-          className="min-w-0 max-w-full"
-          ariaLabel={ariaLabel}
-          items={[item]}
-          dataSourceColumns={dataSourceColumns}
-        />
-      )}
+      {/* 内訳の表は開閉カードと同じ動きで開閉する（ExpandArea。UX-250）。金額の行との間（0.5rem）も動く中に入れ、
+          閉じたときに空きを残さない */}
+      <ExpandArea open={isOpen}>
+        <div className="pt-2">
+          <PaymentAmountBreakdownTable
+            className="min-w-0 max-w-full"
+            ariaLabel={ariaLabel}
+            items={[item]}
+            dataSourceColumns={dataSourceColumns}
+          />
+        </div>
+      </ExpandArea>
     </div>
   );
 }

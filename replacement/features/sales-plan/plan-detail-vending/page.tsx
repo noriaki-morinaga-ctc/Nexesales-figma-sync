@@ -2058,7 +2058,7 @@ export default function PlanDetailVending() {
   // 数式ガイドの色分け凡例と切替ボタン。販売計画・経費計画の各カードのタイトル部
   // （既存ボタンの左）へ同じものを置く。状態（showFormulaGuide）を共有しているため、
   // どちらのボタンで切り替えても両カードが連動する。
-  // 凡例は色相に加え実線/破線でも参照・依存を区別する（→ 06 色以外の手がかり）。
+  // 参照・依存は同じ実線で、色と凡例で区別する（UX-246 → 06 色以外の手がかり）。
   // 数式ガイドの ON/OFF（共通部品。ON のときは凡例も出す → 02 §6・UX-063）
   const formulaGuideActions = (
     <FormulaGuideToggle
@@ -2069,7 +2069,9 @@ export default function PlanDetailVending() {
 
   return (
     <div
-      className="min-w-300"
+      // 画面の外枠を高さいっぱい（min-h-full・縦の flex）にし、本文を flex-1 で伸ばす。カードを全部閉じて中身が
+      // 短くなっても、フッターを画面の下端に残す（Figma 計画詳細(自販機) #53・UX-247 → 02 §13.2）
+      className="min-w-300 min-h-full flex flex-col"
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest('.ag-cell'))
           setFormulaTooltip(null);
@@ -2077,7 +2079,7 @@ export default function PlanDetailVending() {
     >
       {/* 浮遊数式ツールチップ（共通部品。式・実値の各行は折り返さない） */}
       <FloatingFormulaTooltip tooltip={formulaTooltip} />
-      <div className="px-6 pt-3 pb-3">
+      <div className="px-6 pt-3 pb-3 flex-1">
         {/* 画面名はヘッダー（システム名の右）に表示する。
             数式ガイドの操作は販売計画・経費計画の各カードへ置く。 */}
         <ScreenTitle title="計画詳細(自販機)" />

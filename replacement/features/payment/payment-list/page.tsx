@@ -968,7 +968,8 @@ export default function PaymentList() {
             headerName: '支払回数',
             field: 'paymentCount',
             width: 88,
-            cellClass: 'cell-left',
+            // 数値のため右寄せ（一覧の本体の表の支払回数と同じ → 02 §7「セルの寄せ」。Figma 支払詳細(自販機) #102・UI/UX UX-251）
+            cellClass: 'cell-right',
             valueFormatter: withNegativeMark((params: { value: unknown }) =>
               dashIfEmpty(params.value)
             ),

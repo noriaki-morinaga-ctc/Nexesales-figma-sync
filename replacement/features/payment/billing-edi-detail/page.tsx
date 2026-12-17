@@ -161,8 +161,9 @@ export default function BillingEdiDetail() {
   };
 
   return (
-    <div className="min-w-300">
-      <div className="px-6 pt-3 pb-3">
+    // 画面の外枠を高さいっぱいにし、本文を flex-1 で伸ばす。中身が短くてもフッターを画面の下端に残す（UX-247 → 02 §13.2）
+    <div className="min-w-300 min-h-full flex flex-col">
+      <div className="px-6 pt-3 pb-3 flex-1">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="請求EDI取込結果詳細" />
 

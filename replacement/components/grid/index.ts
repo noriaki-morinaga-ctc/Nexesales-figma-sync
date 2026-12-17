@@ -108,6 +108,7 @@ export {
 } from './gridHooks';
 export { useFitColumnsToGridWidth } from './useFitColumnsToGridWidth';
 export { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
+export { autoSizeOpenedGroupColumns } from './autoSizeOpenedGroupColumns';
 export { useFitGridHeightToRows } from './useFitGridHeightToRows';
 export { withHeaderTooltips } from './headerTooltips';
 export { codeNameColumns } from './codeNameColumns';

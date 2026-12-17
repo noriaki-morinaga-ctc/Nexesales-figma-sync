@@ -1,9 +1,9 @@
 // 販売計画(集計)（計画詳細の手売り）の条件エリア（UI/UX分科会 第2回 決定6・決定9）。
 // ・PlanAggregationViewSwitch：開閉カードのタイトル行（titleActions）に置く表示の切替［年間集計｜拡売費集計｜詳細｜グラフ］
-//   と、その右の「›」＋期間の切替［n月合計｜累計｜年間］。期間は詳細・グラフのときだけ出す
+//   と、その右の「›」＋期間の切替［n月｜累計｜年間］。期間は詳細・グラフのときだけ出す
 //   （年間集計・拡売費集計では場所を空けたまま隠し、タイトル行の並びがずれないようにする）。
 //   表示単位も表示の切替のため、タイトル行の最後（縦の区切り線の右）に置く（→ 02 §6「カードの見出しの行の左右」）。
-// ・PlanAggPeriodSwitch：「›」＋期間の切替［n月合計｜累計｜年間］。「累計」を選んでいるときだけ、そのすぐ右に
+// ・PlanAggPeriodSwitch：「›」＋期間の切替［n月｜累計｜年間］。「累計」を選んでいるときだけ、そのすぐ右に
 //   累計の期間（開始月〜終了月）の入力欄 CumulativeRangeInput を出す（UI/UX分科会 追加回 決定3・4、UX-237）。
 // ・PlanAggDisplayUnitToggle：タイトル行の表示単位［円｜千円］（販売計画(集計)の手売り・自販機、シミュレーション（集計）で共通）。
 // ・PlanAggregationConditionBar：本文の先頭に置く条件の帯。薄い灰色の枠の中に、縦の区切り線で区切った
@@ -53,7 +53,7 @@ interface PlanAggregationViewSwitchProps {
   onViewChange: (view: PlanAggView) => void;
   period: PlanAggPeriod;
   onPeriodChange: (period: PlanAggPeriod) => void;
-  // 対象月（「10月合計」の表記に使う。例：'10'）
+  // 対象月（「10月」の表記に使う。例：'10'）
   month: string;
   cumulativeRange: CumulativeRange;
   onCumulativeRangeChange: (range: CumulativeRange) => void;
@@ -105,13 +105,13 @@ interface PlanAggPeriodSwitchProps {
   ariaLabel: string;
   period: PlanAggPeriod;
   onPeriodChange: (period: PlanAggPeriod) => void;
-  // 対象月（「10月合計」の表記に使う。例：'10'）
+  // 対象月（「10月」の表記に使う。例：'10'）
   month: string;
   cumulativeRange: CumulativeRange;
   onCumulativeRangeChange: (range: CumulativeRange) => void;
 }
 
-// 「›」＋期間の切替［n月合計｜累計｜年間］。「累計」のボタンには期間を書かず、「累計」を選んでいるときだけ
+// 「›」＋期間の切替［n月｜累計｜年間］。「累計」のボタンには期間を書かず、「累計」を選んでいるときだけ
 // すぐ右に累計の期間の入力欄を出す（UI/UX分科会 追加回 決定4。計画詳細の手売り・自販機で共通）
 export function PlanAggPeriodSwitch({
   ariaLabel,
@@ -127,7 +127,8 @@ export function PlanAggPeriodSwitch({
       <SegmentToggle
         ariaLabel={ariaLabel}
         options={[
-          { value: 'monthly', label: `${month}月合計` },
+          // 「合計」は付けない（Figma 計画詳細(自販機) #51・UX-244）
+          { value: 'monthly', label: `${month}月` },
           { value: 'cumulative', label: '累計' },
           { value: 'yearly', label: '年間' },
         ]}
@@ -228,9 +229,8 @@ export function PlanAggDisplayUnitToggle({
   );
 }
 
-// 条件の帯の枠（薄い灰色の帯。UX-134。シミュレーション（詳細）の条件の帯でも使う）
-export const CONDITION_BAR_CLASS =
-  'items-center gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 py-1.5';
+// 条件の帯（UX-134。シミュレーション（詳細）の条件の帯でも使う）。背景の色も枠も付けない（UX-245）
+export const CONDITION_BAR_CLASS = 'items-center gap-y-1.5 py-1.5';
 
 // 販売計画(集計)と販売計画のカードのタイトルの最小幅。2つのタイトルの幅をそろえ、すぐ右の原価軸の切替を
 // 縦にそろえる（UI/UX分科会 第2回 決定7・UX-134。CollapsibleCard の titleClassName に渡す）
@@ -263,10 +263,13 @@ interface PlanAggregationConditionBarProps {
   onExpenseMonthBasisChange: (basis: ExpenseMonthBasis) => void;
   isAOnlyPromo: boolean;
   onAOnlyPromoChange: (checked: boolean) => void;
+  // 帯の右端に置くもの（表全体に関わる凡例。帯と表の間に凡例だけの行を作らない → UX-245）
+  trailing?: ReactNode;
 }
 
 export function PlanAggregationConditionBar({
   leading,
+  trailing,
   isAggTargetSpecified,
   aggFilterPaneOpen,
   onToggleAggFilterPane,
@@ -333,6 +336,9 @@ export function PlanAggregationConditionBar({
           A口のみ
         </label>
       </ConditionGroup>
+      {trailing && (
+        <div className="ml-auto flex items-center px-3">{trailing}</div>
+      )}
     </div>
   );
 }

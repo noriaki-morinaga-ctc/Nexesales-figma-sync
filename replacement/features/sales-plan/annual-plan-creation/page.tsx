@@ -1,7 +1,7 @@
 // 年間計画（補助機能）。量販/卸を統一した1画面。
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
-import { Save, SlidersHorizontal, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft } from 'lucide-react';
 import { AgGridReact } from 'ag-grid-react';
 import type {
   ColDef,
@@ -18,7 +18,6 @@ import {
   toComboOptions,
 } from '@/components/ui/single-combobox-cell-editor';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
-import { RightPane } from '@/components/ui/right-pane';
 import { PlanSearchPane } from '@/features/sales-plan/shared/plan-detail/PlanSearchPane';
 import {
   GRID_COLORS,
@@ -41,12 +40,7 @@ import { makeDetailTooltip } from '@/utils/sales-plan/common/formulaCellHelpers'
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { generateRowData } from '@/mocks/sales-plan/annual-plan-creation';
 import { promotionComboOptions } from '@/constants/comboFieldOptions';
-import {
-  BUTTON_STYLES,
-  BUTTON_BASE,
-  FORM_LABEL_CLASS,
-  CARD_CLASS,
-} from '@/styles/commonStyles';
+import { BUTTON_STYLES, BUTTON_BASE, CARD_CLASS } from '@/styles/commonStyles';
 import {
   PROMOTION_NONE_LABEL,
   CATEGORY_LABELS_ANNUAL,
@@ -207,7 +201,7 @@ const ANNUAL_FORMULA_DEFS: FormulaDefs<any> = {
   },
 };
 
-// 条件選択（右ペイン）のメタブランド・容器容量G の選択肢。
+// 条件（メタブランド・容器容量G）の選択肢。
 const ANNUAL_META_BRAND_OPTIONS = [
   { label: '三ツ矢', value: '三ツ矢', code: 'MB001' },
   { label: 'ワンダ', value: 'ワンダ', code: 'MB006' },
@@ -249,7 +243,7 @@ const ANNUAL_ROW_SELECTION = {
   checkboxes: false,
 } as const;
 
-// 選択値（value）から表示名（label）を引く。選択中の条件を具体値で表示するのに使う。
+// 選択値（value）から表示名（label）を引く。選んだ条件をチップで出すのに使う。
 const labelOfOption = (
   options: { label: string; value: string }[],
   value: string
@@ -347,14 +341,12 @@ export default function AnnualPlanCreation() {
   const [selectedMetaBrands, setSelectedMetaBrands] = useState<string[]>([]);
   const [selectedContainerCapacities, setSelectedContainerCapacities] =
     useState<string[]>([]);
-  // 入力中の条件（プルダウンを開いている間の下書き）。
-  // 1件選択するたびには反映せず、プルダウンを閉じた時点でまとめて確定する。
+  // 入力中の条件（プルダウンを開いている間の下書き。プルダウンにはこの値を出す）。
+  // 1件選択するたびには反映せず、プルダウンを閉じた時点でまとめて確定する（閉じた後は確定値と同じ）。
   const [draftMetaBrands, setDraftMetaBrands] = useState<string[]>([]);
   const [draftContainerCapacities, setDraftContainerCapacities] = useState<
     string[]
   >([]);
-  // 条件選択の右ペイン開閉（販売計画(集計)の集計対象選択と同様のスライドイン）
-  const [isConditionPaneShown, setIsConditionPaneShown] = useState(false);
 
   // 条件（メタブランド／容器容量G）が選択されているか。
   // 未選択のときは計画表を空表示にする（初期表示は全件ではなく空白）。
@@ -382,23 +374,14 @@ export default function AnnualPlanCreation() {
   const isSameSelection = (a: string[], b: string[]): boolean =>
     a.length === b.length && a.every((v) => b.includes(v));
 
-  // ペインを開いたときに下書きを確定値で初期化する。
-  // 確定せずに閉じた場合は編集内容を破棄し、次に開くと確定値から編集し直す。
-  useEffect(() => {
-    if (!isConditionPaneShown) return;
-    setDraftMetaBrands(selectedMetaBrands);
-    setDraftContainerCapacities(selectedContainerCapacities);
-    // 開いた時点の確定値のみを取り込むため、確定値は依存に含めない
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いた時点の確定値だけを取り込む（確定値の変化では下書きを上書きしない）
-  }, [isConditionPaneShown]);
-
-  // 下書きを確定値へ反映してペインを閉じる。条件が更新されるのはこのタイミングのみ。
-  // 条件が変わると明細の入力値は初期化される（変更が無い場合は閉じるだけ）。
-  const handleSubmitCondition = () => {
+  // プルダウンを閉じたら、下書きを確定値へ反映する。条件が更新されるのはこのタイミングのみ
+  //（右ペインをやめ、条件を親画面に並べた。UI/UX分科会 検討事項 No.48・UX-243）。
+  // 条件が変わると明細の入力値は初期化される（変更が無い場合は何もしない）。
+  const handleConditionOpenChange = (open: boolean) => {
+    if (open) return;
     const unchanged =
       isSameSelection(draftMetaBrands, selectedMetaBrands) &&
       isSameSelection(draftContainerCapacities, selectedContainerCapacities);
-    setIsConditionPaneShown(false);
     if (unchanged) return;
     setSelectedMetaBrands(draftMetaBrands);
     setSelectedContainerCapacities(draftContainerCapacities);
@@ -1149,7 +1132,7 @@ export default function AnnualPlanCreation() {
                   />
                 </div>
 
-                {/* 条件エリア（対象年＋条件選択ボタン。詳細条件は右ペインで設定） */}
+                {/* 条件エリア（対象年・メタブランド・容器容量G。右ペインは使わない → UX-243） */}
                 <div className={`${CARD_CLASS} p-4 mb-3 shrink-0`}>
                   <div className="flex items-center gap-3 flex-wrap">
                     {/* 対象年 */}
@@ -1172,40 +1155,40 @@ export default function AnnualPlanCreation() {
                         searchable={false}
                       />
                     </div>
-                    {/* 条件選択（押下で右ペインを表示。販売計画(集計)の集計対象選択と同様） */}
-                    <button
-                      type="button"
-                      onClick={() => setIsConditionPaneShown((v) => !v)}
-                      className={`flex items-center gap-2 h-8 px-3 rounded-lg border-2 border-blue-600 text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors whitespace-nowrap ${
-                        isConditionPaneShown
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-white text-blue-600 hover:bg-blue-50'
-                      }`}
-                    >
-                      <SlidersHorizontal className="w-4 h-4" />
-                      条件選択
-                    </button>
-                    {/* 選択中の条件（件数ではなく具体の設定値を表示） */}
-                    {isConditionSelected && (
-                      <div className="flex items-center gap-1 flex-wrap">
-                        {selectedMetaBrands.map((value) => (
-                          <span
-                            key={`meta-${value}`}
-                            className="rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
-                          >
-                            {labelOfOption(ANNUAL_META_BRAND_OPTIONS, value)}
-                          </span>
-                        ))}
-                        {selectedContainerCapacities.map((value) => (
-                          <span
-                            key={`capacity-${value}`}
-                            className="rounded bg-green-50 px-2 py-0.5 text-xs text-green-700"
-                          >
-                            {labelOfOption(ANNUAL_CONTAINER_OPTIONS, value)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {/* メタブランド・容器容量G（プルダウンを閉じた時点で表に反映する。
+                        「すべてリセット」は設けない。条件を変えるときは選び直す（10/20手売りセッション 決定事項34）） */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <label
+                        htmlFor="annual-meta-brand"
+                        className="text-sm text-gray-700 font-medium whitespace-nowrap"
+                      >
+                        メタブランド:
+                      </label>
+                      <MultiCombobox
+                        id="annual-meta-brand"
+                        className="w-48"
+                        options={ANNUAL_META_BRAND_OPTIONS}
+                        value={draftMetaBrands}
+                        onChange={setDraftMetaBrands}
+                        onOpenChange={handleConditionOpenChange}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <label
+                        htmlFor="annual-container"
+                        className="text-sm text-gray-700 font-medium whitespace-nowrap"
+                      >
+                        容器容量G:
+                      </label>
+                      <MultiCombobox
+                        id="annual-container"
+                        className="w-48"
+                        options={ANNUAL_CONTAINER_OPTIONS}
+                        value={draftContainerCapacities}
+                        onChange={setDraftContainerCapacities}
+                        onOpenChange={handleConditionOpenChange}
+                      />
+                    </div>
 
                     {/* 実績反映済みセルの凡例。計画詳細(マージン率固定・NET入力)の
                         年間集計と同じく「サンプル → 説明」の順で表示する。
@@ -1228,6 +1211,38 @@ export default function AnnualPlanCreation() {
                           見分けがつかないため設けない（10/20手売りセッション 決定事項16） */}
                     </div>
                   </div>
+                  {/* 選んだ条件（確定済み）をすべてチップで出す。プルダウンのボタンは「先頭 他N件」までしか出ないため。
+                      メタブランドと容器容量Gは別の行にする（メタブランドは青・容器容量Gは緑。選んでいない項目の行は出さない → UX-243） */}
+                  {selectedMetaBrands.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      <span className="w-20 shrink-0 text-xs text-gray-700">
+                        メタブランド:
+                      </span>
+                      {selectedMetaBrands.map((value) => (
+                        <span
+                          key={`meta-${value}`}
+                          className="rounded px-2 py-0.5 text-xs bg-blue-50 text-blue-700"
+                        >
+                          {labelOfOption(ANNUAL_META_BRAND_OPTIONS, value)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {selectedContainerCapacities.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      <span className="w-20 shrink-0 text-xs text-gray-700">
+                        容器容量G:
+                      </span>
+                      {selectedContainerCapacities.map((value) => (
+                        <span
+                          key={`capacity-${value}`}
+                          className="rounded px-2 py-0.5 text-xs bg-green-50 text-green-700"
+                        >
+                          {labelOfOption(ANNUAL_CONTAINER_OPTIONS, value)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* メインテーブル。基本情報・条件の下の残りの高さいっぱいに広げる（下限 15rem。ブラウザのツールバー等で画面が低い標準倍率でも縦スクロールを出さない） */}
@@ -1315,52 +1330,6 @@ export default function AnnualPlanCreation() {
           </div>
         </div>
       </div>
-
-      {/* 条件選択（画面右ペイン：販売計画(集計)の集計対象選択と同様のスライドイン）。
-          条件はメタブランドと容器容量Gのみとする（新商品・除外条件は年間計画では不要）。
-          条件は1件選択するたびではなく、プルダウンを閉じて確定した時点で1回だけ確認する。 */}
-      <RightPane
-        open={isConditionPaneShown}
-        onClose={() => setIsConditionPaneShown(false)}
-        title="条件選択"
-        initialWidth={26}
-        minWidth={22}
-        maxWidth={40}
-        footer={
-          <div className="flex items-center justify-end gap-3">
-            {/* 「すべてリセット」は設けない。条件を変えるときは選び直す（10/20手売りセッション 決定事項34） */}
-            {/* 条件が更新されるのは、この確定を押下したタイミングのみ */}
-            <button
-              type="button"
-              onClick={handleSubmitCondition}
-              className={`${BUTTON_STYLES.primary} ${BUTTON_BASE} inline-flex items-center h-8 px-4 text-sm font-medium`}
-            >
-              確定
-            </button>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {/* メタブランド */}
-          <div className="flex flex-col gap-2">
-            <label className={FORM_LABEL_CLASS}>メタブランド</label>
-            <MultiCombobox
-              options={ANNUAL_META_BRAND_OPTIONS}
-              value={draftMetaBrands}
-              onChange={setDraftMetaBrands}
-            />
-          </div>
-          {/* 容器容量G */}
-          <div className="flex flex-col gap-2">
-            <label className={FORM_LABEL_CLASS}>容器容量G</label>
-            <MultiCombobox
-              options={ANNUAL_CONTAINER_OPTIONS}
-              value={draftContainerCapacities}
-              onChange={setDraftContainerCapacities}
-            />
-          </div>
-        </div>
-      </RightPane>
 
       {/* 戻る（画面移動）の確認 */}
       <ConfirmDialog

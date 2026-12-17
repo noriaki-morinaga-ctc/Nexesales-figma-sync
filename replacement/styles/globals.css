@@ -408,6 +408,14 @@ input[type='number'].no-spinner {
     1;
 }
 
+/* 開閉の動きの速さと緩急（全画面共通。開閉カード・開閉する欄〈ExpandArea〉・表の行の開閉）。
+   右ペイン（ui/right-pane.tsx。明細追加など）の開く 0.5 秒・閉じる 0.3 秒・ease-in-out にそろえる（UI/UX UX-250） */
+:root {
+  --open-motion-duration: 0.5s;
+  --close-motion-duration: 0.3s;
+  --open-close-motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* 折り畳みカード（ui/collapsible-card.tsx）の開閉のアニメーション（UI/UX UX-046 → 02 §10.3 CollapsibleCard）。
    本文の高さを Radix の --radix-collapsible-content-height まで伸び縮みさせ、開くときは少し上からフェードで出す。
    閉じるときは Radix がアニメーションの終わりを待ってから本文を外す。最初の表示では Radix が動かさない。
@@ -440,18 +448,60 @@ input[type='number'].no-spinner {
   overflow: hidden;
 }
 .collapsible-card-content[data-state='open'] {
-  animation: collapsible-card-open 0.42s cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation: collapsible-card-open var(--open-motion-duration)
+    var(--open-close-motion-ease);
 }
 /* 閉じた中身は残したまま（CollapsibleCard の forceMount）、閉じる動きの最後の状態（高さ 0・非表示）を保つ（forwards）。
    高さ 0 を別の指定で固定すると、開くときに Radix が中身の高さを 0 と測って伸びる動きが出なくなるため、
    動きの終わりの状態で隠す。開くたびに中の表を作り直さないため（UX-141） */
 .collapsible-card-content[data-state='closed'] {
-  animation: collapsible-card-close 0.3s cubic-bezier(0.22, 0.8, 0.24, 1)
-    forwards;
+  animation: collapsible-card-close var(--close-motion-duration)
+    var(--open-close-motion-ease) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .collapsible-card-content[data-state] {
     animation: none;
+  }
+}
+
+/* 開閉する欄（ExpandArea。「他N件」の一覧・内訳の表・情報欄など）。開閉カード・右ペインと同じ速さ・緩急
+   （開く 0.5 秒・閉じる 0.3 秒、ease-in-out。--open-motion-duration ほか）で、行の高さ 0fr ↔ 1fr を動かす。
+   高さを測らないため、開いてから中の表の高さが決まっても跳ねない。閉じる動きが終わったら display: none にして
+   場所を取らない（親がグリッドでも行の間隔を残さない。transition-behavior: allow-discrete）。開くときは
+   @starting-style の高さ 0 から動かす。閉じても中身は残す（入力・表を作り直さない）。Figma 計画詳細(NET) #18・UI/UX UX-250 */
+.expand-motion {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--open-motion-duration) var(--open-close-motion-ease),
+    opacity var(--open-motion-duration) var(--open-close-motion-ease),
+    display var(--open-motion-duration) allow-discrete;
+}
+@starting-style {
+  .expand-motion[data-state='open'] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+.expand-motion[data-state='closed'] {
+  display: none;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--close-motion-duration)
+      var(--open-close-motion-ease),
+    opacity var(--close-motion-duration) var(--open-close-motion-ease),
+    display var(--close-motion-duration) allow-discrete;
+}
+.expand-motion-content {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .expand-motion,
+  .expand-motion[data-state='closed'] {
+    transition: none;
   }
 }
 

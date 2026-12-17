@@ -273,8 +273,9 @@ export function MasterListCard({
 }: MasterListCardProps) {
   // 列状態（列幅・並び順・ソート）は利用者ごとに保存する（画面設計標準 4.2 ⑤）。
   // 列構成を変えたらバージョンを上げる（→ 02 §7）。v2：展開列の専用化・コード→名称の統一（10/21）
+  // v3：無効化の列の固定幅（72）をやめ、自動調整にした（12/16）
   const gridColumnStateProps = useGridColumnState(
-    `master.${def.routeId}.columnState.v2`
+    `master.${def.routeId}.columnState.v3`
   );
 
   const generation = def.generation;
@@ -299,10 +300,8 @@ export function MasterListCard({
         colId: 'inactive',
         valueGetter: (p: ValueGetterParams<MasterGridRow>) =>
           p.data?.inactive ? '無効' : '',
-        // 文字列のため左寄せ（→ 02 §7「横寄せはセルの内容で決める」）。見出しが切れないよう下限幅を持つ
+        // 文字列のため左寄せ（→ 02 §7「横寄せはセルの内容で決める」）。幅は見出しを含めて自動調整する
         cellClass: 'cell-left',
-        width: 72,
-        minWidth: 72,
       });
     }
     // システム共通項目（作成者・最終更新者と日時）。個別の変更履歴は設けない（7/30 決定7）。日時の列は日付フィルタ

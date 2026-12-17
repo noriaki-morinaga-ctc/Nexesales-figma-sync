@@ -66,12 +66,12 @@ const CollapsedSummary = ({ summary }: { summary?: string }) =>
 // 余り高さいっぱいに広げるカード（fillParent）を開くときの動き。開くと同時にカードが余り高さまで伸びる
 //（data-[state=open]:flex-1）ため、本文の高さの動き（globals.css の .collapsible-card-content）が効かず一瞬で開く。
 // そこで、閉じていたときの高さ（見出しの行と枠）から開いた後の高さまで、カードの最小・最大の高さを
-// 本文の開く動きと同じ 0.42 秒で動かす（Web Animations API。JS で測った値のため inline の指定。
+// 本文の開く動きと同じ 0.5 秒・ease-in-out で動かす（右ペインと同じ。globals.css の --open-motion-duration ほか。UX-250）（Web Animations API。JS で測った値のため inline の指定。
 // 閉じる動きは本文の高さの動きで出る）。開閉の印（data-state）が変わった直後、描く前に測って動かす
 //（onOpenChange は非制御のとき描き直した後に呼ばれ、開く前の高さを測れないため）。
 // Figma 計画一覧 #42・UI/UX UX-228（→ 02 §10.3 CollapsibleCard）
-const FILL_CARD_OPEN_MS = 420;
-const FILL_CARD_EASING = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
+const FILL_CARD_OPEN_MS = 500;
+const FILL_CARD_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 // 1rem = 12.8px で rem に直す（→ CLAUDE.md）
 const toRem = (px: number) => `${px / 12.8}rem`;
 const useFillCardOpenMotion = (cardId: string, enabled: boolean) => {

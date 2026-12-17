@@ -21,15 +21,21 @@ export function useResizableHeight({
 }: UseResizableHeightOptions = {}) {
   const [height, setHeight] = React.useState(defaultHeight);
   const [isResizing, setIsResizing] = React.useState(false);
+  // 一度でもドラッグしたか（高さを行の数に合わせる表で、ドラッグした後だけ固定の高さにするのに使う）
+  const [isResized, setIsResized] = React.useState(false);
   const startYRef = React.useRef(0);
   const startHeightRef = React.useRef(0);
 
+  // startHeight：ドラッグを始める高さ（px）。高さを行の数に合わせて表示している表は、その時点の高さを渡す
+  //（渡さないときは今の state の高さ）
   const handleMouseDown = React.useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent, startHeight?: number) => {
       e.preventDefault();
       setIsResizing(true);
       startYRef.current = e.clientY;
-      startHeightRef.current = height;
+      startHeightRef.current = startHeight ?? height;
+      if (startHeight !== undefined) setHeight(startHeight);
+      setIsResized(true);
     },
     [height]
   );
@@ -56,7 +62,7 @@ export function useResizableHeight({
     };
   }, [isResizing, minHeight, maxHeight]);
 
-  return { height, isResizing, handleMouseDown };
+  return { height, isResizing, isResized, handleMouseDown };
 }
 
 interface ResizeHandleProps {

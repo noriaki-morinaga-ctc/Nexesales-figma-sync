@@ -89,13 +89,12 @@ const numericCellClass = (params: any) =>
 
 // 数式ガイドのセル強調スタイル（青=クリック／緑=参照先／オレンジ=依存先）。
 // 色・線種は PlanDetailVending と揃えるため共有トークン GRID_COLORS を参照する。
-// 参照(緑)＝実線・依存(オレンジ)＝破線とし、色相（緑/オレンジ）に依存せず線種でも
-// 区別できるようにする（赤緑色覚での混同を避けるユニバーサルデザイン対応。
-// → 06 §「色以外の手がかり」）。枠線は px 禁止のため rem（0.125rem=2px）で統一。
+// 参照(緑)・依存(オレンジ)ともに実線（計画詳細(自販機)とそろえる。UX-246）。見分けは色と凡例で行う
+// （→ 06 §「色以外の手がかり」の数式ガイドの例外）。枠線は px 禁止のため rem（0.125rem=2px）で統一。
 // 強調は枠線だけで示し、背景は元のセルの配色を保つ（背景は塗らない）。
 const HL_CLICK_BORDER = `0.125rem solid ${GRID_COLORS.clickHighlightBorder}`; // クリックセル枠：青（実線）
 const HL_REF_BORDER = `0.125rem solid ${GRID_COLORS.refHighlightBorder}`; // 参照セル枠：緑（実線）
-const HL_AFFECT_BORDER = `0.125rem dashed ${GRID_COLORS.dependentBorder}`; // 依存セル枠：オレンジ（破線）
+const HL_AFFECT_BORDER = `0.125rem solid ${GRID_COLORS.dependentBorder}`; // 依存セル枠：オレンジ（実線）
 
 // ===== 数式ガイド（関連セル強調表示）の共通ロジック =====
 //  ・各セルの計算式は SALES_FORMULAS に関数で定義する（実値計算と強調表示の単一の源）。
@@ -867,7 +866,7 @@ export default function SalesActualDetail() {
     } else if (isReference) {
       border = HL_REF_BORDER; // 緑（このセルが参照するセル・実線）
     } else if (isAffected) {
-      border = HL_AFFECT_BORDER; // オレンジ（このセルが影響を与えるセル・破線）
+      border = HL_AFFECT_BORDER; // オレンジ（このセルが影響を与えるセル・実線）
     }
 
     // 合計行（rowIndex === 0）：合計色の背景（ただし編集可能セルは白背景）。

@@ -11,7 +11,6 @@ import {
   Send,
   Check,
   Undo2,
-  Copy,
   CornerUpLeft,
   ArrowLeft,
 } from 'lucide-react';
@@ -257,15 +256,12 @@ export default function PromotionCostPlanUnlinked() {
         </div>
 
         {/* 拡売費「参照」下ペイン：自計画（過去12か月）を表示し、コピーボタンで拡売費計画へ追加。
-            プッシュ式：親画面に被さらず中身を押し上げるため、参照表と拡売費計画を同時に視認できる。 */}
+            プッシュ式：親画面に被さらず中身を押し上げるため、参照表と拡売費計画を同時に視認できる。
+            開くのは拡売費計画の見出しの［拡売費計画(コピー元)］だけ。閉じているときの画面下のつまみ
+            「過去の拡売費計画からコピー」は出さず、その分の高さを販売計画のカードに回す（Figma 計画詳細(NET) #72・UX-248）。 */}
         <BottomPane
-          open
-          collapsed={!isReferencePaneShown}
-          onCollapsedChange={(next) => setIsReferencePaneShown(!next)}
+          open={isReferencePaneShown}
           onClose={() => setIsReferencePaneShown(false)}
-          prominentTab
-          collapsedTabLabel="過去の拡売費計画からコピー"
-          collapsedTabIcon={<Copy className="h-4 w-4" />}
           title="拡売費計画(コピー元)"
           titleExtra={
             <PlanReferencePeriodField

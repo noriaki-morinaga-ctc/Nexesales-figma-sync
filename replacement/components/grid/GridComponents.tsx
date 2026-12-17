@@ -135,7 +135,16 @@ export const GridDisplayedRowsStatusPanel = (
     props.api.addEventListener('viewportChanged', updateRange);
     props.api.addEventListener('modelUpdated', updateRange);
     props.api.addEventListener('firstDataRendered', updateRange);
+    // 表の高さが後から変わったとき（行の数に高さを合わせる表 → useFitGridHeightToRows）も数え直す。
+    // 大きさの変化の通知の時点では表示域の範囲（getVerticalPixelRange）がまだ古いため、次の描画で数える
+    let sizeFrame = 0;
+    const updateRangeNextFrame = () => {
+      cancelAnimationFrame(sizeFrame);
+      sizeFrame = requestAnimationFrame(updateRange);
+    };
+    props.api.addEventListener('gridSizeChanged', updateRangeNextFrame);
     return () => {
+      cancelAnimationFrame(sizeFrame);
       // グリッド破棄後（タブ切替等でアンマウントされた場合）は解除不要かつ警告となるため、
       // 公式の isDestroyed() で判定してから解除する。
       if (props.api.isDestroyed()) return;
@@ -143,6 +152,7 @@ export const GridDisplayedRowsStatusPanel = (
       props.api.removeEventListener('modelUpdated', updateSelected);
       props.api.removeEventListener('bodyScroll', updateRange);
       props.api.removeEventListener('viewportChanged', updateRange);
+      props.api.removeEventListener('gridSizeChanged', updateRangeNextFrame);
       props.api.removeEventListener('modelUpdated', updateRange);
       props.api.removeEventListener('firstDataRendered', updateRange);
     };

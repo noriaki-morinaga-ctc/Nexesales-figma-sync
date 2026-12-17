@@ -45,6 +45,7 @@ import {
   CornerUpLeft,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ExpandArea } from '@/components/shared/common/ExpandArea';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -2243,217 +2244,216 @@ export const EvidenceUploadPane = forwardRef<
                     />
                   )}
                 </div>
-                {/* 閉じたときは見出しの行だけを残す。支払回数のボタンの列の幅を測り続けるため、消さずに隠す */}
-                <div
+                {/* 閉じたときは見出しの行だけを残す。支払回数のボタンの列の幅を測り続けるため、消さずに隠す（ExpandArea は閉じても中身を残す）。
+                    開閉は開閉カードと同じ動き（ExpandArea。UX-250） */}
+                <ExpandArea
+                  open={isReferenceAreaOpen}
                   id="evidence-reference-area-body"
-                  // 見出し（14px 太字）と手順の見出し（①②も 14px 太字）の区別がつくよう、開いたときは見出しの行の下に細い線を引いて分ける
-                  className={
-                    isReferenceAreaOpen
-                      ? 'border-t border-blue-200 px-2.5 pt-2 pb-2.5'
-                      : 'hidden'
-                  }
                 >
-                  {/* ① 流用元の支払回数（検印済の支払回数だけ。決定 No.5）。
+                  {/* 見出し（14px 太字）と手順の見出し（①②も 14px 太字）の区別がつくよう、開いたときは見出しの行の下に細い線を引いて分ける */}
+                  <div className="border-t border-blue-200 px-2.5 pt-2 pb-2.5">
+                    {/* ① 流用元の支払回数（検印済の支払回数だけ。決定 No.5）。
                       ご提示いただいた HTML の案の丸いボタン「1回」「2回」…。左右のボタンで送る。
                       選んだ回は塗り、ほかは枠線だけ（コンポーネント規約 6 のトグルの決まり） */}
-                  <p
-                    id="evidence-reference-step1"
-                    className={`${STEP_LABEL_CLASS} mb-1`}
-                  >
-                    ① 流用元の支払回数を選択
-                  </p>
-                  <div className="flex items-center gap-1">
-                    {/* 左右のボタンは常に出す。候補が 1 つ以下のとき・流用できないときは非活性、それ以外は活性で、
+                    <p
+                      id="evidence-reference-step1"
+                      className={`${STEP_LABEL_CLASS} mb-1`}
+                    >
+                      ① 流用元の支払回数を選択
+                    </p>
+                    <div className="flex items-center gap-1">
+                      {/* 左右のボタンは常に出す。候補が 1 つ以下のとき・流用できないときは非活性、それ以外は活性で、
                         押すと前／次の支払回数を選ぶ（端では反対の端へ回る） */}
-                    <button
-                      type="button"
-                      onClick={() => stepReferenceRound(-1)}
-                      disabled={!canStepRounds}
-                      className={CAROUSEL_BUTTON_CLASS}
-                      aria-label="前の支払回数を選ぶ"
-                      title="前の支払回数を選ぶ"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <div
-                      ref={referenceRoundListRef}
-                      role="group"
-                      aria-labelledby="evidence-reference-step1"
-                      className="flex min-w-0 flex-1 gap-1.5 overflow-x-hidden scroll-smooth"
-                    >
-                      {REFERENCE_ROUNDS.map((round) => {
-                        const isSelected = round === referenceRound;
-                        return (
-                          <button
-                            key={round}
-                            type="button"
-                            data-round={round}
-                            aria-pressed={isSelected}
-                            onClick={() => handleReferenceRoundChange(round)}
-                            disabled={
-                              !canUseReference || isRegisteringThisRound
-                            }
-                            className={`min-w-12 shrink-0 rounded-full border-2 border-blue-600 px-2.5 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ${BADGE_PAD_Y_CLASS} ${
-                              isSelected
-                                ? 'bg-blue-600 font-bold text-white'
-                                : 'bg-white text-blue-600 hover:bg-blue-50'
-                            }`}
-                          >
-                            {round}回
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => stepReferenceRound(1)}
-                      disabled={!canStepRounds}
-                      className={CAROUSEL_BUTTON_CLASS}
-                      aria-label="次の支払回数を選ぶ"
-                      title="次の支払回数を選ぶ"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {/* ② 流用する資料（一覧は開閉せず常に出す）。
-                      行のどこを押しても選べる（資料名のリンクは除く）。流用済みの行は非活性にし、マウスオーバーで「流用済み」と出す */}
-                  <p className={`${STEP_LABEL_CLASS} mt-2.5 mb-1`}>
-                    ② 流用する資料を選択
-                  </p>
-                  <div className="overflow-hidden rounded border border-gray-200 bg-white">
-                    {referenceFiles.length === 0 ? (
-                      // 候補 0 件のとき（前月に検印済の支払回数が無いとき）の文（B-10）
-                      <p className="py-2 text-center text-xs text-gray-500">
-                        {REFERENCE_ROUNDS.length === 0
-                          ? '流用できる前月支払の根拠資料はありません。'
-                          : '（なし）'}
-                      </p>
-                    ) : (
-                      referenceFiles.map((ref) => {
-                        const Icon = iconForFile(ref.fileName);
-                        // 流用済みの資料はチェックボックスを非活性にし、選択の件数に入れない（決定 No.11）
-                        const isReused = isReferenceReused(ref);
-                        const isRowDisabled =
-                          !canUseReference ||
-                          isRegisteringThisRound ||
-                          isReused;
-                        const isReferenceChecked =
-                          !isReused && !excludedReferenceKeys.has(ref.id);
-                        // 流用前に中身を確認できるよう、ファイル名からプレビューを開く（お試し）。
-                        // 見え方は流用後の欄と同じ（モックのサンプル画像・PDF）。
-                        const previewSlot: EvidenceSlot = {
-                          ...emptySlot(),
-                          fileName: ref.fileName,
-                          ...getMockPreviewForReference(ref.fileName),
-                        };
-                        const isPreviewable = canPreviewEvidence(previewSlot);
-                        return (
-                          <div
-                            key={ref.id}
-                            title={isReused ? REUSED_TITLE : undefined}
-                            onClick={() => {
-                              if (!isRowDisabled) handleToggleReference(ref);
-                            }}
-                            className={`flex items-center gap-2 border-t border-slate-100 px-2 py-1 first:border-t-0 ${
-                              isReused ? 'opacity-55' : ''
-                            } ${isRowDisabled ? '' : 'cursor-pointer hover:bg-slate-100'}`}
-                          >
-                            {/* 流用するかどうか（初期は流用できる資料を全件チェック）。
-                                非活性のチェックボックスはマウスのイベントを受けないため、流用済みの説明は外側の span の title で出す */}
-                            <span
-                              className="flex shrink-0"
-                              title={isReused ? REUSED_TITLE : undefined}
-                            >
-                              <Checkbox
-                                checked={isReferenceChecked}
-                                onClick={(e) => e.stopPropagation()}
-                                onCheckedChange={() =>
-                                  handleToggleReference(ref)
-                                }
-                                disabled={isRowDisabled}
-                                className="border-gray-400"
-                                aria-label={`${ref.kind} ${ref.fileName} を流用する`}
-                              />
-                            </span>
-                            {/* 資料区分のラベルは大きさをそろえず、ファイル名の開始位置だけを左でそろえる（Figma コメント A-2） */}
-                            {/* バッジの形・色は、同じペインの表示タブの資料区分のバッジ（EvidenceViewerPane.tsx）に合わせる */}
-                            <span className="flex w-24 shrink-0 items-center">
-                              <span
-                                className={`rounded border border-gray-300 bg-white px-2 text-xs font-bold whitespace-nowrap text-gray-700 ${BADGE_PAD_Y_CLASS}`}
-                              >
-                                {ref.kind}
-                              </span>
-                            </span>
+                      <button
+                        type="button"
+                        onClick={() => stepReferenceRound(-1)}
+                        disabled={!canStepRounds}
+                        className={CAROUSEL_BUTTON_CLASS}
+                        aria-label="前の支払回数を選ぶ"
+                        title="前の支払回数を選ぶ"
+                      >
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <div
+                        ref={referenceRoundListRef}
+                        role="group"
+                        aria-labelledby="evidence-reference-step1"
+                        className="flex min-w-0 flex-1 gap-1.5 overflow-x-hidden scroll-smooth"
+                      >
+                        {REFERENCE_ROUNDS.map((round) => {
+                          const isSelected = round === referenceRound;
+                          return (
                             <button
+                              key={round}
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActivePreviewSlot(previewSlot);
-                              }}
-                              disabled={!isPreviewable}
-                              className="flex min-w-0 items-center gap-1.5 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-default"
-                              title={
-                                isPreviewable
-                                  ? `${ref.fileName}（クリックしてプレビュー）`
-                                  : `${ref.fileName}（プレビュー非対応）`
+                              data-round={round}
+                              aria-pressed={isSelected}
+                              onClick={() => handleReferenceRoundChange(round)}
+                              disabled={
+                                !canUseReference || isRegisteringThisRound
                               }
+                              className={`min-w-12 shrink-0 rounded-full border-2 border-blue-600 px-2.5 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ${BADGE_PAD_Y_CLASS} ${
+                                isSelected
+                                  ? 'bg-blue-600 font-bold text-white'
+                                  : 'bg-white text-blue-600 hover:bg-blue-50'
+                              }`}
                             >
-                              <Icon
-                                className={`h-4 w-4 shrink-0 ${isPreviewable ? 'text-blue-600' : 'text-gray-500'}`}
-                                aria-hidden="true"
-                              />
-                              <span
-                                className={`min-w-0 truncate text-sm font-bold ${isPreviewable ? 'text-blue-600 hover:underline' : 'text-gray-900'}`}
-                              >
-                                {ref.fileName}
-                              </span>
+                              {round}回
                             </button>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                  {/* 一覧の下の左に［すべて選択］／［すべて解除］、右に［③ 流用（N件）］（ご提示いただいた HTML の案）。
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => stepReferenceRound(1)}
+                        disabled={!canStepRounds}
+                        className={CAROUSEL_BUTTON_CLASS}
+                        aria-label="次の支払回数を選ぶ"
+                        title="次の支払回数を選ぶ"
+                      >
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {/* ② 流用する資料（一覧は開閉せず常に出す）。
+                      行のどこを押しても選べる（資料名のリンクは除く）。流用済みの行は非活性にし、マウスオーバーで「流用済み」と出す */}
+                    <p className={`${STEP_LABEL_CLASS} mt-2.5 mb-1`}>
+                      ② 流用する資料を選択
+                    </p>
+                    <div className="overflow-hidden rounded border border-gray-200 bg-white">
+                      {referenceFiles.length === 0 ? (
+                        // 候補 0 件のとき（前月に検印済の支払回数が無いとき）の文（B-10）
+                        <p className="py-2 text-center text-xs text-gray-500">
+                          {REFERENCE_ROUNDS.length === 0
+                            ? '流用できる前月支払の根拠資料はありません。'
+                            : '（なし）'}
+                        </p>
+                      ) : (
+                        referenceFiles.map((ref) => {
+                          const Icon = iconForFile(ref.fileName);
+                          // 流用済みの資料はチェックボックスを非活性にし、選択の件数に入れない（決定 No.11）
+                          const isReused = isReferenceReused(ref);
+                          const isRowDisabled =
+                            !canUseReference ||
+                            isRegisteringThisRound ||
+                            isReused;
+                          const isReferenceChecked =
+                            !isReused && !excludedReferenceKeys.has(ref.id);
+                          // 流用前に中身を確認できるよう、ファイル名からプレビューを開く（お試し）。
+                          // 見え方は流用後の欄と同じ（モックのサンプル画像・PDF）。
+                          const previewSlot: EvidenceSlot = {
+                            ...emptySlot(),
+                            fileName: ref.fileName,
+                            ...getMockPreviewForReference(ref.fileName),
+                          };
+                          const isPreviewable = canPreviewEvidence(previewSlot);
+                          return (
+                            <div
+                              key={ref.id}
+                              title={isReused ? REUSED_TITLE : undefined}
+                              onClick={() => {
+                                if (!isRowDisabled) handleToggleReference(ref);
+                              }}
+                              className={`flex items-center gap-2 border-t border-slate-100 px-2 py-1 first:border-t-0 ${
+                                isReused ? 'opacity-55' : ''
+                              } ${isRowDisabled ? '' : 'cursor-pointer hover:bg-slate-100'}`}
+                            >
+                              {/* 流用するかどうか（初期は流用できる資料を全件チェック）。
+                                非活性のチェックボックスはマウスのイベントを受けないため、流用済みの説明は外側の span の title で出す */}
+                              <span
+                                className="flex shrink-0"
+                                title={isReused ? REUSED_TITLE : undefined}
+                              >
+                                <Checkbox
+                                  checked={isReferenceChecked}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onCheckedChange={() =>
+                                    handleToggleReference(ref)
+                                  }
+                                  disabled={isRowDisabled}
+                                  className="border-gray-400"
+                                  aria-label={`${ref.kind} ${ref.fileName} を流用する`}
+                                />
+                              </span>
+                              {/* 資料区分のラベルは大きさをそろえず、ファイル名の開始位置だけを左でそろえる（Figma コメント A-2） */}
+                              {/* バッジの形・色は、同じペインの表示タブの資料区分のバッジ（EvidenceViewerPane.tsx）に合わせる */}
+                              <span className="flex w-24 shrink-0 items-center">
+                                <span
+                                  className={`rounded border border-gray-300 bg-white px-2 text-xs font-bold whitespace-nowrap text-gray-700 ${BADGE_PAD_Y_CLASS}`}
+                                >
+                                  {ref.kind}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActivePreviewSlot(previewSlot);
+                                }}
+                                disabled={!isPreviewable}
+                                className="flex min-w-0 items-center gap-1.5 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-default"
+                                title={
+                                  isPreviewable
+                                    ? `${ref.fileName}（クリックしてプレビュー）`
+                                    : `${ref.fileName}（プレビュー非対応）`
+                                }
+                              >
+                                <Icon
+                                  className={`h-4 w-4 shrink-0 ${isPreviewable ? 'text-blue-600' : 'text-gray-500'}`}
+                                  aria-hidden="true"
+                                />
+                                <span
+                                  className={`min-w-0 truncate text-sm font-bold ${isPreviewable ? 'text-blue-600 hover:underline' : 'text-gray-900'}`}
+                                >
+                                  {ref.fileName}
+                                </span>
+                              </button>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                    {/* 一覧の下の左に［すべて選択］／［すべて解除］、右に［③ 流用（N件）］（ご提示いただいた HTML の案）。
                       ［すべて選択］はご提示いただいた HTML の案の文字のリンクにせず、ボタンにする（画面設計標準 3.8：リンクは画面遷移に使う）。
                       ［流用］は画面設計標準の大きさ（btn-action-base）。件数は選んでいるときだけ出す（ご提示いただいた HTML の案）。
                       検印済の支払では件数を出さない（確認ページ Q13） */}
-                  <div className="mt-2 flex items-center gap-2">
-                    {selectableReferenceFiles.length > 0 && (
+                    <div className="mt-2 flex items-center gap-2">
+                      {selectableReferenceFiles.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleToggleAllReferences}
+                          disabled={!canUseReference || isRegisteringThisRound}
+                          className="btn-toolbar-outline disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <span className={TOOLBAR_BUTTON_LABEL_NUDGE_CLASS}>
+                            {isAllReferencesSelected
+                              ? 'すべて解除'
+                              : 'すべて選択'}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={handleToggleAllReferences}
-                        disabled={!canUseReference || isRegisteringThisRound}
-                        className="btn-toolbar-outline disabled:cursor-not-allowed disabled:opacity-50"
+                        onClick={handleApplyReference}
+                        disabled={
+                          !canUseReference ||
+                          isRegisteringThisRound ||
+                          selectedReferenceFiles.length === 0
+                        }
+                        title={
+                          canUseReference && selectedReferenceFiles.length === 0
+                            ? '流用する資料を選択してください。'
+                            : undefined
+                        }
+                        className="btn-action-base btn-action-blue ml-auto"
                       >
-                        <span className={TOOLBAR_BUTTON_LABEL_NUDGE_CLASS}>
-                          {isAllReferencesSelected
-                            ? 'すべて解除'
-                            : 'すべて選択'}
-                        </span>
+                        {canUseReference && selectedReferenceFiles.length > 0
+                          ? `③ 流用（${selectedReferenceFiles.length}件）`
+                          : '③ 流用'}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleApplyReference}
-                      disabled={
-                        !canUseReference ||
-                        isRegisteringThisRound ||
-                        selectedReferenceFiles.length === 0
-                      }
-                      title={
-                        canUseReference && selectedReferenceFiles.length === 0
-                          ? '流用する資料を選択してください。'
-                          : undefined
-                      }
-                      className="btn-action-base btn-action-blue ml-auto"
-                    >
-                      {canUseReference && selectedReferenceFiles.length > 0
-                        ? `③ 流用（${selectedReferenceFiles.length}件）`
-                        : '③ 流用'}
-                    </button>
+                    </div>
                   </div>
-                </div>
+                </ExpandArea>
               </section>
 
               {/* ─── 資料区分ごとのタブ（Figma コメント A-1。請求書・覚書・契約書・見積書・稟議書・その他） ─── */}

@@ -13,6 +13,7 @@ import { AgGridReact } from 'ag-grid-react';
 import {
   ColDef,
   ColGroupDef,
+  ColumnGroupOpenedEvent,
   GetRowIdParams,
   GridApi,
   GridReadyEvent,
@@ -41,11 +42,13 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   gridHeaderStyle,
   withNegativeMark,
+  autoSizeOpenedGroupColumns,
 } from '@/components/grid';
 import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import {
+  CONDITION_BAR_CLASS,
   CumulativeRangeInput,
   PlanAggDisplayUnitToggle,
   PlanAggPeriodSwitch,
@@ -193,7 +196,7 @@ export function AggregationPane() {
   // 高さの指定もリサイズハンドルも持たせない。
   const isGraphMode = detailMode === null;
   const [selectedMonth] = useState('7'); // 対象月（販売計画条件から取得想定）
-  // グラフの期間（n月合計／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）。
+  // グラフの期間（n月／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）。
   // 累計の期間は 1月〜対象月から始める（手売りの計画詳細と同じ。UI/UX分科会 追加回 決定3・4、UX-237）。
   // グラフでは「累計」のボタンの右、表（3つの期間を列で並べる）では条件の帯の入力欄で変える
   const graphPeriodSwitch = usePlanAggPeriod(Number(selectedMonth));
@@ -1188,7 +1191,8 @@ export function AggregationPane() {
         suppressAutoSize: true, // 幅を決めてある列のため自動調整から外す
       },
       {
-        headerName: '🗓️ 7月合計',
+        // 期間の切替と同じく「合計」は付けない（UX-244）
+        headerName: '🗓️ 7月',
         children: [
           {
             headerName: '計画/実績',
@@ -1216,7 +1220,7 @@ export function AggregationPane() {
                 cellClass: 'cell-right',
               },
               {
-                // 予算差＝計画/実績 − 予算（同じ 7月合計 グループ内の値で算出）
+                // 予算差＝計画/実績 − 予算（同じ 7月 グループ内の値で算出）
                 headerName: '予算差',
                 colId: 'monthly_budgetDiff',
                 columnGroupShow: 'open',
@@ -1249,7 +1253,7 @@ export function AggregationPane() {
                 cellClass: 'cell-right',
               },
               {
-                // 前年差＝計画/実績 − 前年（同じ 7月合計 グループ内の値で算出）
+                // 前年差＝計画/実績 − 前年（同じ 7月 グループ内の値で算出）
                 headerName: '前年差',
                 colId: 'monthly_previousYearDiff',
                 columnGroupShow: 'open',
@@ -1490,10 +1494,15 @@ export function AggregationPane() {
   }, []);
 
   // 列グループを開閉するたびに状態を保存する（次回アクセス時に復元する）。
-  const handleSaveDetailGroupState = useCallback((event: { api: GridApi }) => {
-    // 保存できない環境（プライベートモード等）では記憶しない
-    writeStoredJson(DETAIL_GROUP_STATE_KEY, event.api.getColumnGroupState());
-  }, []);
+  const handleSaveDetailGroupState = useCallback(
+    (event: ColumnGroupOpenedEvent) => {
+      // 保存できない環境（プライベートモード等）では記憶しない
+      writeStoredJson(DETAIL_GROUP_STATE_KEY, event.api.getColumnGroupState());
+      // 予算比較・前年比較の比／差の列を開いたら、その列の幅を値に合わせる（→ 02 §7・UX-242）
+      autoSizeOpenedGroupColumns(event);
+    },
+    []
+  );
 
   // マウスオーバー時のツールチップ（画面設計標準準拠）を付与した列定義。
   const annualPlanNormal1ColumnDefsWithTooltips = useMemo(
@@ -1664,7 +1673,9 @@ export function AggregationPane() {
           条件が1つも無いとき（グラフで絞り込みも無いとき）は枠ごと出さない */}
       {(filterSetting || !isGraphMode) && (
         <div className="px-2 py-1.5">
-          <div className="flex w-fit max-w-full flex-wrap items-center gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 py-1.5">
+          <div
+            className={`flex w-fit max-w-full flex-wrap ${CONDITION_BAR_CLASS}`}
+          >
             {/* 絞り込み（集計単位が「すべて」以外のときだけ出す） */}
             {filterSetting && (
               <div className="flex items-center gap-2 px-3">

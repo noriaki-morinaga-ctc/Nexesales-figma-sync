@@ -46,6 +46,7 @@ import {
   evidenceDeleteScopeOf,
   evidenceLockedReason,
 } from '@/features/payment/payment-detail-vending/evidencePermissions';
+import { ExpandArea } from '@/components/shared/common/ExpandArea';
 import { isSubstituteEvidence } from '@/features/payment/payment-detail-vending/evidenceUnarrived';
 import {
   removeEvidenceAndRenumber,
@@ -998,9 +999,7 @@ export function EvidenceViewerContent({
                 表示順／総件数（「1 / 6」）は 2026-11-13 の Figma コメント B-4 で廃止（総件数は一括 DL の件数で分かる）。
                 未着・未着紐付け完了・紐付けのバッジは 2026-11-05 に廃止。
                 ダウンロード・削除は開閉によらずここに置く（開閉のボタンの位置が変わらないようにする） */}
-            <div
-              className={`flex items-center gap-2 ${isInfoCollapsed ? '' : 'mb-1'}`}
-            >
+            <div className="flex items-center gap-2">
               <span
                 className={`shrink-0 rounded border border-gray-300 bg-white px-2 text-xs font-bold text-gray-700 ${BADGE_PAD_Y_CLASS}`}
               >
@@ -1053,9 +1052,11 @@ export function EvidenceViewerContent({
                 )}
               </button>
             </div>
-            {!isInfoCollapsed && (
-              <>
-                {/* 2行目：属性を横1列に並べる（修正指示8・9、回答D-2・D-5）。狭いときは折り返す
+            {/* 情報は開閉カードと同じ動きで開閉する（ExpandArea。UX-250）。見出しの行との間（0.25rem）も動く中に入れる */}
+            <ExpandArea open={!isInfoCollapsed}>
+              <div className="pt-1">
+                <>
+                  {/* 2行目：属性を横1列に並べる（修正指示8・9、回答D-2・D-5）。狭いときは折り返す
                 代替証憑     … 回収予定日・登録日
                 正式な請求書 … 受領形態・発行日・登録日・タイムスタンプ
                 それ以外     … 登録日
@@ -1065,93 +1066,94 @@ export function EvidenceViewerContent({
                 タイムスタンプはアイコンと付与日の入ったバッジ（帯）にし、文言はマウスオーバーで出す。いつもの幅（約 576px）で
                 同じ行の右端に入る（間を詰めると窮屈なため、文字をやめた）。
                 タイムスタンプ（付与日）は登録日の右に置き、縦を詰めてプレビューを広げる（2026-11-13 の Figma コメント B-6） */}
-                <div className="mt-0.5 mb-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-                    {selectedIsSubstitute && (
+                  <div className="mt-0.5 mb-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <dl className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                      {selectedIsSubstitute && (
+                        <div className="flex gap-1">
+                          <dt className="text-muted-foreground">回収予定日:</dt>
+                          <dd className="text-gray-800">
+                            {selected.collectionDate || '-'}
+                          </dd>
+                        </div>
+                      )}
+                      {selectedShowsInvoiceFields && (
+                        <>
+                          <div className="flex gap-1">
+                            <dt className="text-muted-foreground">受領形態:</dt>
+                            <dd className="text-gray-800">
+                              {selected.receiptFormat ?? 'PDF電子'}
+                            </dd>
+                          </div>
+                          <div className="flex gap-1">
+                            <dt className="text-muted-foreground">発行日:</dt>
+                            <dd className="text-gray-800">
+                              {selected.issueDate || '2026/08/09'}
+                            </dd>
+                          </div>
+                        </>
+                      )}
                       <div className="flex gap-1">
-                        <dt className="text-muted-foreground">回収予定日:</dt>
-                        <dd className="text-gray-800">
-                          {selected.collectionDate || '-'}
-                        </dd>
+                        <dt className="text-muted-foreground">登録日:</dt>
+                        <dd className="text-gray-800">{selected.updatedAt}</dd>
                       </div>
-                    )}
-                    {selectedShowsInvoiceFields && (
-                      <>
-                        <div className="flex gap-1">
-                          <dt className="text-muted-foreground">受領形態:</dt>
-                          <dd className="text-gray-800">
-                            {selected.receiptFormat ?? 'PDF電子'}
-                          </dd>
-                        </div>
-                        <div className="flex gap-1">
-                          <dt className="text-muted-foreground">発行日:</dt>
-                          <dd className="text-gray-800">
-                            {selected.issueDate || '2026/08/09'}
-                          </dd>
-                        </div>
-                      </>
-                    )}
-                    <div className="flex gap-1">
-                      <dt className="text-muted-foreground">登録日:</dt>
-                      <dd className="text-gray-800">{selected.updatedAt}</dd>
-                    </div>
-                  </dl>
-                  {/* タイムスタンプの帯。情報行の右端（ファイル名の行のダウンロード・削除・開閉のボタンの右端）に寄せる。
+                    </dl>
+                    {/* タイムスタンプの帯。情報行の右端（ファイル名の行のダウンロード・削除・開閉のボタンの右端）に寄せる。
                       帯の中にアイコンと付与日を入れる（「タイムスタンプ」の文字は出さない）。日付の色は帯の状態の色。
                       帯の高さは日付の有無によらず 1.25rem にし、行の中で上下の中央に置く。帯の中の日付の行の高さ（1rem）は
                       左の項目名・値と同じため、ベースラインがそろう。帯は上下に 0.125rem ずつ行からはみ出させ（-my-0.5）、
                       行の高さ（1rem）を変えない（ファイル名の行から項目名・値・備考の枠までの距離を、帯の無い行と同じにする） */}
-                  {timestampView && (
-                    <span
-                      role="img"
-                      className={`ml-auto -my-0.5 flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-xs ${TIMESTAMP_TONE_CLASS[timestampView.tone]}`}
-                      title={timestampText}
-                      aria-label={timestampText.replace('\n', '／')}
-                    >
-                      <TimestampIcon
-                        className={`h-4 w-4 ${timestampView.pulse ? 'animate-pulse' : ''}`}
+                    {timestampView && (
+                      <span
+                        role="img"
+                        className={`ml-auto -my-0.5 flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-xs ${TIMESTAMP_TONE_CLASS[timestampView.tone]}`}
+                        title={timestampText}
+                        aria-label={timestampText.replace('\n', '／')}
+                      >
+                        <TimestampIcon
+                          className={`h-4 w-4 ${timestampView.pulse ? 'animate-pulse' : ''}`}
+                          aria-hidden="true"
+                        />
+                        {timestampGrantedDate && (
+                          <span aria-hidden="true">{timestampGrantedDate}</span>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {/* D6: プレビューがPDF変換後の内容であることの注記 */}
+                  {showsConvertedPdf && (
+                    <p className="mt-1 flex items-start gap-1 text-xs text-gray-500">
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
                         aria-hidden="true"
                       />
-                      {timestampGrantedDate && (
-                        <span aria-hidden="true">{timestampGrantedDate}</span>
-                      )}
-                    </span>
+                      プレビューはPDF変換後の内容です。原本と体裁が異なる場合があります。
+                    </p>
                   )}
-                </div>
-                {/* D6: プレビューがPDF変換後の内容であることの注記 */}
-                {showsConvertedPdf && (
-                  <p className="mt-1 flex items-start gap-1 text-xs text-gray-500">
-                    <AlertCircle
-                      className="mt-0.5 h-4 w-4 shrink-0"
+                  {/* 備考 */}
+                  {/* プレビューを広く取るため、備考は見出しと同じ行に並べ、2行まで出す。
+                長い備考は省略し、マウスオーバーで全文を出す */}
+                  <div
+                    className="mt-1 flex items-start gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1"
+                    title={selected.memo || undefined}
+                  >
+                    <StickyNote
+                      className="mt-0.5 h-4 w-4 shrink-0 text-gray-500"
                       aria-hidden="true"
                     />
-                    プレビューはPDF変換後の内容です。原本と体裁が異なる場合があります。
-                  </p>
-                )}
-                {/* 備考 */}
-                {/* プレビューを広く取るため、備考は見出しと同じ行に並べ、2行まで出す。
-                長い備考は省略し、マウスオーバーで全文を出す */}
-                <div
-                  className="mt-1 flex items-start gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1"
-                  title={selected.memo || undefined}
-                >
-                  <StickyNote
-                    className="mt-0.5 h-4 w-4 shrink-0 text-gray-500"
-                    aria-hidden="true"
-                  />
-                  <span className="shrink-0 text-xs font-bold text-gray-500">
-                    備考
-                  </span>
-                  <p
-                    className={`min-w-0 flex-1 line-clamp-2 break-words text-xs ${selected.memo ? 'text-gray-800' : 'text-gray-400'}`}
-                  >
-                    {selected.memo || '（未入力）'}
-                  </p>
-                </div>
-                {/* タイムスタンプ＋操作ボタンの行（修正指示10・回答D-3）は 2026-11-13 の Figma コメント B-4・B-6・B-7 で廃止。
+                    <span className="shrink-0 text-xs font-bold text-gray-500">
+                      備考
+                    </span>
+                    <p
+                      className={`min-w-0 flex-1 line-clamp-2 break-words text-xs ${selected.memo ? 'text-gray-800' : 'text-gray-400'}`}
+                    >
+                      {selected.memo || '（未入力）'}
+                    </p>
+                  </div>
+                  {/* タイムスタンプ＋操作ボタンの行（修正指示10・回答D-3）は 2026-11-13 の Figma コメント B-4・B-6・B-7 で廃止。
                 タイムスタンプは属性の行、ダウンロード・削除は1行目、一括ダウンロードはサムネの列の右端へ移した */}
-              </>
-            )}
+                </>
+              </div>
+            </ExpandArea>
           </div>
 
           {/* 大プレビュー */}
@@ -1738,12 +1740,12 @@ export function EvidenceViewerContent({
         description={
           deleteTarget && (
             <span className="flex flex-col gap-3">
-              <span className="block text-sm text-gray-600">
+              <span className="block text-sm text-gray-900">
                 削除すると
                 <span className="font-bold text-red-700">元に戻せません</span>
                 。内容を確認のうえ削除してください。
               </span>
-              <span className="block text-xs text-gray-500">
+              <span className="block text-xs text-gray-700">
                 支払明細書No. {paymentSlipNo}（{paymentRound}回目）
               </span>
               <span className="flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
