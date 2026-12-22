@@ -83,6 +83,7 @@ import {
   PAYMENT_ROUND_OPTIONS,
   NON_EDITABLE_CELL_BG,
   ID_COLUMN_DEF,
+  DETAIL_ID_COLUMN_DEF,
   SPLIT_GROUP_ROW_CLASS_RULES,
   SPLIT_COLLAPSE_COLUMN_DEF,
 } from './constants';
@@ -119,6 +120,7 @@ import {
   buildTotalSummaryItems,
   sumExclTaxAmount,
   splitGroupInsertInfo,
+  withCopiedRow,
   copyRows,
   createEmptyRound,
   detailViewOptions,
@@ -158,6 +160,7 @@ import {
 import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
 import { useSlipVoucherNo } from '@/features/payment/shared/payment-detail/nextSlip';
 import { RowCountPopoverButton } from '@/components/shared/common/RowCountPopover';
+import { stripCopySource } from '@/utils/common/copySourceMarks';
 
 // 表の必須の列（見出しの末尾に赤字の「※」。基本設計書の項目一覧の必須〔○〕に合わせる → UI/UX分科会 第3回 決定23・UX-197）
 // 経費明細
@@ -392,6 +395,9 @@ export default function PaymentDetailVending() {
     prepaymentChangedCells.resetChangedCells();
     // 保存確定で連動セル（管理区分→管理コード）のキャッシュも破棄する（→ 02 §7.3）
     clearLinkedCellCache();
+    // 保存確定で明細追加・明細コピーの左端の帯を外す（両グリッド分／→ 02 §10.1）
+    setExpenseData((prev) => stripCopySource(prev));
+    setPrepaymentData((prev) => stripCopySource(prev));
     gridRef.current?.api?.refreshCells({ force: true });
     // 保存したら入力ありを解除する（支払回数の切替・次の伝票へ・一覧へ戻るで確認を出さない）
     void runAction('save', rounds.resetInput);
@@ -628,7 +634,12 @@ export default function PaymentDetailVending() {
       const newItems = Array.from(
         { length: count },
         (_, i) =>
-          ({ ...createEmptyForm(), id: String(firstId + i) }) as ExpenseItemData
+          ({
+            ...createEmptyForm(),
+            id: String(firstId + i),
+            // 明細追加した行は左端の帯（新規追加）で示す（→ 02 §10.1）
+            _copySource: 'new',
+          }) as ExpenseItemData
       );
       setActiveDetailData((prev) => [...prev, ...newItems]);
       toast.success(
@@ -766,40 +777,7 @@ export default function PaymentDetailVending() {
   //    重複すると getRowId により新規行として追加されない）。
   const handleCopyRow = useCallback(
     (row: ExpenseItemData) => {
-      setActiveDetailData((prev) => {
-        if (isSplitDestRow(row) && row.splitGroupId) {
-          const { insertIndex, nextId } = splitGroupInsertInfo(
-            prev,
-            row.splitGroupId
-          );
-          const next = [...prev];
-          next.splice(insertIndex, 0, { ...row, id: nextId });
-          return next;
-        }
-        const nextId = (
-          prev.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1
-        ).toString();
-        const newItem: ExpenseItemData = {
-          ...row,
-          id: nextId,
-          splitRole: undefined,
-          splitGroupId: undefined,
-        };
-        // コピー元の行のすぐ下に入れる（→ 02 §8「行の追加位置」・UX-112）。
-        // 分割元の行のコピーは、コピー元の分割先の行の下に入れる（分割のまとまりを崩さない）
-        const sourceIndex = prev.findIndex((item) => item.id === row.id);
-        if (sourceIndex < 0) return [...prev, newItem];
-        let insertAt = sourceIndex + 1;
-        while (
-          row.splitGroupId &&
-          insertAt < prev.length &&
-          prev[insertAt].splitGroupId === row.splitGroupId
-        )
-          insertAt += 1;
-        const next = [...prev];
-        next.splice(insertAt, 0, newItem);
-        return next;
-      });
+      setActiveDetailData((prev) => withCopiedRow(prev, row));
       // 分割先行のコピーは、折り畳み中でも追加行が見えるよう対象グループを開く。
       if (isSplitDestRow(row) && row.splitGroupId) {
         expandSplitGroup(row.splitGroupId);
@@ -1144,7 +1122,7 @@ export default function PaymentDetailVending() {
       withRequiredColumns(
         withHeaderTooltips([
           SPLIT_COLLAPSE_COLUMN_DEF,
-          ID_COLUMN_DEF,
+          DETAIL_ID_COLUMN_DEF,
           ...columnDefs,
         ]),
         DETAIL_REQUIRED_COLUMNS
@@ -1185,7 +1163,7 @@ export default function PaymentDetailVending() {
   // 同グリッド：償却情報／償却仕訳情報の2階層化。
   const prepaymentColumnDefsWithTooltip = useMemo(() => {
     const withTooltip = withHeaderTooltips([
-      ID_COLUMN_DEF,
+      DETAIL_ID_COLUMN_DEF,
       ...prepaymentColumnDefs,
     ]);
     const grouped = groupColumnsByIds(

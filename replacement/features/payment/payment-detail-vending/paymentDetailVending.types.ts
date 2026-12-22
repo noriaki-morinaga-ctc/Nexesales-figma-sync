@@ -1,5 +1,7 @@
 // 支払詳細(自販機)：画面の型（遷移先・支払明細の行・支払情報サマリの行・支払回）
 
+import type { CopySource } from '@/components/grid';
+
 // 画面遷移の確認ダイアログの遷移先（基本情報の販売計画書No リンク）。遷移先の画面IDと確認文言をまとめて持つ。
 // 「一覧へ戻る」は入力があるときだけ確認する共通の処理（usePaymentDetailGuard の handleBackToList）を使う。
 export type NavigationTarget = 'planDetail';
@@ -15,6 +17,8 @@ export type SplitFromOtherKind = '分割' | '振替';
 // 経費項目一覧の1明細を表す型
 export interface ExpenseItemData {
   id: string; // 内部識別子
+  // 明細追加・明細コピーで作った行の印（左端の帯。保存で外す → 02 §10.1 コピー由来カラーバー）
+  _copySource?: CopySource;
   expenseItem: string; // 経費項目
   managementCategory: string; // 管理区分
   managementCode: string; // 管理コード

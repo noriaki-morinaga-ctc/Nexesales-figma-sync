@@ -367,3 +367,52 @@ export const detailViewOptions = (
     },
   ];
 };
+
+// 明細コピー：対象行を複製した行の一覧を返す（純粋な関数。page.tsx の handleCopyRow から呼ぶ）。
+// ・分割先行 … 同じ分割グループの最下行へ追加し、分割先のままにする。
+// ・それ以外 … コピー元のすぐ下へ追加し、分割関連（役割・グループ）をクリアして独立した行にする。
+// コピーした行は左端の帯（明細コピー）で示す（_copySource。保存で外す → 02 §10.1）
+export const withCopiedRow = (
+  prev: ExpenseItemData[],
+  row: ExpenseItemData
+): ExpenseItemData[] => {
+  if (isSplitDestRow(row) && row.splitGroupId) {
+    const { insertIndex, nextId } = splitGroupInsertInfo(
+      prev,
+      row.splitGroupId
+    );
+    const next = [...prev];
+    // コピーした行は左端の帯（明細コピー）で示す（→ 02 §10.1）
+    next.splice(insertIndex, 0, {
+      ...row,
+      id: nextId,
+      _copySource: 'detail',
+    });
+    return next;
+  }
+  const nextId = (
+    prev.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1
+  ).toString();
+  const newItem: ExpenseItemData = {
+    ...row,
+    id: nextId,
+    // コピーした行は左端の帯（明細コピー）で示す（→ 02 §10.1）
+    _copySource: 'detail',
+    splitRole: undefined,
+    splitGroupId: undefined,
+  };
+  // コピー元の行のすぐ下に入れる（→ 02 §8「行の追加位置」・UX-112）。
+  // 分割元の行のコピーは、コピー元の分割先の行の下に入れる（分割のまとまりを崩さない）
+  const sourceIndex = prev.findIndex((item) => item.id === row.id);
+  if (sourceIndex < 0) return [...prev, newItem];
+  let insertAt = sourceIndex + 1;
+  while (
+    row.splitGroupId &&
+    insertAt < prev.length &&
+    prev[insertAt].splitGroupId === row.splitGroupId
+  )
+    insertAt += 1;
+  const next = [...prev];
+  next.splice(insertAt, 0, newItem);
+  return next;
+};

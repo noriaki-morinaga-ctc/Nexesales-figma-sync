@@ -8,6 +8,9 @@ import {
   withNegativeMark,
   splitNoCellClassRules,
   splitGroupRowClassRules,
+  copySourceLeftBorder,
+  copySourceLegendItems,
+  withLegendHeader,
 } from '@/components/grid';
 import { COST_BEARING_DEPT_MASTER } from '@/constants/costBearingDeptMaster';
 import { type SingleComboboxOption } from '@/components/ui/single-combobox';
@@ -509,6 +512,22 @@ export const ID_COLUMN_DEF: ColDef = {
   ),
   cellStyle: { backgroundColor: NON_EDITABLE_CELL_BG },
 };
+
+// 経費明細・ロケ契約料前払金の表の No. 列。明細追加・明細コピーで作った行に左端の帯を付け、
+// 凡例は見出しのツールチップで出す（手売りの支払詳細の No. 列と同じ。参照ペインは無い
+// → 02 §10.1 コピー由来カラーバー・§7「色の凡例」）。保存で帯を外す（stripCopySource）
+export const DETAIL_ID_COLUMN_DEF: ColDef<ExpenseItemData> = withLegendHeader<
+  ColDef<ExpenseItemData>
+>(
+  {
+    ...(ID_COLUMN_DEF as ColDef<ExpenseItemData>),
+    cellStyle: (params) => ({
+      backgroundColor: NON_EDITABLE_CELL_BG,
+      ...copySourceLeftBorder(params.data?._copySource),
+    }),
+  },
+  copySourceLegendItems({ showReference: false })
+);
 
 // 開いている分割のまとまりの上下に太い線（分割元の上・最後の分割先の下。UX-168）。
 // 経費明細グリッドの rowClassRules に渡す。開閉のあとは api.redrawRows() で付け直す。
