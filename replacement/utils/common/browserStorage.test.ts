@@ -46,6 +46,18 @@ describe('ブラウザ', () => {
     expect(readStoredJson('k')).toBeNull();
   });
 
+  it('session を渡すと sessionStorage に保存し、localStorage とは分ける', () => {
+    vi.stubGlobal('window', {
+      localStorage: fakeStorage(),
+      sessionStorage: fakeStorage(),
+    });
+    expect(writeStoredJson('k', { a: 1 }, 'session')).toBe(true);
+    expect(readStoredJson('k', 'session')).toEqual({ a: 1 });
+    expect(readStoredJson('k')).toBeNull();
+    removeStored('k', 'session');
+    expect(readStoredJson('k', 'session')).toBeNull();
+  });
+
   it('保存できない（容量超過など）ときは false', () => {
     const s = fakeStorage();
     s.setItem = () => {

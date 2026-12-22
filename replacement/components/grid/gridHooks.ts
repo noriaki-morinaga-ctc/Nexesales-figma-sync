@@ -9,6 +9,7 @@ import { readStoredJson, writeStoredJson } from '@/utils/common/browserStorage';
 import { recordAutoSizedColumnWidths } from './columnStandardWidth';
 import { cellHoverCopyHandlers } from './CellHoverCopy';
 import { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
+import { formulaTooltipProps } from './formulaTooltipProps';
 
 // ─────────────────────────────────────────────────────────────────────────
 // useChangedCells：編集セルの「変更ハイライト（黄）」共通仕様の中核フック（→ 02 §7.2）。
@@ -320,6 +321,16 @@ export function useFormulaSourceHighlight<R>(
     const cellKeyOf = (params: any) =>
       (optionsRef.current.cellKeyOf ?? defaultCellKeyOf)(params);
 
+    // 計算式セルは計算式テキストをツールチップ表示する。
+    // それ以外は従来どおりセル値（列幅で省略された値の全文表示。省略の判定は GridTooltip）。
+    const tooltipValueGetter = (params: any) => {
+      const colId = colIdOf(params);
+      const row = params?.data as R | undefined;
+      const def = defOf(colId, row);
+      if (def?.tooltip && row) return def.tooltip(row, colId);
+      return params?.value ?? '';
+    };
+
     return {
       // onGridReady で API を渡す。
       captureApi: (api: any) => {
@@ -362,17 +373,19 @@ export function useFormulaSourceHighlight<R>(
           highlightRef.current.has(cellKeyOf(params)),
       } as CellClassRules,
 
-      // 計算式セルは計算式テキストをツールチップ表示する。
-      // それ以外は従来どおりセル値（列幅で省略された値の全文表示）。
-      tooltipValueGetter: (params: any) => {
-        const colId = colIdOf(params);
-        const row = params?.data as R | undefined;
-        const def = defOf(colId, row);
-        if (def?.tooltip && row) return def.tooltip(row, colId);
-        return params?.value ?? '';
-      },
+      // 計算式セルのツールチップの文（上の tooltipValueGetter）
+      tooltipValueGetter,
 
       isFormulaCell: (colId: string, row?: R) => !!defOf(colId, row),
+
+      // defaultColDef に足す列の設定一式：上の tooltipValueGetter と、計算式のセルのツールチップだけを
+      // 濃いグレー地・白文字にする部品（GridTooltip。UI/UX分科会 第4回 決定23）。文を画面で変えるときは後ろで上書きする
+      tooltipProps: formulaTooltipProps((params) => {
+        const row = params?.data as R | undefined;
+        const colId = colIdOf(params);
+        const def = defOf(colId, row);
+        return def?.tooltip && row ? def.tooltip(row, colId) : null;
+      }),
     };
     // formulaDefs は各画面でモジュールスコープ定義（不変）のため依存に含めない。
     // options は optionsRef 経由で最新を読むため同様。

@@ -12,6 +12,11 @@ import type { SummaryFixedValues } from '@/utils/payment/payment-detail/paymentS
 // 支払回数の選択肢（プルダウンの表示順）。
 export const WITHOUT_INVOICE_PAYMENT_ROUNDS = ['1', '2', '3'];
 
+// 未着の請求書がある支払回（モック。支払データの未着請求書区分）。支払回数のタブと根拠資料のボタンに
+// オレンジの「未着」のバッジを出す回（UI/UX UX-233・UX-261。Figma 支払詳細(追加口請求書有) #7）。
+// 既定で表示する回（3回目）にし、開いてすぐ確かめられるようにする
+export const WITHOUT_INVOICE_UNARRIVED_ROUNDS = ['3'];
+
 // 既定で表示する支払回数。モックのため3回目にしている。
 // 3回目は拡売費にデータ元の違う明細（AIC入力・手入力）が混在するため、開いた時点で
 // データ元ごとの表示と合計表のデータ元別の列を見られるようにする（業務の決まりではない）。

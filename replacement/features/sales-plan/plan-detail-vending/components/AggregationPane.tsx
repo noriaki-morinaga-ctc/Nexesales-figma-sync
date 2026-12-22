@@ -19,7 +19,7 @@ import {
   GridReadyEvent,
   RowClassParams,
 } from 'ag-grid-community';
-import { ChevronDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
   readStoredJson,
   readStoredText,
@@ -30,10 +30,6 @@ import {
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
-import {
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_EMPTY_TEXT,
@@ -42,7 +38,9 @@ import {
   GRID_NO_FILTER_COLUMN_TYPES,
   gridHeaderStyle,
   withNegativeMark,
-  autoSizeOpenedGroupColumns,
+  handleAutoSizeOpenedGroupColumns,
+  useFitColumnsToGridWidth,
+  useFitGridHeightToRows,
 } from '@/components/grid';
 import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
@@ -54,6 +52,7 @@ import {
   PlanAggPeriodSwitch,
 } from '@/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar';
 import { usePlanAggPeriod } from '@/features/sales-plan/shared/plan-detail/usePlanAggPeriod';
+import { addMonths, monthNumberOf } from '@/utils/common/yearMonth';
 import { KpiCard } from '@/features/sales-plan/shared/common/KpiCard';
 import { formatRatioDecimal1 } from '@/features/sales-plan/plan-detail-vending/utils';
 import {
@@ -61,10 +60,11 @@ import {
   PLAN_DETAIL_DIGITS,
 } from '@/utils/sales-plan/common/planDetailNumberFormat';
 
-// 集計表（売上サマリ数値・詳細）の初期の高さ（px）。表の下端のリサイズハンドルの
-// ドラッグで拡縮する（計画詳細(NET固定)＝ PlanAggregationPane と同じ共通フック
-// useResizableHeight を使うため、単位も同フックに合わせて px とする）。
-const AGGREGATION_TABLE_DEFAULT_HEIGHT = 512;
+import { CollapseCellRenderer } from './CollapseCellRenderer';
+
+// 集計表（売上サマリ数値・詳細）の高さの上限（px）。高さは行の数に合わせ、上限で止めて表の中でスクロールする
+//（集計表はつまみで高さを変えない → 02 §7「集計表の幅と高さ」・UI/UX分科会 第4回 決定20）
+const AGGREGATION_TABLE_MAX_HEIGHT_PX = 512;
 
 // 列状態（列幅・列の表示/非表示）の保存キー。画面・グリッドごとに一意にする。
 // 列構成を変えたら末尾のバージョンを上げる（旧状態だと新列が末尾に回るため）。
@@ -123,38 +123,6 @@ interface UnifiedAggregationData {
   yearly_previousYearRate: string;
 }
 
-// セルレンダラー：折りたたみボタン。
-// シェブロンは開閉カード（CollapsibleCard）と同じ見た目・挙動に揃える
-// （h-5 w-5・text-gray-500／展開時に 180 度回転して上向き・折り畳み時は下向き）。
-const CollapseCellRenderer = (props: any) => {
-  if (!props.data?.hasCollapse) {
-    return <span>{props.value}</span>;
-  }
-  const isCollapsed =
-    props.context?.collapsedRows?.[props.data.collapseGroup] || false;
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          props.context?.toggleCollapse(props.data.collapseGroup);
-        }}
-        className="flex cursor-pointer items-center border-none bg-transparent p-0 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-        aria-expanded={!isCollapsed}
-        aria-label={isCollapsed ? '展開' : '折り畳み'}
-      >
-        <ChevronDown
-          className={`h-5 w-5 text-gray-500 transition-transform ${
-            isCollapsed ? '' : 'rotate-180'
-          }`}
-        />
-      </button>
-      <span>{props.value}</span>
-    </div>
-  );
-};
-
 // マウスオーバー時のツールチップ（画面設計標準準拠）を列定義へ再帰的に付与する。
 // ・ヘッダー：列幅で省略された見出しを全文表示（AG Grid公式 headerTooltip）。
 // ・セル：列幅で省略されたセル値を全文表示（AG Grid公式 tooltipValueGetter）。
@@ -181,12 +149,28 @@ const withStandardTooltips = (
     };
   });
 
-export function AggregationPane() {
+interface AggregationPaneProps {
+  // 基本情報の対象年月（YYYY/MM）。期間の切替の「n月」・詳細の表の「n月」・推移の表の月（N-3月〜当月）に使う
+  //（Figma 計画詳細(自販機) #51・UI/UX UX-255）
+  targetYearMonth: string;
+}
+
+// 対象年月が読めないときの対象月（旧表示の 7月）
+const DEFAULT_TARGET_MONTH = 7;
+
+export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
   const [isOpen, setIsOpen] = useState(true);
 
-  // 集計表の高さ（ドラッグで拡縮）。売上サマリ数値・詳細で共通の高さを使う。
-  const tableResize = useResizableHeight({
-    defaultHeight: AGGREGATION_TABLE_DEFAULT_HEIGHT,
+  // 集計表の高さ：行の数に合わせ、上限で止める（売上サマリ数値・詳細）
+  const summaryHeight = useFitGridHeightToRows({
+    rowCount: 0,
+    maxRows: Number.POSITIVE_INFINITY,
+    maxHeight: AGGREGATION_TABLE_MAX_HEIGHT_PX,
+  });
+  const detail2Height = useFitGridHeightToRows({
+    rowCount: 0,
+    maxRows: Number.POSITIVE_INFINITY,
+    maxHeight: AGGREGATION_TABLE_MAX_HEIGHT_PX,
   });
   const [detailMode, setDetailMode] = useState<'detail1' | 'detail2' | null>(
     null
@@ -195,7 +179,16 @@ export function AggregationPane() {
   // グラフ表示か（＝表を出していないか）。グラフはグラフ自体の高さに合わせるため、
   // 高さの指定もリサイズハンドルも持たせない。
   const isGraphMode = detailMode === null;
-  const [selectedMonth] = useState('7'); // 対象月（販売計画条件から取得想定）
+  // 対象月（基本情報の対象年月の月。UX-255）
+  const selectedMonth = String(
+    monthNumberOf(targetYearMonth) ?? DEFAULT_TARGET_MONTH
+  );
+  // 推移の表の4か月（N-3月〜当月）の月の数字。年をまたぐときは前の年の月（例：対象月 2月 → 11月・12月・1月・2月）
+  const recentMonths = [-3, -2, -1, 0].map(
+    (offset) =>
+      monthNumberOf(addMonths(targetYearMonth, offset)) ??
+      ((DEFAULT_TARGET_MONTH + offset + 11) % 12) + 1
+  );
   // グラフの期間（n月／累計／年間）。切替はカードのタイトル行に置く（UI/UX分科会 第2回 決定15）。
   // 累計の期間は 1月〜対象月から始める（手売りの計画詳細と同じ。UI/UX分科会 追加回 決定3・4、UX-237）。
   // グラフでは「累計」のボタンの右、表（3つの期間を列で並べる）では条件の帯の入力欄で変える
@@ -683,7 +676,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: '4月',
+        headerName: `${recentMonths[0]}月`,
         headerTooltip: 'N-3月',
         children: [
           {
@@ -708,7 +701,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: '5月',
+        headerName: `${recentMonths[1]}月`,
         headerTooltip: 'N-2月',
         children: [
           {
@@ -733,7 +726,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: '6月',
+        headerName: `${recentMonths[2]}月`,
         headerTooltip: 'N-1月',
         children: [
           {
@@ -758,7 +751,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: '7月',
+        headerName: `${recentMonths[3]}月`,
         headerTooltip: '当月',
         children: [
           {
@@ -831,9 +824,9 @@ export function AggregationPane() {
         ],
       },
     ],
-    // displayUnit は金額列の valueFormatter が参照するため依存に含める
+    // displayUnit は金額列の valueFormatter が参照するため依存に含める。月の見出しは対象年月で変わる（UX-255）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 書式の関数（formatAmountByUnit 等）が読む表示単位は displayUnit として依存に入っている（関数を入れると描画のたびに作り直す）
-    [periodStart, periodEnd, displayUnit]
+    [periodStart, periodEnd, displayUnit, targetYearMonth]
   );
 
   const unifiedData: UnifiedAggregationData[] = [
@@ -1192,7 +1185,7 @@ export function AggregationPane() {
       },
       {
         // 期間の切替と同じく「合計」は付けない（UX-244）
-        headerName: '🗓️ 7月',
+        headerName: `${selectedMonth}月`,
         children: [
           {
             headerName: '計画/実績',
@@ -1220,7 +1213,7 @@ export function AggregationPane() {
                 cellClass: 'cell-right',
               },
               {
-                // 予算差＝計画/実績 − 予算（同じ 7月 グループ内の値で算出）
+                // 予算差＝計画/実績 − 予算（同じ当月のグループ内の値で算出）
                 headerName: '予算差',
                 colId: 'monthly_budgetDiff',
                 columnGroupShow: 'open',
@@ -1253,7 +1246,7 @@ export function AggregationPane() {
                 cellClass: 'cell-right',
               },
               {
-                // 前年差＝計画/実績 − 前年（同じ 7月 グループ内の値で算出）
+                // 前年差＝計画/実績 − 前年（同じ当月のグループ内の値で算出）
                 headerName: '前年差',
                 colId: 'monthly_previousYearDiff',
                 columnGroupShow: 'open',
@@ -1270,7 +1263,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: `📊 ${periodStart}～${periodEnd}月累計`,
+        headerName: `${periodStart}～${periodEnd}月累計`,
         children: [
           {
             headerName: '計画/実績',
@@ -1348,7 +1341,7 @@ export function AggregationPane() {
         ],
       },
       {
-        headerName: '📅 年間',
+        headerName: '年間',
         children: [
           {
             headerName: '計画/実績',
@@ -1426,9 +1419,9 @@ export function AggregationPane() {
         ],
       },
     ],
-    // displayUnit は金額列の valueFormatter が参照するため依存に含める
+    // displayUnit は金額列の valueFormatter が参照するため依存に含める。月の見出しは対象年月で変わる（UX-255）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 書式の関数（formatAmountByUnit 等）が読む表示単位は displayUnit として依存に入っている（関数を入れると描画のたびに作り直す）
-    [periodStart, periodEnd, displayUnit]
+    [periodStart, periodEnd, displayUnit, targetYearMonth]
   );
 
   const defaultColDef: ColDef = useMemo(
@@ -1462,11 +1455,24 @@ export function AggregationPane() {
     );
   }, []);
 
+  // 売上サマリ数値・詳細の表の列を、表の幅いっぱいに広げる（右に空きを作らない。
+  // Figma 計画詳細(自販機) #54・UI/UX UX-258 → 02 §7「集計表の幅と高さ」）。
+  // 列をいったん内容に合わせた幅にし、その幅を下限にして余りを各列へ配る（共通フック）
+  const { onGridReady: fitSalesSummaryColumns } = useFitColumnsToGridWidth();
+  const { onGridReady: fitDetailColumns } = useFitColumnsToGridWidth();
+
   // 列状態（列幅・列の表示/非表示）の保存／復元（共通フック）。
   // 行タイトル列（項目）は幅を決めてあるため自動調整から外す（suppressAutoSize）。
+  const handleSalesSummaryGridReady = useCallback(
+    (event: GridReadyEvent) => {
+      applyRowTitleDefaultWidth(event);
+      fitSalesSummaryColumns(event);
+    },
+    [applyRowTitleDefaultWidth, fitSalesSummaryColumns]
+  );
   const salesSummaryColumnStateProps = useGridColumnState(
     SALES_SUMMARY_COLUMN_STATE_KEY,
-    { onGridReady: applyRowTitleDefaultWidth }
+    { onGridReady: handleSalesSummaryGridReady }
   );
   // 保存済みの列グループ（予算・前年）の開閉状態を適用する。
   const handleRestoreDetailGroupState = useCallback(
@@ -1480,9 +1486,16 @@ export function AggregationPane() {
     []
   );
 
+  // 列状態の復元に続けて、列グループの開閉状態も復元し、列を表の幅いっぱいに広げる。
+  const handleDetailGridReady = useCallback(
+    (event: GridReadyEvent) => {
+      handleRestoreDetailGroupState(event);
+      fitDetailColumns(event);
+    },
+    [handleRestoreDetailGroupState, fitDetailColumns]
+  );
   const detailColumnStateProps = useGridColumnState(DETAIL_COLUMN_STATE_KEY, {
-    // 列状態の復元に続けて、列グループの開閉状態も復元する。
-    onGridReady: handleRestoreDetailGroupState,
+    onGridReady: handleDetailGridReady,
   });
 
   // 「列設定をリセット」時は、列グループも列定義どおり＝全て閉じた状態へ戻す。
@@ -1499,7 +1512,7 @@ export function AggregationPane() {
       // 保存できない環境（プライベートモード等）では記憶しない
       writeStoredJson(DETAIL_GROUP_STATE_KEY, event.api.getColumnGroupState());
       // 予算比較・前年比較の比／差の列を開いたら、その列の幅を値に合わせる（→ 02 §7・UX-242）
-      autoSizeOpenedGroupColumns(event);
+      handleAutoSizeOpenedGroupColumns(event);
     },
     []
   );
@@ -1660,6 +1673,24 @@ export function AggregationPane() {
               month={selectedMonth}
             />
           )}
+          {/* 累計の期間。表（売上サマリ数値・詳細）は当月・累計・年間を列で並べ「累計」のボタンが無いため、
+              表のときは表示の切替の右に「›」＋「累計期間」として置く（グラフの期間の切替と同じ位置。
+              Figma 計画詳細(自販機) #29・UI/UX UX-259） */}
+          {!isGraphMode && (
+            <div className="flex items-center gap-2">
+              <ChevronRight
+                className="h-5 w-5 text-gray-400"
+                aria-hidden="true"
+              />
+              <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
+                累計期間
+              </span>
+              <CumulativeRangeInput
+                value={cumulativeRange}
+                onChange={setCumulativeRange}
+              />
+            </div>
+          )}
           {/* 表示単位（円／千円。表示の切替の並びの最後）。既定は千円（計画詳細(マージン率固定・NET入力)＝ PlanAggregationPane と同じ） */}
           <HeaderDivider />
           <PlanAggDisplayUnitToggle
@@ -1669,49 +1700,31 @@ export function AggregationPane() {
         </>
       }
     >
-      {/* 下段：表に対する条件。薄い灰色の枠の中に「項目名＋操作」のまとまりを縦の線で区切って並べる。
-          条件が1つも無いとき（グラフで絞り込みも無いとき）は枠ごと出さない */}
-      {(filterSetting || !isGraphMode) && (
+      {/* 下段：表に対する条件（絞り込み）。条件が無いとき（集計単位が「すべて」のとき）は枠ごと出さない */}
+      {filterSetting && (
         <div className="px-2 py-1.5">
           <div
             className={`flex w-fit max-w-full flex-wrap ${CONDITION_BAR_CLASS}`}
           >
             {/* 絞り込み（集計単位が「すべて」以外のときだけ出す） */}
-            {filterSetting && (
-              <div className="flex items-center gap-2 px-3">
-                <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                  絞り込み
-                </span>
-                <select
-                  value={selectedFilter}
-                  aria-label="絞り込み"
-                  onChange={(e) => setSelectedFilter(e.target.value)}
-                  className={`${filterSetting.widthClass} h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
-                >
-                  <option value="">すべて</option>
-                  {filterSetting.options.map((option, index) => (
-                    <option key={index} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {filterSetting && !isGraphMode && <HeaderDivider />}
-
-            {/* 累計の期間。表は当月・累計・年間の列を並べ「累計」のボタンが無いため、表のときだけ
-              条件の帯に置く（グラフのときは「累計」のボタンの右に出す） */}
-            {!isGraphMode && (
-              <div className="flex items-center gap-2 px-3">
-                <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
-                  累計期間
-                </span>
-                <CumulativeRangeInput
-                  value={cumulativeRange}
-                  onChange={setCumulativeRange}
-                />
-              </div>
-            )}
+            <div className="flex items-center gap-2 px-3">
+              <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>
+                絞り込み
+              </span>
+              <select
+                value={selectedFilter}
+                aria-label="絞り込み"
+                onChange={(e) => setSelectedFilter(e.target.value)}
+                className={`${filterSetting.widthClass} h-8 px-3 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
+              >
+                <option value="">すべて</option>
+                {filterSetting.options.map((option, index) => (
+                  <option key={index} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       )}
@@ -1733,11 +1746,12 @@ export function AggregationPane() {
           `}</style>
           <div
             className="sales-summary-grid w-full"
-            style={{ height: tableResize.height }}
+            {...summaryHeight.containerProps}
           >
             <AgGridReact
               {...GRID_BASE_PROPS}
               {...salesSummaryColumnStateProps}
+              {...summaryHeight.gridProps}
               ref={gridRef}
               rowData={annualPlanNormal1Data}
               columnDefs={annualPlanNormal1ColumnDefsWithTooltips}
@@ -1770,11 +1784,6 @@ export function AggregationPane() {
               tooltipShowDelay={300}
             />
           </div>
-          {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、
-                計画詳細(NET固定)＝ PlanAggregationPane と統一する */}
-          <div className="relative h-2">
-            <ResizeHandle onMouseDown={tableResize.handleMouseDown} />
-          </div>
         </div>
       )}
 
@@ -1801,11 +1810,12 @@ export function AggregationPane() {
           ヘッダー＝タイトル行を固定する。 */}
       {detailMode === 'detail2' && (
         <div className="mb-4">
-          <div className="w-full" style={{ height: tableResize.height }}>
+          <div className="w-full" {...detail2Height.containerProps}>
             <AgGridReact
               ref={detailGridRef}
               {...GRID_BASE_PROPS}
               {...detailColumnStateProps}
+              {...detail2Height.gridProps}
               onColumnGroupOpened={handleSaveDetailGroupState}
               onColumnsReset={handleResetDetailGroupState}
               // 集計期間・金額単位の変更で列定義が作り直されると開閉状態が
@@ -1821,11 +1831,6 @@ export function AggregationPane() {
               suppressMovableColumns={true}
               tooltipShowDelay={300}
             />
-          </div>
-          {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、
-              計画詳細(NET固定)＝ PlanAggregationPane と統一する */}
-          <div className="relative h-2">
-            <ResizeHandle onMouseDown={tableResize.handleMouseDown} />
           </div>
         </div>
       )}

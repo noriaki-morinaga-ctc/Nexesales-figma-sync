@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import { StoreTierFields } from '@/features/sales-plan/shared/common/StoreTierFields';
 import { EmptyValue } from '@/components/ui/empty-value';
 import type { PlanBasicInfo } from '@/types/planDetail';
@@ -36,16 +37,37 @@ export function SimulationBasicInfoPane({
   // 三次店企業（販売店から決まる。無ければ「-」）
   const tertiaryCompany = basicInfo.tertiaryCompany;
 
+  // 三次店・一次店の代表（開いているときに出ている先頭の組）
+  const [representativeTier] = firstThirdList;
+
   // 折り畳み時に見出しへ出す主要項目（開いている間は本文に表示されるため出さない）。
-  // シミュレーションは販売店を表示する（ステータスは 10/27 第4回 決定事項4 で削除）。
+  // シミュレーションは販売店・三次店・一次店を出す（ステータスは 10/27 第4回 決定事項4 で削除）。
+  // 三次店・一次店は代表の1件だけで、他の件数は出さない（UI/UX分科会 第4回 決定3・4。UX-270 → 02 §10.3）。
   // 対象期間は集計・詳細のそれぞれに持つため基本情報には出さない（10/27 第4回 決定事項5）。
   const collapsedSummary = !isOpen ? (
-    <dl className="flex items-center gap-4 text-sm text-gray-700 whitespace-nowrap">
-      <div className="flex gap-1">
-        <dt className="text-gray-500">販売店</dt>
-        <dd>{dealerLabel}</dd>
-      </div>
-    </dl>
+    <BasicInfoCollapsedSummary
+      items={[
+        { label: '販売店', value: dealerLabel },
+        {
+          label: '三次店',
+          value:
+            representativeTier &&
+            joinCodeName(
+              representativeTier.third.code,
+              representativeTier.third.name
+            ),
+        },
+        {
+          label: '一次店',
+          value:
+            representativeTier &&
+            joinCodeName(
+              representativeTier.first.code,
+              representativeTier.first.name
+            ),
+        },
+      ]}
+    />
   ) : undefined;
 
   return (

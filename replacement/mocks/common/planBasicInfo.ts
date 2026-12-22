@@ -2,7 +2,10 @@
 // 確定済みの月・取引制度の変更月、単価取得区分のモック（バックエンドをつないだら消す → 04 §画面ディレクトリ構成「モックデータ」）。
 
 import type { NameCodeValue, PlanBasicInfo } from '@/types/planDetail';
+import { joinCodeName } from '@/utils/common/nameCode';
 import {
+  BASIC_INFO_FIRST_STORE_LABEL,
+  BASIC_INFO_THIRD_STORE_LABEL,
   STORE_TIER_LIST,
   firstStoreCode,
   thirdStoreCode,
@@ -68,6 +71,19 @@ export const BASIC_INFO_DEALER: NameCodeValue = {
   name: 'イオンリテール',
   code: 'DLR001',
 };
+// 販売店の「コード:名称」（本文と、閉じたときの見出しの要約で共用）
+export const BASIC_INFO_DEALER_LABEL = joinCodeName(
+  BASIC_INFO_DEALER.code,
+  BASIC_INFO_DEALER.name
+);
+// 三次店・一次店が一意（1件）の画面で、基本情報カードを閉じたときの見出しの要約に出す
+// 対象年月・販売店・三次店・一次店（BasicInfoCollapsedSummary の items → 02 §10.4）
+export const basicInfoSummaryItemsOf = (targetYearMonth: string) => [
+  { label: '対象年月', value: targetYearMonth },
+  { label: '販売店', value: BASIC_INFO_DEALER_LABEL },
+  { label: '三次店', value: BASIC_INFO_THIRD_STORE_LABEL },
+  { label: '一次店', value: BASIC_INFO_FIRST_STORE_LABEL },
+];
 
 export const BASIC_INFO_DEALER_OTHER: NameCodeValue = {
   name: 'その他販売店',

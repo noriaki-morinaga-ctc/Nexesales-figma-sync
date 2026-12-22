@@ -34,7 +34,7 @@ import {
   useLinkedCellUndo,
   useRevealNewRows,
   GRID_NO_FILTER_COLUMN_TYPES,
-  viewportGridHeight,
+  useDetailGridHeight,
   redrawSplitRows,
   withRequiredColumns,
 } from '@/components/grid';
@@ -69,7 +69,6 @@ import { isPaymentUnarrived } from './evidenceUnarrived';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type {
-  ConfirmAction,
   NavigationTarget,
   ExpenseItemData,
   ExpenseSummaryData,
@@ -77,12 +76,10 @@ import type {
   SummaryView,
 } from './paymentDetailVending.types';
 import {
-  CONFIRM_MESSAGE_MAP,
   NAVIGATION_CONFIRM_MAP,
   AMORTIZATION_INFO_COL_IDS,
   AMORTIZATION_JOURNAL_COL_IDS,
   PAYMENT_DESTINATION_PANE_OPTIONS,
-  DETAIL_GRID_OFFSET_REM,
   PAYMENT_ROUND_OPTIONS,
   NON_EDITABLE_CELL_BG,
   ID_COLUMN_DEF,
@@ -129,18 +126,19 @@ import {
 import {
   buildDetailColumnDefs,
   buildPrepaymentColumnDefs,
-  buildSplitFromOtherColumnDefs,
 } from './utilsDetailColumns';
+import { buildSplitFromOtherColumnDefs } from './utilsSplitFromOtherColumns';
 import { buildSummaryData, buildSummaryColumnDefs } from './utilsSummary';
 import { applyEvidenceCommit, buildSampleRounds } from './utilsEvidence';
 import { BasicInfoCard } from './components/BasicInfoCard';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import { optionLabelOf } from '@/utils/common/optionLabel';
 import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/FromOtherDeptList';
 import { SummaryInArea } from '@/features/payment/shared/payment-detail/SummaryInArea';
 import { useSummaryDetailHeight } from '@/features/payment/shared/payment-detail/summaryViewHeight';
 import { PaymentRoundBar } from '@/features/payment/shared/payment-detail/PaymentRoundBar';
 import { scrollToPaymentInfo } from '@/features/payment/shared/payment-detail/scrollToPaymentInfo';
 import { QuoteSourcePane } from './components/QuoteSourcePane';
-import { DeleteDetailDialog } from './components/DeleteDetailDialog';
 import { PaymentDetailFooter } from './components/PaymentDetailFooter';
 import { paymentFooterActionStateOf } from '@/utils/payment/payment-detail/paymentFooterActions';
 import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
@@ -158,6 +156,8 @@ import {
   PAYMENT_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
 import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
+import { useSlipVoucherNo } from '@/features/payment/shared/payment-detail/nextSlip';
+import { RowCountPopoverButton } from '@/components/shared/common/RowCountPopover';
 
 // 表の必須の列（見出しの末尾に赤字の「※」。基本設計書の項目一覧の必須〔○〕に合わせる → UI/UX分科会 第3回 決定23・UX-197）
 // 経費明細
@@ -207,6 +207,8 @@ export default function PaymentDetailVending() {
   });
 
   // 切替・追加の挙動は支払詳細(商流販売店紐づけなし)と共通のフックで扱う。
+  // 表示している伝票の支払No（支払一覧から開いたときはその伝票の番号 → shared/payment-detail/nextSlip.ts）
+  const paymentNo = useSlipVoucherNo(PAYMENT_NO);
   const rounds = usePaymentDetailGuard({
     initialOptions: PAYMENT_ROUND_OPTIONS,
     // 追加した回は空の支払情報・明細から始める。
@@ -287,20 +289,19 @@ export default function PaymentDetailVending() {
   // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
   // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
   const [isNoPayment, setIsNoPayment] = useState(false);
+  // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
+  const activeStatus = isNoPayment ? '支払無し' : status;
   // フッターのボタンの活性（手売りの支払詳細と同じくステータスで決める。UI/UX UX-072）。
-  // 支払無しを押した回は、ステータスを「支払無し」として扱う。
-  const footerActions = paymentFooterActionStateOf(
-    isNoPayment ? '支払無し' : status
-  );
+  const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, recordAction } = usePaymentCommentLog({
+  // 押したときの確認・トーストは ASD「フッター動線の整理」の支払の表のとおり（第4回 決定7・13）
+  const { log: commentLog, runAction } = usePaymentCommentLog({
     userName: CURRENT_USER_NAME,
     commentInput,
     setCommentInput,
-    status: isNoPayment ? '支払無し' : status,
+    status: activeStatus,
   });
   // 戻る確認
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null); // 申請/承認等の確認
 
   // 支払回数追加（引用）ペイン（下ペイン）の開閉と入力値。「支払回数追加（引用）」ボタンで開く。
   const [isQuoteSourcePaneOpen, setIsQuoteSourcePaneOpen] = useState(false);
@@ -392,10 +393,8 @@ export default function PaymentDetailVending() {
     // 保存確定で連動セル（管理区分→管理コード）のキャッシュも破棄する（→ 02 §7.3）
     clearLinkedCellCache();
     gridRef.current?.api?.refreshCells({ force: true });
-    // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
-    rounds.resetInput();
-    recordAction('save');
-    toast.success('保存が完了しました。');
+    // 保存したら入力ありを解除する（支払回数の切替・次の伝票へ・一覧へ戻るで確認を出さない）
+    void runAction('save', rounds.resetInput);
   };
 
   // 画面遷移の確定 → 編集中の内容を破棄して対象画面へ遷移する。
@@ -409,16 +408,6 @@ export default function PaymentDetailVending() {
   // 販売計画書No の押下 → 破棄確認のうえ計画詳細(自販機)画面へ遷移する。
   const handleSalesPlanNoClick = () => {
     setPendingNavigation('planDetail');
-  };
-
-  // 支払確認ダイアログの確定
-  const handleConfirmAction = () => {
-    if (!confirmAction) return;
-    const { toast: toastMessage } = CONFIRM_MESSAGE_MAP[confirmAction];
-    // TODO: 支払データの承認/差戻し処理（API連携・未実装）
-    recordAction(confirmAction);
-    toast.success(toastMessage);
-    setConfirmAction(null);
   };
 
   // ===== 支払明細情報（経費明細／ロケ契約料前払金の2グリッド） =====
@@ -471,6 +460,12 @@ export default function PaymentDetailVending() {
       `${detailGridView}#${invoiceCount}#${activeDetailData.map((row) => row.id).join(',')}`,
     [detailGridView, invoiceCount, activeDetailData]
   );
+  // 支払明細情報の表の高さ（画面のいちばん下の表）。行の数に合わせ、支払明細・前払金明細の行の多い方に合わせる。
+  // 上限は列名の行から横スクロールバーまでが画面に収まる高さ（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const detailGridHeight = useDetailGridHeight({
+    rowCount: activeDetailData.length,
+    atLeastRows: Math.max(expenseData.length, prepaymentData.length),
+  });
   const detailRowData = useMemo(
     () => activeDetailData,
     // activeDetailData は本文で参照するが依存には含めない（値編集で参照を変えないため）。
@@ -562,26 +557,6 @@ export default function PaymentDetailVending() {
     api.refreshHeader();
   }, [activeDetailData]);
 
-  // 明細削除の確認ダイアログ
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<ExpenseItemData | null>(
-    null
-  );
-
-  // 削除対象に紐づく分割先行が実際に存在するか。確認・完了メッセージの出し分けに使う。
-  // 行の splitRole ではなく現在の明細から判定するため、分割先を全件削除したあとに
-  // 分割元行を削除しても「分割先も削除」とは表示しない。
-  const deleteTargetHasDestRows = useMemo(
-    () =>
-      !!deleteTarget &&
-      !isSplitDestRow(deleteTarget) &&
-      activeDetailData.some(
-        (item) =>
-          item.splitRole === 'dest' && item.splitGroupId === deleteTarget.id
-      ),
-    [deleteTarget, activeDetailData]
-  );
-
   // ===== 明細の行操作（追加・コピー・削除・分割） =====
 
   // 表示中グリッドの最大IDの次を新規IDとして採番する。
@@ -644,15 +619,24 @@ export default function PaymentDetailVending() {
     [resetPaymentChangedCells, resetPrepaymentChangedCells]
   );
 
-  // 明細追加ボタン：表示中グリッドの最下行に空行を追加する（グリッド上で直接入力する。→ 02 §8「行の追加位置」・UX-112）。
-  const handleAddClick = useCallback(() => {
-    const newItem: ExpenseItemData = {
-      ...createEmptyForm(),
-      id: generateId(),
-    } as ExpenseItemData;
-    setActiveDetailData((prev) => [...prev, newItem]);
-    toast.success('明細を追加しました。');
-  }, [createEmptyForm, generateId, setActiveDetailData]);
+  // 明細追加ボタン：表示中グリッドの最下行に空行を count 行追加する（グリッド上で直接入力する。→ 02 §8「行の追加位置」・UX-112）。
+  // 行数はボタンの下の小さい窓で入れる（UI/UX分科会 第4回 決定1。UX-273）
+  const handleAddClick = useCallback(
+    (count: number) => {
+      // ID は表示中グリッドの最大IDの次から順に振る
+      const firstId = Number(generateId());
+      const newItems = Array.from(
+        { length: count },
+        (_, i) =>
+          ({ ...createEmptyForm(), id: String(firstId + i) }) as ExpenseItemData
+      );
+      setActiveDetailData((prev) => [...prev, ...newItems]);
+      toast.success(
+        count > 1 ? `明細を${count}件追加しました。` : '明細を追加しました。'
+      );
+    },
+    [createEmptyForm, generateId, setActiveDetailData]
+  );
 
   // ===== 支払根拠資料 =====
   // 根拠資料の編集可否・案内文の判定に使うステータス。支払情報カードの「ステータス」と
@@ -742,8 +726,10 @@ export default function PaymentDetailVending() {
   // 支払回数追加（引用）ペインの「引用」押下：引用元の支払情報・支払明細を、
   // 支払回数の最大値＋1の回として追加し、その回を表示する。
   // 新しい回のため、ステータスは未申請・発生日と申請組織/申請者/申請日はブランクで開始する。
-  const handleApplyQuoteSource = useCallback(() => {
-    // 引用は確認を挟まずに回を追加する（追加した回は空で登録されるため、直後に上書きする）。
+  // 回を足す前に確認を出し、引用したらトーストで知らせる（入力中の内容が消えるため。UI/UX分科会 第4回 決定16）。
+  const handleApplyQuoteSource = useCallback(async () => {
+    if (!(await rounds.confirmQuoteRound())) return;
+    // 追加した回は空で登録されるため、直後に上書きする
     const nextRound = rounds.addRoundNow();
     const quotedRound: PaymentRoundData = {
       paymentDestination: quoteSource.destination,
@@ -768,7 +754,7 @@ export default function PaymentDetailVending() {
     roundStore.current[nextRound] = quotedRound;
     applyRound(quotedRound);
     setIsQuoteSourcePaneOpen(false);
-    toast.success('支払情報を引用しました。');
+    toast.success(`支払回数「${nextRound}」へ支払情報を引用しました。`);
     // 増えた回と支払情報が見えるよう、支払情報エリアの先頭を画面の上へ送る（Figma #70・UI/UX UX-155）
     scrollToPaymentInfo();
   }, [rounds, applyRound, quoteSource]);
@@ -881,51 +867,52 @@ export default function PaymentDetailVending() {
     [setActiveDetailData, expandSplitGroup]
   );
 
-  // 明細削除（行アクション）：確認ダイアログを開く。
-  const handleDeleteRow = useCallback((row: ExpenseItemData) => {
-    setDeleteTarget(row);
-    setIsDeleteDialogOpen(true);
-  }, []);
-
-  // 削除の確定
-  const handleConfirmDelete = useCallback(() => {
-    if (!deleteTarget) return;
-    // 分割元行の削除は、紐づく分割先行（分割グループ）もまとめて取り除く。
-    const deletesGroup = !isSplitDestRow(deleteTarget);
-    setActiveDetailData((prev) => {
-      const remaining = prev.filter((item) =>
-        deletesGroup
-          ? item.id !== deleteTarget.id &&
-            !(
-              item.splitRole === 'dest' && item.splitGroupId === deleteTarget.id
-            )
-          : item.id !== deleteTarget.id
+  // 明細削除（行アクション）：確認を出さずにその場で消し、トーストで知らせる（UI/UX分科会 第4回 決定16・02 §5）。
+  // 分割先が残っているかは行の splitRole ではなく今の明細から判定する（分割先を全件削除したあとに
+  // 分割元行を削除しても「分割先も削除」とは知らせない）。
+  const handleDeleteRow = useCallback(
+    (deleteTarget: ExpenseItemData) => {
+      const hasDestRows =
+        !isSplitDestRow(deleteTarget) &&
+        activeDetailData.some(
+          (item) =>
+            item.splitRole === 'dest' && item.splitGroupId === deleteTarget.id
+        );
+      // 分割元行の削除は、紐づく分割先行（分割グループ）もまとめて取り除く。
+      const deletesGroup = !isSplitDestRow(deleteTarget);
+      setActiveDetailData((prev) => {
+        const remaining = prev.filter((item) =>
+          deletesGroup
+            ? item.id !== deleteTarget.id &&
+              !(
+                item.splitRole === 'dest' &&
+                item.splitGroupId === deleteTarget.id
+              )
+            : item.id !== deleteTarget.id
+        );
+        // 分割先行を削除して同じグループの分割先が0件になったら、分割元行を通常行へ戻す。
+        const groupId = deleteTarget.splitGroupId;
+        if (deletesGroup || !groupId) return remaining;
+        const hasDest = remaining.some(
+          (item) => item.splitRole === 'dest' && item.splitGroupId === groupId
+        );
+        if (hasDest) return remaining;
+        return remaining.map((item) =>
+          item.id === groupId
+            ? ({
+                ...item,
+                splitRole: undefined,
+                splitGroupId: undefined,
+              } as ExpenseItemData)
+            : item
+        );
+      });
+      toast.success(
+        hasDestRows ? '明細と分割先を削除しました。' : '明細を削除しました。'
       );
-      // 分割先行を削除して同じグループの分割先が0件になったら、分割元行を通常行へ戻す。
-      const groupId = deleteTarget.splitGroupId;
-      if (deletesGroup || !groupId) return remaining;
-      const hasDest = remaining.some(
-        (item) => item.splitRole === 'dest' && item.splitGroupId === groupId
-      );
-      if (hasDest) return remaining;
-      return remaining.map((item) =>
-        item.id === groupId
-          ? ({
-              ...item,
-              splitRole: undefined,
-              splitGroupId: undefined,
-            } as ExpenseItemData)
-          : item
-      );
-    });
-    setIsDeleteDialogOpen(false);
-    setDeleteTarget(null);
-    toast.success(
-      deleteTargetHasDestRows
-        ? '明細と分割先を削除しました。'
-        : '明細を削除しました。'
-    );
-  }, [deleteTarget, deleteTargetHasDestRows, setActiveDetailData]);
+    },
+    [activeDetailData, setActiveDetailData]
+  );
 
   // インライン編集で変更されたセルを明細データに反映する
   // （管理項目別合計値・合計金額サマリーバーは明細データから再計算されるため state を更新する）
@@ -1090,7 +1077,7 @@ export default function PaymentDetailVending() {
         return [
           round,
           {
-            status: isNoPayment ? '支払無し' : status,
+            status: activeStatus,
             payTotal: sumExclTaxAmount([...expenseData, ...prepaymentData]),
             hasUnarrivedInvoice: hasUnarrivedInvoice,
           },
@@ -1288,18 +1275,22 @@ export default function PaymentDetailVending() {
   return (
     // 画面の本文での入力を見張る（入力があれば支払回数の切替・次の伝票への確認を出す → usePaymentDetailGuard）
     <div className="min-w-300" {...rounds.inputHandlers}>
-      <div className="px-6 pt-3 pb-0">
+      {/* 「次の伝票へ」で開いたときは本文を薄い状態から出し直し、伝票が変わったことを見せる（第4回 決定11。フッターは除く） */}
+      <div className={`px-3 pt-3 pb-0 ${rounds.slipBodyClassName}`}>
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="支払詳細(自販機)" />
 
         {/* 基本情報カード（参照専用・行ごとに下線で区切る） */}
-        <BasicInfoCard onSalesPlanNoClick={handleSalesPlanNoClick} />
+        <BasicInfoCard
+          onSalesPlanNoClick={handleSalesPlanNoClick}
+          status={activeStatus}
+        />
       </div>
 
       {/* 明細エリア（支払情報サマリ〔管理項目別合計値・分割（IN）・振替（IN）〕・支払明細情報）。
           行ハイライト色は GRID_COLORS を CSS変数で注入し、<style> 内の hex 直書きを避ける（→ 02 §10.1） */}
       <div
-        className="w-full px-6 pt-0 pb-2"
+        className={`w-full px-3 pt-0 pb-2 ${rounds.slipBodyClassName}`}
         style={
           {
             '--expense-alert-bg': GRID_COLORS.alertRowBg,
@@ -1485,6 +1476,22 @@ export default function PaymentDetailVending() {
               onOpenChange={setIsPaymentSanctionOpen}
               headerActions={
                 <>
+                  {/* 閉じている間は、根拠資料のボタンの左に主な項目（支払先・計上月）を出す
+                    （UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3） */}
+                  {!isPaymentSanctionOpen && (
+                    <BasicInfoCollapsedSummary
+                      items={[
+                        {
+                          label: '支払先',
+                          value: optionLabelOf(
+                            PAYMENT_DESTINATION_PANE_OPTIONS,
+                            paymentDestination
+                          ),
+                        },
+                        { label: '計上月', value: accountingDateInput },
+                      ]}
+                    />
+                  )}
                   {/* 根拠資料のボタン。未着の請求書があるとき（支払回の根拠資料と紐付けから導出する hasUnarrivedInvoice）だけ
                     中に「未着」のバッジを出す（「未着請求書有」のチェックボックスは置かない。Figma 支払詳細(追加口請求書有) #103・UI/UX UX-227）。
                     押下で支払根拠資料ペインを開く。支払無しでも開ける（表示・ダウンロードだけ。アップロードタブは非活性） */}
@@ -1644,11 +1651,11 @@ export default function PaymentDetailVending() {
                     ))}
                   </div>
                 </div>
-                {/* 明細追加（ラベルは表示中グリッドで切り替える） */}
-                <button
-                  className="btn-toolbar-outline"
-                  onClick={handleAddClick}
-                  aria-label={
+                {/* 明細追加（ラベルは表示中グリッドで切り替える）。押すと行数の窓を出し、入れた行数をまとめて足す（第4回 決定1） */}
+                <RowCountPopoverButton
+                  countLabel="追加する行数"
+                  onSubmit={handleAddClick}
+                  ariaLabel={
                     detailGridView === 'prepayment'
                       ? '前払金明細追加'
                       : '経費明細追加'
@@ -1658,63 +1665,62 @@ export default function PaymentDetailVending() {
                   {detailGridView === 'prepayment'
                     ? '前払金明細追加'
                     : '経費明細追加'}
-                </button>
+                </RowCountPopoverButton>
               </div>
-              <div
-                className="expense-item-grid w-full px-3 pt-0 pb-2"
-                // 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-                // カードの見出しから表の横スクロールバーまでが画面に収まる高さ（UX-203）。下ペインを開いている間は
-                // ペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない
-                style={{
-                  height: viewportGridHeight(DETAIL_GRID_OFFSET_REM),
-                  minHeight: '25rem',
-                }}
-              >
-                <AgGridReact
-                  // グリッド切替で列構成・列状態が変わるため、view 切替時は再マウントして
-                  // 列定義／列状態の保存キーをクリーンに差し替える。
-                  key={detailGridView}
-                  ref={gridRef}
-                  rowData={detailRowData}
-                  columnDefs={
-                    detailGridView === 'payment'
-                      ? columnDefsWithTooltip
-                      : prepaymentColumnDefsWithTooltip
-                  }
-                  defaultColDef={GRID_DEFAULT_COL_DEF}
-                  // 左端はデータのID列（先頭列）を表示するため行番号列は無効化
-                  rowNumbers={false}
-                  // 分割先行は行全体のハイライトを付けず、各セルの cellStyle に委ねる
-                  // （分割元行と背景を揃えるため）
-                  getContextMenuItems={gridFilterContextMenuItems}
-                  getRowId={getRowId}
-                  onCellValueChanged={handleCellValueChanged}
-                  stopEditingWhenCellsLoseFocus={true}
-                  statusBar={GRID_STATUS_BAR}
-                  // ソート時も分割元の直下に分割先を並べる（AG Grid公式 postSortRows）
-                  postSortRows={handlePostSortRows}
-                  // 開いている分割のまとまりの上下に太い線（UX-168）。分割の増減のあとは分割の行を描き直して付け直す。
-                  // あわせて、追加・コピーで増えた行を光らせて送る（分割で増えた行も同じ → UX-221。
-                  // 以前は支払情報サマリの表に付いていて、明細の行に効いていなかった）
-                  rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
-                  onRowDataUpdated={(e) => {
-                    redrawSplitRows<ExpenseItemData>(
-                      e.api,
-                      (d) => !!d?.splitRole
-                    );
-                    reveal.onRowDataUpdated(e);
-                  }}
-                  // 折り畳み中の分割グループの分割先行を隠す（AG Grid公式 外部フィルター）
-                  isExternalFilterPresent={isExternalFilterPresent}
-                  doesExternalFilterPass={doesExternalFilterPass}
-                  // 列状態の保存／復元（共通フック）。グリッド毎に別キー。
-                  {...(detailGridView === 'payment'
-                    ? expenseGridColumnStateProps
-                    : prepaymentGridColumnStateProps)}
-                  // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
-                  {...GRID_BASE_PROPS}
-                  context={detailGridContext}
-                />
+              <div className="w-full px-3 pt-0 pb-2">
+                {/* 画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+                    （→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22） */}
+                <div
+                  className="expense-item-grid w-full"
+                  {...detailGridHeight.containerProps}
+                >
+                  <AgGridReact
+                    // グリッド切替で列構成・列状態が変わるため、view 切替時は再マウントして
+                    // 列定義／列状態の保存キーをクリーンに差し替える。
+                    key={detailGridView}
+                    ref={gridRef}
+                    rowData={detailRowData}
+                    {...detailGridHeight.gridProps}
+                    columnDefs={
+                      detailGridView === 'payment'
+                        ? columnDefsWithTooltip
+                        : prepaymentColumnDefsWithTooltip
+                    }
+                    defaultColDef={GRID_DEFAULT_COL_DEF}
+                    // 左端はデータのID列（先頭列）を表示するため行番号列は無効化
+                    rowNumbers={false}
+                    // 分割先行は行全体のハイライトを付けず、各セルの cellStyle に委ねる
+                    // （分割元行と背景を揃えるため）
+                    getContextMenuItems={gridFilterContextMenuItems}
+                    getRowId={getRowId}
+                    onCellValueChanged={handleCellValueChanged}
+                    stopEditingWhenCellsLoseFocus={true}
+                    statusBar={GRID_STATUS_BAR}
+                    // ソート時も分割元の直下に分割先を並べる（AG Grid公式 postSortRows）
+                    postSortRows={handlePostSortRows}
+                    // 開いている分割のまとまりの上下に太い線（UX-168）。分割の増減のあとは分割の行を描き直して付け直す。
+                    // あわせて、追加・コピーで増えた行を光らせて送る（分割で増えた行も同じ → UX-221。
+                    // 以前は支払情報サマリの表に付いていて、明細の行に効いていなかった）
+                    rowClassRules={SPLIT_GROUP_ROW_CLASS_RULES}
+                    onRowDataUpdated={(e) => {
+                      redrawSplitRows<ExpenseItemData>(
+                        e.api,
+                        (d) => !!d?.splitRole
+                      );
+                      reveal.onRowDataUpdated(e);
+                    }}
+                    // 折り畳み中の分割グループの分割先行を隠す（AG Grid公式 外部フィルター）
+                    isExternalFilterPresent={isExternalFilterPresent}
+                    doesExternalFilterPass={doesExternalFilterPass}
+                    // 列状態の保存／復元（共通フック）。グリッド毎に別キー。
+                    {...(detailGridView === 'payment'
+                      ? expenseGridColumnStateProps
+                      : prepaymentGridColumnStateProps)}
+                    // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
+                    {...GRID_BASE_PROPS}
+                    context={detailGridContext}
+                  />
+                </div>
               </div>
             </CollapsibleCard>
           </div>
@@ -1746,15 +1752,6 @@ export default function PaymentDetailVending() {
           }}
           log={commentLog}
         />
-
-        {/* 明細削除確認ダイアログ */}
-        <DeleteDetailDialog
-          open={isDeleteDialogOpen}
-          onOpenChange={setIsDeleteDialogOpen}
-          target={deleteTarget}
-          hasDestRows={deleteTargetHasDestRows}
-          onConfirm={handleConfirmDelete}
-        />
       </div>
 
       {/* フッターエリア（画面下部に固定）。
@@ -1766,17 +1763,21 @@ export default function PaymentDetailVending() {
         isHistoryOpen={isCommentPanelOpen}
         isNoPayment={isNoPayment}
         onToggleNoPayment={() => {
-          recordAction('noPayment');
-          setIsNoPayment((prev) => !prev);
+          // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
+          void runAction('noPayment', () => {
+            rounds.resetInput();
+            setIsNoPayment((prev) => !prev);
+          });
         }}
-        onBack={() => setPendingNavigation('paymentList')}
+        onBack={rounds.handleBackToList}
         onConfirmAction={(action) => {
           // 申請の前に必須の項目を確かめる（→ UX-089）
           if (action === 'apply' && hasMissingRequired()) return;
-          setConfirmAction(action);
+          void runAction(action);
         }}
         onSave={handleSave}
         onNextSlip={rounds.handleNextSlip}
+        nextSlipDisabled={!rounds.hasNextSlip}
       />
 
       {/* 支払回数の切替・追加の確認ポップアップ（支払詳細の各画面で共通）。
@@ -1784,8 +1785,7 @@ export default function PaymentDetailVending() {
           （→ 20260804_第26回 決定事項23・24）。 */}
       {rounds.roundConfirmDialog}
 
-      {/* 画面遷移の確認ダイアログ（一覧へ戻る／販売計画書No リンクで共用）。
-          文言は遷移先ごとに NAVIGATION_CONFIRM_MAP から取る。 */}
+      {/* 画面遷移の確認ダイアログ（販売計画書No リンク）。文言は NAVIGATION_CONFIRM_MAP から取る。 */}
       <ConfirmDialog
         open={pendingNavigation !== null}
         onOpenChange={(open) => {
@@ -1801,32 +1801,13 @@ export default function PaymentDetailVending() {
         onConfirm={handleNavigationConfirm}
       />
 
-      {/* 支払確認ダイアログ（申請／取戻し／承認／検印／差戻し共通。文言は CONFIRM_MESSAGE_MAP） */}
-      <ConfirmDialog
-        open={confirmAction !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirmAction(null);
-        }}
-        title={confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].title : ''}
-        description={
-          confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].description : ''
-        }
-        confirmLabel={
-          confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].button : ''
-        }
-        confirmClassName={`${
-          confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].buttonClass : ''
-        } text-white rounded-lg`}
-        onConfirm={handleConfirmAction}
-      />
-
       {/* 支払根拠資料（右ペイン）。根拠資料表示・登録をタブで切り替える統合ペイン。
           表示対象・登録先は現在表示中の支払回（invoiceCount）の根拠資料。 */}
       <EvidenceUploadPane
         open={isEvidencePaneOpen}
         onOpenChange={setIsEvidencePaneOpen}
         openNonce={evidencePaneNonce}
-        paymentSlipNo={PAYMENT_NO}
+        paymentSlipNo={paymentNo}
         paymentRound={Number(invoiceCount)}
         evidenceFiles={evidenceFilesOfRound}
         isUnarrivedResolved={isUnarrivedResolvedOfRound}

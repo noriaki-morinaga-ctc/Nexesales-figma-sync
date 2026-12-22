@@ -45,13 +45,13 @@ export interface UsePaymentRoundsResult {
   confirmPending: () => void;
   // 確認ダイアログを閉じる（×・領域外）。
   cancelPending: () => void;
-  // 確認を挟まずに回を追加して表示する（引用の「支払明細として引用」用）。
+  // 確認を挟まずに回を追加して表示する（引用用。確認は呼び出し側が usePaymentDetailGuard の confirmQuoteRound で先に出す）。
   // 追加した回数を返すため、呼び出し側で当該回の初期データを登録できる。
   addRoundNow: () => string;
 }
 
 // 選択肢の中の最大回数＋1。回数は数値の文字列で持つ。
-const nextRoundOf = (options: string[]): string =>
+export const nextRoundOf = (options: string[]): string =>
   String(options.reduce((max, n) => Math.max(max, Number(n) || 0), 0) + 1);
 
 export function usePaymentRounds({

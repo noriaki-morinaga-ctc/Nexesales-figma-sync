@@ -23,6 +23,7 @@ import {
   FloatingFormulaTooltip,
   type FloatingFormulaTooltipValue,
   withNegativeMark,
+  formulaTooltipProps,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
@@ -39,23 +40,21 @@ import {
 import { MonthStripPicker } from '@/components/ui/month-strip-picker';
 import {
   BASIC_INFO_CREATOR,
-  BASIC_INFO_DEALER,
+  BASIC_INFO_DEALER_LABEL,
+  basicInfoSummaryItemsOf,
   BASIC_INFO_DEPARTMENT,
   BASIC_INFO_OFFICE,
   PLAN_NO_DATA_MONTHS,
 } from '@/mocks/common/planBasicInfo';
 import {
-  STORE_TIER_LIST,
-  firstStoreCode,
-  thirdStoreCode,
+  BASIC_INFO_FIRST_STORE_LABEL,
+  BASIC_INFO_THIRD_STORE_LABEL,
 } from '@/mocks/common/storeTier';
 import { joinCodeName } from '@/utils/common/nameCode';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import { FormulaGuideToggle } from '@/components/shared/common/FormulaGuideToggle';
 import { ScreenTitle } from '@/components/ui/screen-title';
-
-// 基本情報に表示する一次店/三次店。販売計画(自販機)と同じ参照元（src/mocks/common/storeTier）
-// の先頭ペアを用いる。
-const BASIC_INFO_STORE_TIER = STORE_TIER_LIST[0];
+import { useBackToList } from '@/components/ui/use-list-search';
 
 // 基本情報の対象年月の初期値（旧表示「対象年度=2026年／対象月=7月」に対応）。
 // 計画詳細(自販機)の基本情報と同じ値・同じ形式（YYYY/MM）にする。
@@ -89,12 +88,13 @@ const numericCellClass = (params: any) =>
 
 // 数式ガイドのセル強調スタイル（青=クリック／緑=参照先／オレンジ=依存先）。
 // 色・線種は PlanDetailVending と揃えるため共有トークン GRID_COLORS を参照する。
-// 参照(緑)・依存(オレンジ)ともに実線（計画詳細(自販機)とそろえる。UX-246）。見分けは色と凡例で行う
-// （→ 06 §「色以外の手がかり」の数式ガイドの例外）。枠線は px 禁止のため rem（0.125rem=2px）で統一。
+// 参照(緑)＝実線・依存(オレンジ)＝破線とし、色相（緑/オレンジ）に依存せず線種でも
+// 区別できるようにする（赤緑色覚での混同を避けるユニバーサルデザイン対応。
+// → 06 §「色以外の手がかり」）。枠線は px 禁止のため rem（0.125rem=2px）で統一。
 // 強調は枠線だけで示し、背景は元のセルの配色を保つ（背景は塗らない）。
 const HL_CLICK_BORDER = `0.125rem solid ${GRID_COLORS.clickHighlightBorder}`; // クリックセル枠：青（実線）
 const HL_REF_BORDER = `0.125rem solid ${GRID_COLORS.refHighlightBorder}`; // 参照セル枠：緑（実線）
-const HL_AFFECT_BORDER = `0.125rem solid ${GRID_COLORS.dependentBorder}`; // 依存セル枠：オレンジ（実線）
+const HL_AFFECT_BORDER = `0.125rem dashed ${GRID_COLORS.dependentBorder}`; // 依存セル枠：オレンジ（破線）
 
 // ===== 数式ガイド（関連セル強調表示）の共通ロジック =====
 //  ・各セルの計算式は SALES_FORMULAS に関数で定義する（実値計算と強調表示の単一の源）。
@@ -367,11 +367,15 @@ const computeSalesDependentsFrom = (startCellId: string): string[] => {
 
 export default function SalesActualDetail() {
   const [isOpen, setIsOpen] = useState(true);
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search）
+  const backToList = useBackToList();
   // 基本情報の対象年月（月ストリップ）。計画詳細(自販機)と同様、画面内で保持する
   // （本画面では表示専用でグリッドへは連動しない）。
   const [targetYearMonth, setTargetYearMonth] = useState(
     BASIC_INFO_INITIAL_YEAR_MONTH
   );
+  // 基本情報カードを閉じたときの見出しの要約（対象年月・販売店・三次店・一次店）
+  const summaryItems = basicInfoSummaryItemsOf(targetYearMonth);
   const [isSalesPlanOpen, setIsSalesPlanOpen] = useState(true);
   const [clickedCell, setClickedCell] = useState<{
     rowIndex: number;
@@ -866,7 +870,7 @@ export default function SalesActualDetail() {
     } else if (isReference) {
       border = HL_REF_BORDER; // 緑（このセルが参照するセル・実線）
     } else if (isAffected) {
-      border = HL_AFFECT_BORDER; // オレンジ（このセルが影響を与えるセル・実線）
+      border = HL_AFFECT_BORDER; // オレンジ（このセルが影響を与えるセル・破線）
     }
 
     // 合計行（rowIndex === 0）：合計色の背景（ただし編集可能セルは白背景）。
@@ -1237,7 +1241,7 @@ export default function SalesActualDetail() {
                 editable: (params: any) =>
                   !params.node?.rowPinned &&
                   isCellEditable(params.node?.rowIndex ?? -1, 'col27'),
-                tooltipValueGetter: getTooltip,
+                ...formulaTooltipProps(getTooltip, () => ''),
                 cellStyle: (params: any) => {
                   if (params.node?.rowPinned === 'top') {
                     return UNIT_ROW_CELL_STYLE;
@@ -1296,7 +1300,7 @@ export default function SalesActualDetail() {
             editable: (params: any) =>
               !params.node?.rowPinned &&
               isCellEditable(params.node?.rowIndex ?? -1, 'col28'),
-            tooltipValueGetter: getTooltip,
+            ...formulaTooltipProps(getTooltip, () => ''),
             cellStyle: (params: any) => {
               if (params.node?.rowPinned === 'top') {
                 return UNIT_ROW_CELL_STYLE;
@@ -1416,7 +1420,7 @@ export default function SalesActualDetail() {
     // （＝main の下端）に張り付ける。コンテンツが短い場合でもフッターが
     // 底部に固定され、長い場合は sticky で追従する。
     <div className="min-w-300 flex min-h-full flex-col">
-      <div className="px-6 pt-3 pb-3">
+      <div className="px-3 pt-3 pb-3">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="販売実績詳細" />
 
@@ -1425,6 +1429,10 @@ export default function SalesActualDetail() {
           title="基本情報"
           open={isOpen}
           onOpenChange={setIsOpen}
+          // 閉じている間は見出しの行に対象年月・販売店・三次店・一次店を出す（第4回 決定3。UX-270 → 02 §10.4）
+          headerActions={
+            !isOpen && <BasicInfoCollapsedSummary items={summaryItems} />
+          }
         >
           {/* 項目構成は従来どおり。表示体裁は販売計画(自販機)の基本情報へ統一し、
               等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃える。
@@ -1464,26 +1472,17 @@ export default function SalesActualDetail() {
             <PlanBasicInfoRow>
               <PlanBasicInfoField
                 label="販売店"
-                value={joinCodeName(
-                  BASIC_INFO_DEALER.code,
-                  BASIC_INFO_DEALER.name
-                )}
+                value={BASIC_INFO_DEALER_LABEL}
               />
               <PlanBasicInfoField
                 label="三次店"
                 colSpanClass={BASIC_INFO_WIDE_CELL_CLASS}
-                value={joinCodeName(
-                  thirdStoreCode(BASIC_INFO_STORE_TIER.third),
-                  BASIC_INFO_STORE_TIER.third
-                )}
+                value={BASIC_INFO_THIRD_STORE_LABEL}
               />
               <PlanBasicInfoField
                 label="一次店"
                 colSpanClass={BASIC_INFO_WIDE_CELL_CLASS}
-                value={joinCodeName(
-                  firstStoreCode(BASIC_INFO_STORE_TIER.first),
-                  BASIC_INFO_STORE_TIER.first
-                )}
+                value={BASIC_INFO_FIRST_STORE_LABEL}
               />
             </PlanBasicInfoRow>
 
@@ -1596,8 +1595,6 @@ export default function SalesActualDetail() {
                   pinnedTopRowData={unitRowData}
                   getRowId={getSalesPlanRowId}
                   getRowStyle={getRowStyle}
-                  // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-                  tooltipShowMode="standard"
                   suppressMovableColumns={true}
                   stopEditingWhenCellsLoseFocus={true}
                   domLayout="autoHeight"
@@ -1627,13 +1624,15 @@ export default function SalesActualDetail() {
         // 支払詳細(自販機)のフッターと揃える。
         // data-screen-footer：画面下部のアクションバーの目印（プルダウンの一覧をこの上端までに収める。UI/UX UX-219）
         data-screen-footer
-        className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
+        className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10"
       >
         <div className="flex flex-wrap gap-3 justify-between">
           <div className="flex flex-wrap gap-3">
             <button
               className="btn-action-base btn-action-outline"
               aria-label="一覧へ戻る"
+              // 開いた元の計画一覧へ、前回の検索条件で戻る（UI/UX分科会 第4回 決定9。UX-271）
+              onClick={() => backToList('plan-list')}
             >
               <ArrowLeft className="h-4 w-4" />
               一覧へ戻る

@@ -399,8 +399,9 @@ export interface PaymentNonProductExpensePaneHandle {
   //   その他   → 未承認NET：管理区分を「1B3／値引き（売上連動）」へ変更した明細
   // 戻り値は移動した明細の件数。
   relistByMgmtClass: () => number;
-  // 「明細追加」ペインの「追加」から呼ばれ、その他拡売費の明細を1行足す。
-  addManualRow: (values: ExpenseFormValues) => void;
+  // 「明細追加」ペインの「確定」から呼ばれ、その他拡売費の明細を1行足す。
+  // count：まとめて足す行数（既定 1。明細追加の行数の窓 → UI/UX分科会 第4回 決定1）
+  addManualRow: (values: ExpenseFormValues, count?: number) => void;
   // フッタの「保存」「申請」押下時：コピー・明細追加の帯を外す（帯を付けない画面では何も変わらない）。
   clearSavedMarks: () => void;
 }

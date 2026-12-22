@@ -155,7 +155,7 @@ const ActionsCellRenderer = (
   return <RowActions actions={actions} />;
 };
 
-/** 項目定義から一覧の列定義を作る（combo はコード列と名称列の2列に分ける） */
+/** 項目定義から一覧の列定義を作る（combo はコード列「〇〇コード」と名称列「〇〇」の2列に分ける → 02 §7「コードと名称の列」） */
 const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
   const width = field.gridWidth ? { width: field.gridWidth } : {};
   switch (field.kind) {
@@ -168,7 +168,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
           ...width,
         },
         {
-          headerName: field.nameLabel ?? `${field.label}名称`,
+          headerName: field.nameLabel ?? field.label,
           colId: `${field.key}Name`,
           // 値が無いときは emptyLabel（例：「指定なし」）。無ければ共通の「-」
           valueGetter: (p: ValueGetterParams<MasterGridRow>) =>
@@ -179,7 +179,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
     case 'select':
       return [
         {
-          headerName: field.label,
+          headerName: field.headerLabel ?? field.label,
           colId: `${field.key}Name`,
           valueGetter: (p: ValueGetterParams<MasterGridRow>) =>
             p.data ? optionName(field, p.data[field.key]) : '',
@@ -191,8 +191,8 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
       return [
         {
           headerName: field.unit
-            ? `${field.label}（${field.unit}）`
-            : field.label,
+            ? `${field.headerLabel ?? field.label}（${field.unit}）`
+            : (field.headerLabel ?? field.label),
           field: field.key,
           cellClass: 'cell-right',
           // 値は数値型（数値フィルタ）。表示の整形だけ行い、空は共通の「-」
@@ -206,7 +206,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
     case 'month':
       return [
         {
-          headerName: field.label,
+          headerName: field.headerLabel ?? field.label,
           field: field.key,
           cellClass: 'cell-left',
           // 年月（YYYY/MM）の文字列は年月フィルタ
@@ -217,7 +217,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
     case 'date':
       return [
         {
-          headerName: field.label,
+          headerName: field.headerLabel ?? field.label,
           field: field.key,
           cellClass: 'cell-left',
           // 年月日（YYYY/MM/DD）の文字列は日付フィルタ
@@ -228,7 +228,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
     case 'textarea':
       return [
         {
-          headerName: field.label,
+          headerName: field.headerLabel ?? field.label,
           field: field.key,
           cellClass: 'cell-left',
           ...longTextColumn(field),
@@ -237,7 +237,7 @@ const columnsForField = (field: MasterFieldDef): ColDef<MasterGridRow>[] => {
     default:
       return [
         {
-          headerName: field.label,
+          headerName: field.headerLabel ?? field.label,
           field: field.key,
           cellClass: 'cell-left',
           ...(isWideField(field) ? longTextColumn(field) : width),

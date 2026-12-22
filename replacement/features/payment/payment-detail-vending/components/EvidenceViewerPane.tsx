@@ -896,7 +896,7 @@ export function EvidenceViewerContent({
             ? 'この資料を削除する'
             : hasSelected
               ? deleteBlockedReason
-              : undefined
+              : '削除'
         }
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -962,7 +962,7 @@ export function EvidenceViewerContent({
             </div>
           </div>
           <div className="flex-1 flex items-center justify-center bg-gray-100 p-8">
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600">
               この支払回数には根拠資料が登録されていません
             </p>
           </div>

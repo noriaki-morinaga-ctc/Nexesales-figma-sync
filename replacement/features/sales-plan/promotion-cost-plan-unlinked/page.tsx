@@ -16,8 +16,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { requestConfirm } from '@/components/ui/confirm-dialog';
-import { NAVIGATION_DISCARD_CONFIRM } from '@/constants/discardConfirm';
+import { leaveWithDiscardConfirm } from '@/components/shared/common/footerOperation';
 import { usePlanTargetMonthGuard } from '@/features/sales-plan/shared/plan-detail/usePlanTargetMonthGuard';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
 import { addMonths } from '@/utils/common/yearMonth';
@@ -59,6 +58,7 @@ import {
   usePlanReferencePeriod,
 } from '@/features/sales-plan/shared/plan-detail/PlanReferenceTable';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { useBackToList } from '@/components/ui/use-list-search';
 
 // 未入力の必須項目名を列挙してトースト文言にする。
 const requiredMsg = (fields: string[]): string =>
@@ -67,14 +67,19 @@ const requiredMsg = (fields: string[]): string =>
 // 共通モジュール utils/common/nonProductExpenseForm に集約（単一ソース）。
 
 export default function PromotionCostPlanUnlinked() {
+  // 画面の切り替え（→ ui/use-app-navigation）
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
   // フッターのコメント入力（差戻し理由など）
   const [commentInput, setCommentInput] = useState('');
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, handleActionWithToast } = usePlanCommentLog({
+  // 押した後の確認・トースト・遷移は ASD「フッター動線の整理」の計画の表のとおり（申請・承認・差戻しの後は計画一覧へ。第4回 決定7）
+  const { log: commentLog, runAction } = usePlanCommentLog({
     userName: CURRENT_USER_NAME,
     items: COMMENT_HISTORY_DATA,
     commentInput,
     setCommentInput,
+    onToList: () => backToList('plan-list'),
   });
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
@@ -163,9 +168,9 @@ export default function PromotionCostPlanUnlinked() {
   };
 
   // 拡売費追加ペインの追加実行。
-  // continuous=true（連続追加）はペインを開いたままフォームを初期化し、
-  // false（追加）は他ペインと同様にペインを閉じる。
-  const handleAddExpenseSubmit = (continuous: boolean) => {
+  // 追加後もペインは閉じず、フォームを初期化して続けて登録できる。不要になったら×で閉じる
+  // （→ 9/24 第25回 共通 決定事項4：連続追加ボタンは廃止）。
+  const handleAddExpenseSubmit = () => {
     setIsAddExpenseSubmitted(true);
     const missing = expenseMissingFields(addExpenseForm, {
       metaBrandRequired: true,
@@ -180,7 +185,6 @@ export default function PromotionCostPlanUnlinked() {
     );
     setAddExpenseForm({ ...EMPTY_EXPENSE_FORM });
     setIsAddExpenseSubmitted(false);
-    if (!continuous) setIsAddExpensePaneShown(false);
     toast.success('拡売費を追加しました。');
   };
 
@@ -215,7 +219,7 @@ export default function PromotionCostPlanUnlinked() {
         {/* スクロール可能エリア */}
         <div className="flex-1 overflow-x-auto overflow-y-auto">
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="拡売費計画(商流販売店に紐づき無し)" />
 
@@ -295,15 +299,19 @@ export default function PromotionCostPlanUnlinked() {
             下ペイン表示中もこのバーは画面最下部に表示されたままになる。 */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
+          className="bg-white border-t border-gray-200 px-3 py-2 flex-shrink-0"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-outline"
-                // 画面移動（戻る）の確認：入力中データの破棄を確認する
-                onClick={() => void requestConfirm(NAVIGATION_DISCARD_CONFIRM)}
+                // 入力があるときだけ画面移動の確認を出してから計画一覧へ戻る（フッター動線の整理「編集アリ→ダイアログ」）
+                onClick={() =>
+                  void leaveWithDiscardConfirm(activity.isEdited(), () =>
+                    backToList('plan-list')
+                  )
+                }
               >
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
@@ -324,7 +332,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
-                onClick={() => handleActionWithToast('reject')}
+                onClick={() => void runAction('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -332,7 +340,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => handleActionWithToast('approve')}
+                onClick={() => void runAction('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -340,7 +348,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => handleActionWithToast('withdraw')}
+                onClick={() => void runAction('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -348,7 +356,7 @@ export default function PromotionCostPlanUnlinked() {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => handleActionWithToast('apply')}
+                onClick={() => void runAction('apply')}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -361,7 +369,7 @@ export default function PromotionCostPlanUnlinked() {
                   expenseGridRef.current?.clearSavedMarks?.();
                   // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
                   activity.reset();
-                  handleActionWithToast('save');
+                  void runAction('save');
                 }}
               >
                 <Save className="h-4 w-4" />
@@ -382,16 +390,9 @@ export default function PromotionCostPlanUnlinked() {
             <Button
               type="button"
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddExpenseSubmit(true)}
+              onClick={handleAddExpenseSubmit}
             >
-              連続追加
-            </Button>
-            <Button
-              type="button"
-              className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddExpenseSubmit(false)}
-            >
-              追加
+              確定
             </Button>
           </div>
         }

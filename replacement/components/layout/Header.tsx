@@ -324,7 +324,7 @@ export function Header() {
   return (
     // 配色は UI/UX分科会 決定事項21（宮澤案）：濃紺の横グラデーション＋金の下線（UI/UX UX-031 → 01「画面の配色」）
     <header className="sticky top-0 z-50 w-full bg-linear-to-r from-brand-navy-950 via-brand-navy-900 via-45% to-blue-900 border-b-2 border-brand-gold shadow-app-header min-w-300">
-      <div className="flex h-11 items-center gap-4 px-6">
+      <div className="flex h-11 items-center gap-4 px-3">
         {/* Left side: Logo ｜ 画面名（各画面の ScreenTitle から受け取る。文字サイズはシステム名と同じ）。
             残りの幅をすべて使い、メニュー・右側は右寄せにして画面名の長さで位置が動かないようにする。
             画面名が入りきらない幅では末尾を「…」で省略し、ホバーで全文を出す。 */}

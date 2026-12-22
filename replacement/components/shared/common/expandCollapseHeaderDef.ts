@@ -1,7 +1,7 @@
 import type { ColDef, ColGroupDef } from 'ag-grid-community';
 
 import { ExpandCollapseInnerHeader } from './ExpandCollapseHeader';
-import type { ExpandCollapseHeaderStore } from './useExpandCollapseHeaderStore';
+import type { ExpandCollapseHeaderStore } from '@/types/expandCollapseHeader';
 
 // 先頭の列（または列グループ）の見出しに「全展開」「折り畳み」を付けた定義を返す（UI/UX UX-148）。
 // 列は headerComponentParams.innerHeaderComponent、列グループは headerGroupComponentParams.innerHeaderGroupComponent

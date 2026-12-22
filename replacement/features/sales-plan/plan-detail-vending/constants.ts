@@ -58,12 +58,13 @@ export const HIGHLIGHT_TRIGGER_FIELDS = new Set([
 ]);
 
 // 数式ガイドのセル強調スタイル（色は GRID_COLORS へ集約・枠線は border-width-thick=0.125rem）
-// クリック＝青実線／参照セル＝緑実線／依存セル＝オレンジ実線。太さはどれも 0.125rem。
-// 依存セルも実線にした（Figma 計画詳細(自販機) #52・UX-246）。見分けは色と凡例（FormulaGuideToggle）で行う
-// （→ 06 §「色以外の手がかり」の数式ガイドの例外）
+// クリック＝青実線／参照セル＝緑実線／依存セル＝オレンジ破線で、色相（緑/オレンジ）に
+// 依存せず線種でも区別できるようにする（赤緑色覚での混同を避けるユニバーサルデザイン対応。
+// → 06 §「色以外の手がかり」）。太さはどれも 0.125rem。依存セルを実線にした UX-246 は、
+// 実線のオレンジは主張が強いため破線に戻した（Figma 計画詳細(自販機) #52・UI/UX UX-257）
 export const CLICK_HIGHLIGHT_BORDER = `0.125rem solid ${GRID_COLORS.clickHighlightBorder}`; // クリックセル（青・実線枠）
 export const REF_HIGHLIGHT_BORDER = `0.125rem solid ${GRID_COLORS.refHighlightBorder}`; // 参照セル（緑・実線枠）
-export const DEP_HIGHLIGHT_BORDER = `0.125rem solid ${GRID_COLORS.dependentBorder}`; // 依存セル（オレンジ・実線枠）
+export const DEP_HIGHLIGHT_BORDER = `0.125rem dashed ${GRID_COLORS.dependentBorder}`; // 依存セル（オレンジ・破線枠）
 // グリッド外（出荷稼働日欄等）で使う参照セル強調（緑枠のみ・背景は塗らない）
 export const REF_HIGHLIGHT_STYLE = {
   border: REF_HIGHLIGHT_BORDER,

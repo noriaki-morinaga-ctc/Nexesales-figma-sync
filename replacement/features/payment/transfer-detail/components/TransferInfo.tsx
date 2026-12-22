@@ -29,6 +29,7 @@ import {
 } from '@/constants/storeHierarchy';
 import { ownerOrgOf } from '@/utils/payment/payment-detail/paymentOrgCascade';
 import type { SingleComboboxOption } from '@/components/ui/single-combobox';
+import { useSlipVoucherNo } from '@/features/payment/shared/payment-detail/nextSlip';
 
 // 基本情報の項目値（モック）。費用分割の分割元情報など、他画面から参照するため export する。
 export const BASIC_INFO = {
@@ -117,6 +118,8 @@ export function TransferDetailSearch({
 }: TransferDetailSearchProps = {}) {
   // 基本情報の折り畳み状態（既定は展開）
   const [isBasicInfoOpen, setIsBasicInfoOpen] = useState(true);
+  // 表示している伝票の振替No（支払一覧から開いたときはその伝票の番号 → shared/payment-detail/nextSlip.ts）
+  const transferNo = useSlipVoucherNo(BASIC_INFO.transferNo);
 
   // 対象年月・計上年月（YYYY/MM 文字列。MonthYearPicker で選択）
   const [targetMonth, setTargetMonth] = useState(
@@ -377,7 +380,7 @@ export function TransferDetailSearch({
             </div>
 
             {/* 振替No（振替詳細画面1枚に1つ。参照専用） */}
-            {renderLabelField('振替No', BASIC_INFO.transferNo)}
+            {renderLabelField('振替No', transferNo)}
           </div>
 
           {/* 3行目: 販売店 / 三次店 / 一次店（単一選択・コード/名称で検索）。

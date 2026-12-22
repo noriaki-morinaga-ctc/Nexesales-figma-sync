@@ -31,12 +31,14 @@ import {
   GRID_STATUS_BAR,
   GRID_COLORS,
   viewportGridHeight,
+  useDetailGridHeight,
   gridFilterContextMenuItems,
   useGridColumnState,
   GRID_NUMBER_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   cellHoverCopyHandlers,
   withNegativeMark,
+  formulaTooltipProps,
 } from '@/components/grid';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { WITHOUT_INVOICE_DATA_SOURCE_COLUMNS } from '@/constants/dataSource';
@@ -48,8 +50,8 @@ import { CollapsibleBreakdownTable } from '@/features/payment/shared/payment-det
 import type { WithoutInvoiceEntryRow as EntryRow } from '@/types/paymentDetail';
 import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 
-// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、カードの見出し・合計表（閉じた状態）・余白）。
-// カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203。実測で決めた値）。
+// 表の高さの上限で画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、カードの見出し・合計表（閉じた状態）・余白）。
+// カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203・第4回 決定22。実測で決めた値）。
 const ENTRY_CARD_GRID_OFFSET_REM = 15.25;
 
 // 数値表示（カンマ区切り、空は「-」）。
@@ -165,6 +167,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // カードの開閉状態。追加口の明細が無い（支払対象が拡売費だけの）支払回は閉じて開く
     // （支払詳細(追加口請求書有)の追加口カードと同じ。Figma 支払詳細(追加口請求書有) #3・UI/UX UX-181）。
     const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
+    // 表の高さ：行の数に合わせ、上限はカード全体が画面に収まる高さ。画面の途中の表のため、
+    // 下端のつまみで高さを変えられる（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定20・22）
+    const gridHeight = useDetailGridHeight({
+      rowCount: entryRows.length,
+      maxHeight: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
+      resizeLabel: '追加口明細の高さを変更',
+    });
 
     // 計算式セルにマウスオーバー中、計算に使われる参照元セル（`field::rowId`）の集合。
     // ref で保持し cellClassRules から最新値を参照、変更時に refreshCells で枠線を反映する。
@@ -214,7 +223,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           cellStyle: leftStyle,
         },
         {
-          headerName: 'サマリ商品名',
+          headerName: 'サマリ商品',
           field: 'productName',
           width: 240,
           cellStyle: leftStyle,
@@ -327,16 +336,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         // 空欄（''）を含む数値列が "Invalid Number" 表示になるのを防ぐ（請求書有と同じ）。
         cellDataType: false,
         // 計算式セルは計算式テキストを、それ以外は従来どおりセル値をツールチップ表示する。
-        tooltipValueGetter: (params) => {
+        // 計算式は濃いグレー地・白文字（UI/UX分科会 第4回 決定23）
+        ...formulaTooltipProps((params) => {
           // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
           const field = (params.colDef as ColDef).field;
           const row = params.data as EntryRow | undefined;
-          if (field && row) {
-            const f = getFormula(row, field);
-            if (f) return f.tooltip;
-          }
-          return params.value ?? '';
-        },
+          return field && row ? getFormula(row, field)?.tooltip : null;
+        }),
         // マウスオーバー中の計算式セルの参照元セル（`field::rowId`）に枠線を付ける。
         cellClassRules: {
           // 共通の決まり（値が無いセルを灰色の「-」にする cell-empty など）を引き継ぐ（→ UI/UX UX-080）
@@ -373,15 +379,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           dataSourceColumns={WITHOUT_INVOICE_DATA_SOURCE_COLUMNS}
         />
 
-        {/* AG Grid。カード全体（見出し〜表の横スクロールバー）が画面に収まる高さにし、行が少なくても縮めない。
-            ブラウザの倍率を下げると見える行が増える（UI/UX分科会 第3回 決定1・8・UX-203。JS で決める値のため inline style 許容） */}
+        {/* AG Grid。高さは行の数に合わせ、上限はカード全体（見出し〜表の横スクロールバー）が画面に収まる高さ
+            （UI/UX分科会 第3回 決定1・UX-203・第4回 決定22。JS で決める値のため inline style 許容） */}
         <div
-          className="additional-entry-grid"
-          style={{
-            height: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
-            minHeight: '25rem',
-            width: '100%',
-          }}
+          className="additional-entry-grid w-full"
+          {...gridHeight.containerProps}
         >
           {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。
             formula-ref-highlight：計算式セルのホバー時に計算元セルへ青枠（内側）を付与する。 */}
@@ -392,10 +394,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         `}</style>
           <AgGridReact
             rowData={entryRows}
+            {...gridHeight.gridProps}
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
-            // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-            tooltipShowMode="standard"
             getRowId={(p) => String((p.data as EntryRow).lineNo)}
             getContextMenuItems={gridFilterContextMenuItems}
             onCellMouseOver={handleCellMouseOver}
@@ -410,6 +411,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             {...gridColumnStateProps}
           />
         </div>
+        {gridHeight.resizeHandle}
       </CollapsibleCard>
     );
   }

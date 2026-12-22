@@ -9,42 +9,39 @@ import { RotateCcw, ArrowLeft } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { Label } from '@/components/ui/label';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
 import { BasicInfo } from './components/BasicInfo';
 import { ErrorList } from './components/ErrorList';
 import { BillingDetailList } from './components/BillingDetailList';
 import type { BillingEdiErrorSummary } from '@/types/billingEdi';
-import { targetCountOf } from '@/utils/payment/billing/billingEdiImport';
-import { ScreenTitle } from '@/components/ui/screen-title';
 import {
-  useAppNavigation,
-  useRouteParams,
-} from '@/components/ui/use-app-navigation';
+  formatPayeeName,
+  targetCountOf,
+} from '@/utils/payment/billing/billingEdiImport';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import { ScreenTitle } from '@/components/ui/screen-title';
+import { useRouteParams } from '@/components/ui/use-app-navigation';
 import { useBillingEdi } from '@/features/payment/shared/billing-edi/BillingEdiProvider';
 import { viewportGridHeight } from '@/components/grid';
 import { BASIC_INFO_BODY_CLASS } from '@/styles/commonStyles';
+import { useBackToList } from '@/components/ui/use-list-search';
 
-// 請求EDI明細（画面のいちばん下の表）の高さで画面の縦幅から引く分（rem。アプリのヘッダー・
-// 画面下部のボタンの列・カードの下の余白）。カードの見出しから表の横スクロールバーまでが画面に
-// ちょうど収まる値（UI/UX分科会 第3回 決定1・UX-203。実測で決めた値）。
-// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
-const DETAIL_GRID_OFFSET_REM = 9.75;
+// エラーサマリの表の高さの上限で画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・
+// カードの見出しと余白）。カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第4回 決定22。実測で決めた値）
+const ERROR_SUMMARY_GRID_OFFSET_REM = 10.75;
 
 export default function BillingEdiDetail() {
-  const navigate = useAppNavigation();
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
   // 一覧で選択された行の ID（遷移のパラメータ）。メニューから直接開いた場合は未選択とし、既定行を表示する
   const selectedId = useRouteParams().id;
   // 一覧の行データと更新の処理（BillingEdiProvider が持ち、一覧にも反映する）。
   // 再取込は「再取込の実行（オンライン。押した時点で結果が確定する）」、変換後の値の登録、
   // 形式エラーの値の修正（原本は保持し差分として記録する）
   const { rows, reimportSummary, assignValue, correctDetail } = useBillingEdi();
-  // 一覧へ戻る（戻った一覧では行データを初期状態へ戻さない）
+  // 一覧へ戻る（戻った一覧では行データを初期状態へ戻さない）。変換後の値・値の修正は入力した時点で登録され、
+  // 戻っても消えないため、画面移動の確認は出さない
   const handleBack = () =>
-    navigate('billing-edi-list', { from: 'billing-edi-detail' });
+    backToList('billing-edi-list', { from: 'billing-edi-detail' });
   // 表示対象の行。選択IDがあればそれを rows から引き直す（再取込後も表示を最新に保つ）。
   // 選択が無い場合（メニューから直接開いた場合）はエラーを持つ最初の行、
   // 無ければ先頭行を既定表示とする。
@@ -75,8 +72,6 @@ export default function BillingEdiDetail() {
   const [selectedForReimport, setSelectedForReimport] = useState<
     BillingEdiErrorSummary[]
   >([]);
-  // 再取込確認ダイアログの開閉
-  const [isReimportOpen, setIsReimportOpen] = useState(false);
 
   // エラーサマリで選択中の1件。選択すると請求EDI明細をその対象明細だけに絞り込む
   const [selectedSummary, setSelectedSummary] =
@@ -85,6 +80,8 @@ export default function BillingEdiDetail() {
   // 「未実施・未解消のみ表示」。対応が要るエラーに絞って見られるよう初期値はON。
   // 解消済みは履歴としてデータに残し、OFFにすれば表示する
   const [isResolvedHidden, setIsResolvedHidden] = useState(true);
+  // 基本情報カードの開閉（既定は展開）
+  const [isBasicInfoOpen, setIsBasicInfoOpen] = useState(true);
 
   // 絞り込み中のエラーが非表示になった場合（解消済みを隠したとき）は、
   // 見えない行で請求EDI明細が絞られたままにならないよう絞り込みを外して扱う
@@ -95,14 +92,6 @@ export default function BillingEdiDetail() {
     );
     return current?.resolveState === '解消' ? null : selectedSummary;
   }, [selectedSummary, isResolvedHidden, source.errorSummaries]);
-
-  // 「エラーサマリ」カードの高さ（ドラッグで拡縮。集計ペインと同じ構成）。
-  // 画面のいちばん下の「請求EDI明細」は画面いっぱいの高さ（viewportGridHeight。UX-099）
-  const errorSummaryResize = useResizableHeight({
-    defaultHeight: 240,
-    minHeight: 150,
-    maxHeight: 500,
-  });
 
   // 形式エラーの値を画面で修正したときの処理。
   // 変換エラー（マスタ未登録）はマスタを直して再取込するため、この画面では修正しない（決定4）。
@@ -120,40 +109,15 @@ export default function BillingEdiDetail() {
   // 再取込の実行。チェックしたエラーサマリをまとめて再取込する（決定18）。
   // 同一の変換エラーが多数の明細に及ぶため、1件ずつ実行するのは負担が大きい。
   // 取込はオンラインのため、押した時点で結果（解消／未解消）が確定する。
-  const handleConfirmReimport = () => {
+  // 確認ダイアログは出さず、画面に留まってトーストで知らせる（フッター動線の整理・UI/UX分科会 第4回 決定7）。
+  const handleReimport = () => {
     if (selectedForReimport.length === 0) return;
     // TODO: 再取込APIを呼び出す
     selectedForReimport.forEach((summary) =>
       reimportSummary(source.id, summary.id)
     );
     toast.success(`${selectedForReimport.length} 件のエラーを再取込しました。`);
-    setIsReimportOpen(false);
   };
-
-  // 再取込の確認文言。選択したエラーの区分に応じて、事前に何を済ませておくべきかを示す。
-  //   形式エラー（データ不正）… 請求EDI明細のセルで値を修正済みか
-  //   変換エラー             … 変換マスタを修正済みか、「変換後の値」を登録済みか
-  const reimportConfirmMessage = useMemo(() => {
-    if (selectedForReimport.length === 0) return '';
-    const detailCount = selectedForReimport.reduce(
-      (sum, summary) => sum + targetCountOf(source.details, summary),
-      0
-    );
-    const hasCorrectable = selectedForReimport.some((s) => s.correctable);
-    const hasConversion = selectedForReimport.some((s) => !s.correctable);
-    const notes: string[] = [];
-    if (hasConversion) {
-      notes.push(
-        '変換マスタを修正済みか、「変換後の値」を登録済みであることを確認してください。'
-      );
-    }
-    if (hasCorrectable) {
-      notes.push(
-        '請求EDI明細で値を修正済みであることを確認してください。原本の連携値は保持し、修正前後を差分として記録します。'
-      );
-    }
-    return `選択した ${selectedForReimport.length} 件のエラー（エラー明細件数 ${detailCount} 件）を再取込します。${notes.join('')}よろしいですか？`;
-  }, [selectedForReimport, source.details]);
 
   // 「変換後の値」をエラーサマリのセルで登録したときの処理
   const handleAssign = (summaryId: string, assignedValue: string) => {
@@ -163,12 +127,26 @@ export default function BillingEdiDetail() {
   return (
     // 画面の外枠を高さいっぱいにし、本文を flex-1 で伸ばす。中身が短くてもフッターを画面の下端に残す（UX-247 → 02 §13.2）
     <div className="min-w-300 min-h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1">
+      <div className="px-3 pt-3 pb-3 flex-1">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="請求EDI取込結果詳細" />
 
         {/* 基本情報（振替詳細と同じ5列グリッド構成。カテゴリごとに横並び） */}
-        <CollapsibleCard title="基本情報">
+        {/* 閉じている間は、見出しの行に請求元企業を出す（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3） */}
+        <CollapsibleCard
+          title="基本情報"
+          open={isBasicInfoOpen}
+          onOpenChange={setIsBasicInfoOpen}
+          headerActions={
+            !isBasicInfoOpen && (
+              <BasicInfoCollapsedSummary
+                items={[
+                  { label: '請求元企業', value: formatPayeeName(source) },
+                ]}
+              />
+            )
+          }
+        >
           <div className={BASIC_INFO_BODY_CLASS}>
             <BasicInfo row={source} />
           </div>
@@ -206,24 +184,17 @@ export default function BillingEdiDetail() {
           }
         >
           <div className="p-2">
-            <div
-              className="flex flex-col"
-              style={{ height: errorSummaryResize.height }}
-            >
-              <ErrorList
-                rowData={source.errorSummaries}
-                details={source.details}
-                onSelectionChange={setSelectedForReimport}
-                onAssign={handleAssign}
-                onSelect={setSelectedSummary}
-                selectedId={visibleSelectedSummary?.id ?? null}
-                hideResolved={isResolvedHidden}
-              />
-            </div>
-            {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、集計ペインと統一する */}
-            <div className="relative h-2">
-              <ResizeHandle onMouseDown={errorSummaryResize.handleMouseDown} />
-            </div>
+            {/* 高さは行の数に合わせ、下端のつまみで変えられる（UI/UX分科会 第4回 決定20・22） */}
+            <ErrorList
+              rowData={source.errorSummaries}
+              details={source.details}
+              onSelectionChange={setSelectedForReimport}
+              onAssign={handleAssign}
+              onSelect={setSelectedSummary}
+              selectedId={visibleSelectedSummary?.id ?? null}
+              hideResolved={isResolvedHidden}
+              maxHeight={viewportGridHeight(ERROR_SUMMARY_GRID_OFFSET_REM)}
+            />
           </div>
         </CollapsibleCard>
 
@@ -233,14 +204,13 @@ export default function BillingEdiDetail() {
           onCorrect={handleCorrectDetail}
           filterSummary={visibleSelectedSummary}
           onClearFilter={() => setSelectedSummary(null)}
-          gridHeight={viewportGridHeight(DETAIL_GRID_OFFSET_REM)}
         />
       </div>
 
       {/* フッター（他画面と同じ sticky。画面から抜ける操作と実行操作を置く） */}
       <div
         data-screen-footer
-        className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
+        className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
       >
         {/* 「一覧へ戻る」は左端、実行操作は右端（振替詳細のフッターと同じ配置）。
             再取込はエラーサマリ（変換後の値）と請求EDI明細（値の修正）の両方の修正を反映し、
@@ -260,7 +230,7 @@ export default function BillingEdiDetail() {
             {/* 対象はエラーサマリでチェックした行（決定18）。1件も選んでいなければ非活性 */}
             <button
               type="button"
-              onClick={() => setIsReimportOpen(true)}
+              onClick={handleReimport}
               disabled={selectedForReimport.length === 0}
               className="btn-action-base btn-action-blue"
               aria-label="選択したエラーを再取込"
@@ -274,17 +244,6 @@ export default function BillingEdiDetail() {
           </div>
         </div>
       </div>
-
-      {/* 再取込確認ダイアログ。値の登録はGrid（形式＝請求EDI明細のセル／変換＝エラーサマリの
-          「変換後の値」）で行うため、ダイアログは実行確認のみを担う。 */}
-      <ConfirmDialog
-        open={isReimportOpen}
-        onOpenChange={setIsReimportOpen}
-        title="確認"
-        description={reimportConfirmMessage}
-        confirmLabel="再取込"
-        onConfirm={handleConfirmReimport}
-      />
     </div>
   );
 }

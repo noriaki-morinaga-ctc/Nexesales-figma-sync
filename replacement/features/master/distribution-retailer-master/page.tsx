@@ -307,7 +307,7 @@ export default function DistributionRetailerMaster() {
       {/* 画面名はヘッダー（システム名の右）に表示する */}
       <ScreenTitle title={SCREEN_TITLE} />
       {/* 本文の 1 行目（どちらの表示でも同じ位置・同じ高さ） */}
-      <div className="px-6 pt-3 shrink-0">
+      <div className="px-3 pt-3 shrink-0">
         <ViewSwitchBar
           activeView={isPlanUnitShown ? 'planUnit' : 'list'}
           canOpenPlanUnit={heldPlanUnit !== undefined}
@@ -339,7 +339,7 @@ export default function DistributionRetailerMaster() {
           共通部品の CollapsibleCard は、閉じた状態で作り直すと中身が見えたままになるため、作り直さない */}
       <div
         className={
-          isPlanUnitShown ? 'hidden' : 'px-6 pb-3 flex-1 min-h-0 flex flex-col'
+          isPlanUnitShown ? 'hidden' : 'px-3 pb-3 flex-1 min-h-0 flex flex-col'
         }
       >
         <SearchCard

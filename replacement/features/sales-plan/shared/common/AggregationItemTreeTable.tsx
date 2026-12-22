@@ -36,8 +36,9 @@ import {
   type FormulaDefs,
   GRID_NO_FILTER_COLUMN_TYPES,
   useGridColumnState,
-  autoSizeOpenedGroupColumns,
+  handleAutoSizeOpenedGroupColumns,
   useFitGridHeightToRows,
+  useFitColumnsToGridWidth,
 } from '@/components/grid';
 import { formulaTooltip } from '@/components/grid/gridCommon';
 import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
@@ -79,53 +80,6 @@ const AGGREGATION_TREE_GRID_PROPS: Partial<AgGridReactProps> = {
   suppressAggFuncInHeader: true,
 };
 
-// △（optional）項目の表示ON/OFFを管理するフック。
-// ＋ボタン（showAll/hideAll/toggle）で表示中の optional itemId 集合を切り替える。
-const useOptionalItemToggle = (view: AggregationView) => {
-  const optionalIds = useMemo(() => getOptionalItemIds(view), [view]);
-  const [shownOptionalIds, setShownOptionalIds] = useState<Set<number>>(
-    () => new Set()
-  );
-
-  const allShown =
-    optionalIds.length > 0 &&
-    optionalIds.every((id) => shownOptionalIds.has(id));
-
-  const showAll = useCallback(
-    () => setShownOptionalIds(new Set(optionalIds)),
-    [optionalIds]
-  );
-  const hideAll = useCallback(() => setShownOptionalIds(new Set()), []);
-  const toggleAll = useCallback(
-    () =>
-      setShownOptionalIds((prev) =>
-        prev.size > 0 ? new Set() : new Set(optionalIds)
-      ),
-    [optionalIds]
-  );
-  const toggleItem = useCallback(
-    (id: number) =>
-      setShownOptionalIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    []
-  );
-
-  return {
-    optionalIds,
-    shownOptionalIds,
-    allShown,
-    hasOptional: optionalIds.length > 0,
-    showAll,
-    hideAll,
-    toggleAll,
-    toggleItem,
-  };
-};
-
 // ── ドリルダウン開閉状態の永続化 ──
 // 行の階層パスを1本のキーにする（項目名に区切り文字が含まれない前提の制御文字を使う）。
 const PATH_SEPARATOR = '';
@@ -137,9 +91,8 @@ const pathKeyOf = (row: any): string =>
 // 行ID（→ 画面設計標準 4.7）。treeData のため、木全体で一意な階層パス（ノードキーの連結）を使う。
 const getTreeRowId = (params: GetRowIdParams) => pathKeyOf(params.data);
 
-// 保存キー：補助項目の表示／非表示ごとに別々に持ち、切り替えても各状態を維持する。
-const expandStorageKeyOf = (baseKey: string, auxShown: boolean): string =>
-  `${baseKey}.expand.${auxShown ? 'aux' : 'noaux'}`;
+// 開閉の状態の保存キー（補助項目を常に行にする前〈UX-252〉の「補助項目を表示」のときのキーを引き継ぐ）。
+const expandStorageKeyOf = (baseKey: string): string => `${baseKey}.expand.aux`;
 
 // 展開中の項目パスを localStorage から読む（未保存・パース失敗時は null＝既定の全折りたたみ）。
 const readExpandedPaths = (storageKey: string): Set<string> | null => {
@@ -294,29 +247,25 @@ export function AggregationItemTreeTable({
   expandStateKey,
   columnStateKey,
 }: AggregationItemTreeTableProps) {
-  const { optionalIds, shownOptionalIds, hasOptional, allShown, toggleAll } =
-    useOptionalItemToggle(view);
+  // 補助項目（△）の行は常に作り、親の項目のトグルで開閉する（補助項目の表示・非表示の切替は無い。
+  // 10/27 第4回手売り 決定事項13・課題2068。Figma 支払詳細(追加口請求書有) #5・UI/UX UX-252）
+  const optionalIds = useMemo(() => getOptionalItemIds(view), [view]);
   const [activePeriod, setActivePeriod] = useState(0);
-  // シミュレーションの集計表の決定事項（10/27 第4回 決定事項11〜13）。他の画面は課題2068の確認結果で揃える。
-  const isSimulationView = view === 'simulation';
 
-  // ドリルダウンの開閉状態。expandStateKey 指定時のみ localStorage に保存し、
-  // 補助項目の表示／非表示それぞれの状態を別々に保持する。
+  // ドリルダウンの開閉状態。expandStateKey 指定時のみ localStorage に保存する。
   const expandApiRef = useRef<GridApi | null>(null);
   // 「全展開」「折り畳み」のボタンへ渡すグリッド API（表示の切り替えに使うため state で持つ）
   const [expandApi, setExpandApi] = useState<GridApi | null>(null);
   const expandAll = useGridExpandAll(expandApi);
-  // 表の左上（項目の列の見出し）の「全展開」「折り畳み」（UI/UX UX-148）。シミュレーションは行の一括開閉、
-  // それ以外は補助項目の表示切替（補助項目が無い表では出さない）
-  const expandHeaderStore = useExpandCollapseHeaderStore(
-    isSimulationView
-      ? { isExpanded: expandAll.isExpanded, onToggle: expandAll.onToggle }
-      : { isExpanded: allShown, onToggle: toggleAll, isHidden: !hasOptional }
-  );
+  // 表の左上（項目の列の見出し）の「全展開」「折り畳み」＝表の中のトグルをすべて開く／閉じる（UI/UX UX-148・UX-252）
+  const expandHeaderStore = useExpandCollapseHeaderStore({
+    isExpanded: expandAll.isExpanded,
+    onToggle: expandAll.onToggle,
+  });
   // 復元中の setExpanded で保存が走らないようにするフラグ。
   const restoringExpandRef = useRef(false);
   const expandStorageKey = expandStateKey
-    ? expandStorageKeyOf(expandStateKey, isSimulationView || allShown)
+    ? expandStorageKeyOf(expandStateKey)
     : null;
 
   // 保存済みの開閉状態をグリッドへ適用する。保存が無ければ既定（全て折りたたみ）。
@@ -347,8 +296,7 @@ export function AggregationItemTreeTable({
     writeExpandedPaths(expandStorageKey, paths);
   }, [expandStorageKey]);
 
-  // 補助項目の表示／非表示を切り替えると行が作り直されるため、
-  // 切り替え後にそのモードで保存された開閉状態を復元する。
+  // 保存キーが変わったら、そのキーで保存された開閉状態を復元する。
   useEffect(() => {
     handleRestoreExpandState();
   }, [handleRestoreExpandState]);
@@ -358,13 +306,11 @@ export function AggregationItemTreeTable({
     ? periodTabs[activePeriod]?.valueFor
     : valueFor;
 
-  // 可視性＋＋ボタン状態を反映した treeData 行（選択期間の算出結果を各列へ）
+  // treeData 行（選択期間の算出結果を各列へ）
   const rows = useMemo(() => {
-    // シミュレーションは補助項目の行を常に表示する（表示・非表示を切り替える機能は無い）
+    // 補助項目の行は常に作る（表示・非表示を切り替える機能は無い）
     const treeRows = flattenAggregationTree(view, {
-      shownOptionalIds: isSimulationView
-        ? new Set(optionalIds)
-        : shownOptionalIds,
+      shownOptionalIds: new Set(optionalIds),
     });
     return treeRows.map((r) => {
       const withValues: Record<string, unknown> = { ...r };
@@ -373,14 +319,7 @@ export function AggregationItemTreeTable({
       });
       return withValues;
     });
-  }, [
-    view,
-    isSimulationView,
-    optionalIds,
-    shownOptionalIds,
-    columns,
-    activeValueFor,
-  ]);
+  }, [view, optionalIds, columns, activeValueFor]);
 
   // 高さの上限を渡されたときは、高さを表示している行（開いた行を含む）の数に合わせ、上限で止める（→ 02 §7・UX-242）
   const isFitHeight = maxHeight !== undefined;
@@ -499,6 +438,7 @@ export function AggregationItemTreeTable({
   const {
     tooltipValueGetter: formulaTooltipValueGetter,
     cellClassRules: formulaCellClassRules,
+    tooltipProps: formulaTooltipProps,
   } = formulaHL;
 
   // 比率（予算比・前年比）の 100%超過は、経費の項目は赤・それ以外は青（UX-096）。
@@ -573,6 +513,8 @@ export function AggregationItemTreeTable({
       resizable: true,
       sortable: false,
       filter: false,
+      // 計算式のセルのツールチップだけ濃いグレー地・白文字（GridTooltip。UI/UX分科会 第4回 決定23）
+      ...formulaTooltipProps,
       // 計算式セルは計算式テキスト、それ以外は従来どおりセル値を表示する。
       // 注記を持つ項目（納品金額など）は、その行のどのセルでも注記を添える（課題1815）。
       tooltipValueGetter: (params: any) => {
@@ -590,8 +532,12 @@ ${note}`
         ...formulaCellClassRules,
       },
     }),
-    [formulaTooltipValueGetter, formulaCellClassRules]
+    [formulaTooltipValueGetter, formulaCellClassRules, formulaTooltipProps]
   );
+
+  // 列を表の幅いっぱいに広げる（右に空きを作らない。Figma 計画詳細(自販機) #54・UI/UX UX-258 → 02 §7「集計表の幅と高さ」）。
+  // 列をいったん内容に合わせた幅にし、その幅を下限にして余りを各列へ配る（共通フック）
+  const { onGridReady: fitColumnsToGridWidth } = useFitColumnsToGridWidth();
 
   // 列の状態（幅・並び・表示）を保存／復元する（タブを行き来しても引き継ぐ → 02 §7）。
   // 保存済みの状態が無い初回は、列の幅を内容に合わせる（→ 02 §7・UX-034）
@@ -601,6 +547,7 @@ ${note}`
       expandApiRef.current = e.api;
       setExpandApi(e.api);
       handleRestoreExpandState();
+      fitColumnsToGridWidth(e);
     },
   });
 
@@ -660,15 +607,13 @@ ${note}`
           // 開閉のたびに現在の状態を保存する（AG Grid 公式イベント）
           onRowGroupOpened={handleSaveExpandState}
           // 予算・前年の比／差の列を開いたら、その列の幅を値に合わせる（→ 02 §7・UX-242）
-          onColumnGroupOpened={autoSizeOpenedGroupColumns}
+          onColumnGroupOpened={handleAutoSizeOpenedGroupColumns}
           // 高さを行の数に合わせる（行の数・開閉＝onModelUpdated、表の大きさ＝onGridSizeChanged）
           {...(isFitHeight ? fitHeight.gridProps : {})}
           // 全展開・折り畳みの結果も保存する（AG Grid 公式イベント）
           onExpandOrCollapseAll={handleSaveExpandState}
           onCellMouseOver={formulaHL.onCellMouseOver}
           onCellMouseOut={formulaHL.onCellMouseOut}
-          // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-          tooltipShowMode="standard"
           tooltipShowDelay={300}
           tooltipHideDelay={5000}
           onCellClicked={(e) => {

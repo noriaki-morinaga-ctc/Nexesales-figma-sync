@@ -16,6 +16,7 @@ import {
   DEFAULT_SALES_ROLE,
   OWN_DEPARTMENT,
   fieldControlOf,
+  type NoLinkFieldControl,
   type NoLinkPattern,
   type SalesRole,
 } from '@/features/sales-plan/promotion-cost-plan-unlinked/constants';
@@ -24,6 +25,11 @@ import {
   PLAN_NO_DATA_MONTHS,
 } from '@/mocks/common/planBasicInfo';
 import { SingleCombobox } from '@/components/ui/single-combobox';
+import { optionLabelOf } from '@/utils/common/optionLabel';
+import {
+  BasicInfoCollapsedSummary,
+  type BasicInfoSummaryItem,
+} from '@/components/shared/common/BasicInfoCollapsedSummary';
 import {
   BASIC_INFO_BODY_CLASS,
   DISPLAY_VALUE_CLASS,
@@ -31,6 +37,37 @@ import {
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
+
+// 基本情報カードを閉じている間だけ見出しの行に出す主な項目（対象年月・販売店・三次店・一次店・末端組織）。
+// 値は入力欄で選んでいるもの（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+const summaryItemsOf = (
+  targetYearMonth: string,
+  control: NoLinkFieldControl,
+  values: {
+    dealer: string;
+    thirdStore: string;
+    firstStore: string;
+    terminalOrg: string;
+  }
+): BasicInfoSummaryItem[] => [
+  { label: '対象年月', value: targetYearMonth },
+  {
+    label: '販売店',
+    value: optionLabelOf(control.dealerOptions, values.dealer),
+  },
+  {
+    label: '三次店',
+    value: optionLabelOf(control.thirdStoreOptions, values.thirdStore),
+  },
+  {
+    label: '一次店',
+    value: optionLabelOf(control.firstStoreOptions, values.firstStore),
+  },
+  {
+    label: '末端組織',
+    value: optionLabelOf(TERMINAL_ORG_OPTIONS, values.terminalOrg),
+  },
+];
 
 interface SearchPaneProps {
   // 対象年月（親で制御する場合に渡す。コピー元の下ペインと共有するため）
@@ -103,9 +140,24 @@ export function SearchPane({
     setPendingPattern(next);
   };
 
+  // 閉じている間だけ見出しの行に出す主な項目（→ summaryItemsOf）
+  const summaryItems = summaryItemsOf(targetYearMonth, control, {
+    dealer: dealerValue,
+    thirdStore: thirdStoreValue,
+    firstStore: firstStoreValue,
+    terminalOrg,
+  });
+
   return (
     <>
-      <CollapsibleCard title="基本情報" open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleCard
+        title="基本情報"
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        headerActions={
+          !isOpen && <BasicInfoCollapsedSummary items={summaryItems} />
+        }
+      >
         <div className={BASIC_INFO_BODY_CLASS}>
           {/* 1行目: 対象年月（月ストリップ）とステータス */}
           {/* ステータスの位置は対象年月の col-span で制御する（等幅5列を維持）。

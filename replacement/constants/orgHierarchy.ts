@@ -175,10 +175,31 @@ const SALES_REPS: OrgItem[] = [
   },
 ];
 
+// 事業場の表示順（採算組織マスタの表示順の番号の代わり。北から、本社系は最後で手売り→自販機）。
+// 画面は並べ替えず、この並びのまま選択肢に出す（→ 02 §9 選択肢の並び。UI/UX分科会 第4回 決定17）
+const OFFICE_DISPLAY_ORDER = [
+  '北海道',
+  '東北',
+  '首都圏',
+  '関東',
+  '中部',
+  '近畿',
+  '中四国',
+  '四国',
+  '九州',
+  '本社広域量販',
+  '本社広域自販機',
+];
+const officeRankOf = (item: OrgItem): number =>
+  OFFICE_DISPLAY_ORDER.findIndex((prefix) => item.name.startsWith(prefix));
+
 // 階層ごとの一覧（表示順＝この並び）
-// 後ろに、商流販売店マスタのモックの組織・営業担当（現行 A-FRAME の実データから写したもの）を足す
+// 商流販売店マスタのモックの組織・営業担当（現行 A-FRAME の実データから写したもの）も足す。
+// 事業場は上の表示順で2つを混ぜる（同じ地域では先の一覧が先）
 export const ORG_ITEMS: Record<OrgLevel, readonly OrgItem[]> = {
-  office: [...OFFICES, ...AFRAME_OFFICES],
+  office: [...OFFICES, ...AFRAME_OFFICES].sort(
+    (a, b) => officeRankOf(a) - officeRankOf(b)
+  ),
   department: [...DEPARTMENTS, ...AFRAME_DEPARTMENTS],
   terminalOrg: [...TERMINAL_ORGS, ...AFRAME_TERMINAL_ORGS],
   salesRep: [...SALES_REPS, ...AFRAME_SALES_REPS],

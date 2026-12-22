@@ -26,7 +26,7 @@ export function BillingListFooter({
   return (
     <div
       data-screen-footer
-      className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
+      className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10"
     >
       <div className="flex flex-wrap gap-3 justify-between">
         <div className="flex flex-wrap gap-3">

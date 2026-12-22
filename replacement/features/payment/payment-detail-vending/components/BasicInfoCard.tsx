@@ -4,6 +4,11 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 
 import { SplitTransferMarks } from '@/features/payment/shared/payment-detail/PaymentStatusIcons';
 
@@ -27,6 +32,7 @@ import {
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
+import { useSlipVoucherNo } from '@/features/payment/shared/payment-detail/nextSlip';
 
 // 基本情報の項目（項目名は計画一覧の検索条件と同じ幅・値の箱は表示だけの高さ → 05・UX-131）
 const BASIC_INFO_FIELD_PROPS = {
@@ -34,19 +40,49 @@ const BASIC_INFO_FIELD_PROPS = {
   valueHeightClassName: DISPLAY_VALUE_HEIGHT_CLASS,
 };
 
+// 対象年月（本文と、閉じたときの見出しの要約で共用）
+const BASIC_INFO_TARGET_MONTH = '2025年5月';
+
 interface BasicInfoCardProps {
   // 販売計画書No のリンク（計画詳細(自販機)へ）
   onSalesPlanNoClick: () => void;
+  // 表示している支払回のステータス（支払無しの回は「支払無し」）。閉じたときの見出しの要約に出す
+  status: string;
 }
 
-export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
+export function BasicInfoCard({
+  onSalesPlanNoClick,
+  status,
+}: BasicInfoCardProps) {
   // 基本情報カードの開閉（既定は展開）
   const [isHeaderOpen, setIsHeaderOpen] = useState(true);
+  // 表示している伝票の支払No（支払一覧から開いたときはその伝票の番号 → shared/payment-detail/nextSlip.ts）
+  const paymentNo = useSlipVoucherNo(PAYMENT_NO);
   return (
     <CollapsibleCard
       title="基本情報"
       open={isHeaderOpen}
       onOpenChange={setIsHeaderOpen}
+      // 閉じている間は、見出しの行に主な項目（対象年月・ステータス・販売店・三次店・一次店）を出す。
+      // ステータスは支払回ごとの項目のため、表示している回のもの（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+      headerActions={
+        !isHeaderOpen && (
+          <BasicInfoCollapsedSummary
+            items={[
+              { label: '対象年月', value: BASIC_INFO_TARGET_MONTH },
+              {
+                label: 'ステータス',
+                value: (
+                  <StatusLabel status={status} config={PAYMENT_STATUS_ICONS} />
+                ),
+              },
+              { label: '販売店', value: BASIC_INFO_SALES_STORE },
+              { label: '三次店', value: BASIC_INFO_TERTIARY_STORE },
+              { label: '一次店', value: BASIC_INFO_PRIMARY_STORE },
+            ]}
+          />
+        )
+      }
     >
       <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 対象年月 / 販売計画書No / 支払No / 分割・振替有無 */}
@@ -56,7 +92,7 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
             label="対象年月"
-            value={'2025年5月'}
+            value={BASIC_INFO_TARGET_MONTH}
           />
           {/* 販売計画書No は計画詳細(自販機)へのリンク。URL 遷移ではなく
                   画面の切り替え（useAppNavigation）のため、Button の link バリアントで表現する。
@@ -80,7 +116,7 @@ export function BasicInfoCard({ onSalesPlanNoClick }: BasicInfoCardProps) {
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}
             label="支払No"
-            value={PAYMENT_NO}
+            value={paymentNo}
           />
           <LabelField
             {...BASIC_INFO_FIELD_PROPS}

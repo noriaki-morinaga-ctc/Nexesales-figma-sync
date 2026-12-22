@@ -3,7 +3,7 @@
 // いずれも1ファイル＝1卸で、区分1〜8のセットの繰り返しは同一卸内の束だった。
 // 請求書・伝票は1ファイル内に多数あるため行にはできない。
 // 支払は商流販売店単位でEDIとは粒度が異なり、支払との紐づけは請求一覧・請求詳細が担う。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SearchPane } from './components/SearchPane';
@@ -20,6 +20,10 @@ import {
   useRouteParams,
 } from '@/components/ui/use-app-navigation';
 import { useBillingEdi } from '@/features/payment/shared/billing-edi/BillingEdiProvider';
+import { listSearchFieldOf } from '@/components/ui/use-list-search';
+
+// 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
+const useSearchField = listSearchFieldOf('billing-edi-list');
 
 export default function BillingEdiList() {
   const navigate = useAppNavigation();
@@ -35,7 +39,10 @@ export default function BillingEdiList() {
 
   // 検索条件（一覧の絞り込みに反映）
   const [searchCriteria, setSearchCriteria] =
-    useState<BillingEdiSearchCriteria>(INITIAL_SEARCH_CRITERIA);
+    useSearchField<BillingEdiSearchCriteria>(
+      'searchCriteria',
+      INITIAL_SEARCH_CRITERIA
+    );
 
   // 一覧表示用データ（検索条件で絞り込み）
   const displayedRows = useMemo(
@@ -54,7 +61,7 @@ export default function BillingEdiList() {
     // 横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="請求EDI取込一覧" />
 

@@ -293,7 +293,7 @@ export function PlanUnitView({
 
   return (
     <>
-      <div className="px-6 pb-2 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pb-2 flex-1 min-h-0 flex flex-col">
         {/* 計画単位カード：計画単位コード・キー・件数・計画期間 */}
         <PlanUnitInfoCard
           planUnit={planUnit}
@@ -365,7 +365,7 @@ export function PlanUnitView({
       {/* 画面下部のアクションバー：右に「変更を取り消す」「保存」（左には置かない） */}
       <div
         data-screen-footer
-        className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
+        className="bg-white border-t border-gray-200 px-3 py-2 flex-shrink-0"
       >
         <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-3">

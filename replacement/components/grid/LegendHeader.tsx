@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { COPY_SOURCE_COLORS } from '@/styles/gridStyles';
+import { COPY_SOURCE_COLORS, existingFuncCellStyle } from '@/styles/gridStyles';
 
 import type { CellColorLegendItem } from './GridComponents';
 
@@ -56,6 +56,8 @@ function LegendSwatch({ item, onLight = false }: LegendSwatchProps) {
     <span
       className={`inline-block h-4 w-6 rounded-xs border ${onLight ? 'border-gray-300' : 'border-white'}`}
       style={{
+        // 実績セルの印（左上の三角）は表の中と同じ描き方にする（existingFuncCellStyle）
+        ...(item.actualMark ? existingFuncCellStyle() : {}),
         backgroundColor: item.color,
         ...(item.borderColor
           ? { boxShadow: `inset 0 0 0 2px ${item.borderColor}` }
@@ -83,16 +85,18 @@ export function LegendInnerHeader({
           <Info className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
         </span>
       </TooltipTrigger>
+      {/* 吹き出しは白地（青い地だと引用などの青い帯・色の見本と重なって見分けにくいため。UI/UX分科会 第4回 決定6）。
+          矢印（直下の span）は白地では枠が付かず浮くため出さない */}
       <TooltipContent
         side="bottom"
         align="start"
-        className="max-w-120 text-left text-sm"
+        className="max-w-120 border border-gray-300 bg-white text-left text-sm text-gray-700 shadow-md [&>span]:hidden"
       >
         <ul className="flex flex-col gap-1.5 py-0.5">
           {items.map((item) => (
             <li key={item.label} className="flex items-center gap-2">
               <span className="flex w-6 shrink-0 justify-center">
-                <LegendSwatch item={item} />
+                <LegendSwatch item={item} onLight />
               </span>
               <span>{item.label}</span>
             </li>

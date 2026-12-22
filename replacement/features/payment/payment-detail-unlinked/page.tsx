@@ -39,7 +39,10 @@ import {
   type SummarySourceRow,
 } from './components/AggregationPane';
 import { PaymentNonProductExpensePane } from '@/features/payment/shared/payment-detail/PaymentNonProductExpensePane';
-import { createExpenseRows } from '@/mocks/payment/payment-detail-unlinked';
+import {
+  createExpenseRows,
+  UNLINKED_UNARRIVED_ROUNDS,
+} from '@/mocks/payment/payment-detail-unlinked';
 import {
   createEmptyExpenseRows,
   createQuotedExpenseRows,
@@ -90,8 +93,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { PAYMENT_DETAIL_STATUS } from './constants';
 import { computeExpenseBreakdown } from '@/utils/payment/payment-detail/paymentBreakdownItems';
@@ -394,73 +395,11 @@ const TRANSFER_FROM_OTHER_ROWS: SplitFromOtherRow[] = SPLIT_FROM_OTHER_ROWS.map(
   (r) => ({ ...r })
 );
 
-// 支払確認ダイアログで扱うアクション種別（PaymentDetailOther と同一方式。検印を追加）
-type ConfirmAction =
-  | 'apply'
-  | 'withdraw'
-  | 'approve'
-  | 'seal'
-  | 'reject'
-  | null;
-
-// 支払確認ダイアログのメッセージ（不変のためモジュール定数として保持・レンダー毎の再生成を避ける）
-const CONFIRM_MESSAGE_MAP: Record<
-  Exclude<ConfirmAction, null>,
-  {
-    title: string;
-    description: string;
-    toast: string;
-    button: string;
-    buttonClass: string;
-  }
-> = {
-  apply: {
-    title: '申請の確認',
-    description: '拡売費支払データを申請します。よろしいですか？',
-    toast: '申請が完了しました。',
-    button: '申請',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  withdraw: {
-    title: '取戻しの確認',
-    description: '拡売費支払データを取戻しします。よろしいですか？',
-    toast: '取戻しが完了しました。',
-    button: '取戻し',
-    buttonClass:
-      'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
-  },
-  approve: {
-    title: '承認の確認',
-    description: '拡売費支払データを承認します。よろしいですか？',
-    toast: '承認が完了しました。',
-    button: '承認',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  seal: {
-    title: '検印の確認',
-    description: '拡売費支払データを検印します。よろしいですか？',
-    toast: '検印が完了しました。',
-    button: '検印',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  reject: {
-    title: '差戻しの確認',
-    description: '拡売費支払データを差戻しします。よろしいですか？',
-    toast: '差戻しが完了しました。',
-    button: '差戻し',
-    buttonClass: 'bg-red-500 hover:bg-red-600',
-  },
-};
 // ── モックデータ ────────────────────────────────────────────
 
 export default function PaymentDetailUnlinked() {
-  // 画面の切り替え（→ ui/use-app-navigation）
-  const navigate = useAppNavigation();
-  // フッターの操作確認ダイアログ（PaymentDetailOther と同一方式）
   // フッターのコメント欄の入力値
   const [commentInput, setCommentInput] = useState('');
-  const [isBackDialogOpen, setIsBackDialogOpen] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [isImportDialogShown, setIsImportDialogShown] = useState(false);
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
@@ -523,31 +462,6 @@ export default function PaymentDetailUnlinked() {
     );
   };
 
-  // 保存（確認ダイアログなし・トースト通知のみ）
-  const handleSave = () => {
-    // TODO: 拡売費支払データの保存処理（API連携・未実装）
-    // 保存したら入力ありを解除する（支払回数の切替・次の伝票へで確認を出さない）
-    rounds.resetInput();
-    recordAction('save');
-    toast.success('保存が完了しました。');
-  };
-
-  // 戻る確定 → 支払申請一覧参照画面へ遷移
-  const handleBackConfirm = () => {
-    setIsBackDialogOpen(false);
-    navigate('payment-list');
-  };
-
-  // 支払確認ダイアログの確定（申請／取戻し／承認／検印／差戻し共通）
-  const handleConfirmAction = () => {
-    if (!confirmAction) return;
-    const { toast: toastMessage } = CONFIRM_MESSAGE_MAP[confirmAction];
-    // TODO: 拡売費支払データの申請/承認/検印/差戻し処理（API連携・未実装）
-    recordAction(confirmAction);
-    toast.success(toastMessage);
-    setConfirmAction(null);
-  };
-
   // 拡売費系右ペインの状態管理（削除はグリッド側の確認ダイアログで処理）
 
   // すべての右ペインを閉じるヘルパー関数
@@ -556,17 +470,17 @@ export default function PaymentDetailUnlinked() {
   // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
   // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
   const [isNoPayment, setIsNoPayment] = useState(false);
+  // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
+  const activeStatus = isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS;
   // フッターのボタンの活性（支払詳細(追加口請求書有・無)と同じくステータスで決める。UI/UX UX-072）。
-  // 支払無しを押した回は、ステータスを「支払無し」として扱う。
-  const footerActions = paymentFooterActionStateOf(
-    isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS
-  );
+  const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, recordAction } = usePaymentCommentLog({
+  // 押したときの確認・トーストは ASD「フッター動線の整理」の支払の表のとおり（第4回 決定7・13）
+  const { log: commentLog, runAction } = usePaymentCommentLog({
     userName: CURRENT_USER_NAME,
     commentInput,
     setCommentInput,
-    status: isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS,
+    status: activeStatus,
   });
   const [isPlanSelectionPaneShown, setIsPlanSelectionPaneShown] =
     useState(false);
@@ -615,7 +529,14 @@ export default function PaymentDetailUnlinked() {
           : computeExpenseBreakdown(
               quotedExpenseRows[round] ?? (isAdded ? [] : createExpenseRows())
             );
-      return [round, paymentRoundSummaryOf(status, [breakdown])];
+      // 未着の請求書がある回は、タブと根拠資料のボタンに「未着」のバッジを出す（UI/UX UX-233・UX-261）
+      return [
+        round,
+        {
+          ...paymentRoundSummaryOf(status, [breakdown]),
+          hasUnarrivedInvoice: UNLINKED_UNARRIVED_ROUNDS.includes(round),
+        },
+      ];
     })
   );
 
@@ -634,9 +555,11 @@ export default function PaymentDetailUnlinked() {
     scrollToPaymentInfo();
   };
 
-  // 「引用」：支払回数を1つ増やし（確認は挟まない）、
+  // 「引用」：確認のうえ支払回数を1つ増やし、
   // 引用した明細を持つ回を表示する。
-  const handleQuoteApply = (rows: ExpenseRow[]) => {
+  // 回を足す前に確認を出し、引用したらトーストで知らせる（入力中の内容が消えるため。UI/UX分科会 第4回 決定16）
+  const handleQuoteApply = async (rows: ExpenseRow[]) => {
+    if (!(await rounds.confirmQuoteRound())) return;
     const nextCount = rounds.addRoundNow();
     setQuotedExpenseRows((prev) => ({ ...prev, [nextCount]: rows }));
     setIsQuoteSelectionPaneShown(false);
@@ -657,10 +580,10 @@ export default function PaymentDetailUnlinked() {
     setIsPlanSelectionPaneShown(!isOpen);
   };
 
-  // 明細追加：本画面は入力ペインを設けず、空の明細を一覧の最終行へ1行足す
-  //（追加した行はグリッド上で直接入力する）。
-  const handleAddExpense = () => {
-    expenseTableRef.current?.addManualRow(EMPTY_EXPENSE_FORM);
+  // 明細追加：本画面は入力ペインを設けず、空の明細を一覧の最終行へ足す（追加した行はグリッド上で直接入力する）。
+  // 行数はボタンの下の小さい窓で入れる（UI/UX分科会 第4回 決定1。UX-273）
+  const handleAddExpense = (count: number) => {
+    expenseTableRef.current?.addManualRow(EMPTY_EXPENSE_FORM, count);
   };
 
   const closeAllRightPanes = () => {
@@ -676,9 +599,12 @@ export default function PaymentDetailUnlinked() {
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
-        <div className="flex-1 overflow-x-auto overflow-y-auto">
+        {/* 「次の伝票へ」で開いたときは本文を薄い状態から出し直し、伝票が変わったことを見せる（第4回 決定11） */}
+        <div
+          className={`flex-1 overflow-x-auto overflow-y-auto ${rounds.slipBodyClassName}`}
+        >
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="支払詳細(商流販売店紐づけなし)" />
 
@@ -687,7 +613,10 @@ export default function PaymentDetailUnlinked() {
                 <h2 id="search-heading" className="sr-only">
                   検索条件
                 </h2>
-                <SearchPane onImport={() => setIsImportDialogShown(true)} />
+                <SearchPane
+                  onImport={() => setIsImportDialogShown(true)}
+                  status={activeStatus}
+                />
               </section>
 
               {/* 支払情報サマリ（支払詳細(追加口請求書有)の支払情報サマリと同構成）。
@@ -730,6 +659,9 @@ export default function PaymentDetailUnlinked() {
                     <PaymentDetailPane
                       key={invoiceCount}
                       isNewRound={isNewInvoiceRound}
+                      hasUnarrivedInvoice={UNLINKED_UNARRIVED_ROUNDS.includes(
+                        invoiceCount
+                      )}
                     />
                   </section>
 
@@ -756,12 +688,10 @@ export default function PaymentDetailUnlinked() {
                       onOpenPlanSelection={handleOpenPlanSelection}
                       isPlanSelectionActive={isPlanSelectionPaneShown}
                       basicInfo={EXPENSE_BASIC_INFO}
-                      onOpenAddExpense={handleAddExpense}
+                      onAddExpenseRows={handleAddExpense}
                       // コピー・明細追加した行を左端の帯で示し、凡例を出す
                       //（一番下に追加されても分かるようにする。他の支払詳細画面と同じ）。
                       showCopySourceBand
-                      // カードの見出しの行に合計の表示があり既定より高いため、カード全体が画面に収まる値を実測で渡す（UX-203・UX-209）
-                      gridOffsetRem={16.25}
                       // 支払回数のタブの支払金額・請求方法に使う（UX-168）
                       onBreakdownChange={handleExpenseBreakdownChange}
                     />
@@ -775,21 +705,24 @@ export default function PaymentDetailUnlinked() {
         {/* フッターエリア（固定） */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
+          className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div className="flex flex-wrap gap-3">
               <button
                 className="btn-action-base btn-action-outline"
                 aria-label="一覧へ戻る"
-                onClick={() => setIsBackDialogOpen(true)}
+                onClick={rounds.handleBackToList}
               >
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
-                  入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
-              <NextSlipButton onClick={rounds.handleNextSlip} />
+              {/* 次の伝票へ：支払一覧に見えていた順で次の伝票へ移る。最後の伝票・支払一覧以外から開いたときは非活性
+                  （→ shared/payment-detail/nextSlip.ts。UI/UX分科会 第4回 決定10〜12）。入力があれば画面移動の確認を出す（第2回 決定5）。 */}
+              <NextSlipButton
+                onClick={rounds.handleNextSlip}
+                disabled={!rounds.hasNextSlip}
+              />
               {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
               <FooterCommentButton
                 hasDraft={commentInput.trim() !== ''}
@@ -809,15 +742,18 @@ export default function PaymentDetailUnlinked() {
               <NoPaymentButton
                 isNoPayment={isNoPayment}
                 onToggle={() => {
-                  recordAction('noPayment');
-                  setIsNoPayment((prev) => !prev);
+                  // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
+                  void runAction('noPayment', () => {
+                    rounds.resetInput();
+                    setIsNoPayment((prev) => !prev);
+                  });
                 }}
                 disabled={!footerActions.noPayment}
               />
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
-                onClick={() => setConfirmAction('reject')}
+                onClick={() => void runAction('reject')}
                 disabled={!footerActions.sendBack}
               >
                 <Undo2 className="h-4 w-4" />
@@ -826,7 +762,7 @@ export default function PaymentDetailUnlinked() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="承認"
-                onClick={() => setConfirmAction('approve')}
+                onClick={() => void runAction('approve')}
                 disabled={!footerActions.approve}
               >
                 <Check className="h-4 w-4" />
@@ -835,7 +771,7 @@ export default function PaymentDetailUnlinked() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="検印"
-                onClick={() => setConfirmAction('seal')}
+                onClick={() => void runAction('seal')}
                 disabled={!footerActions.seal}
               >
                 <Stamp className="h-4 w-4" />
@@ -844,7 +780,7 @@ export default function PaymentDetailUnlinked() {
               <button
                 className="btn-action-base btn-action-outline-blue"
                 aria-label="取戻し"
-                onClick={() => setConfirmAction('withdraw')}
+                onClick={() => void runAction('withdraw')}
                 disabled={!footerActions.retrieve}
               >
                 <CornerUpLeft className="h-4 w-4" />
@@ -853,7 +789,7 @@ export default function PaymentDetailUnlinked() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="申請"
-                onClick={() => setConfirmAction('apply')}
+                onClick={() => void runAction('apply')}
                 disabled={!footerActions.apply}
               >
                 <Send className="h-4 w-4" />
@@ -862,7 +798,8 @@ export default function PaymentDetailUnlinked() {
               <button
                 className="btn-action-base btn-action-blue"
                 aria-label="保存"
-                onClick={handleSave}
+                // 保存したら入力ありを解除する（支払回数の切替・次の伝票へ・一覧へ戻るで確認を出さない）
+                onClick={() => void runAction('save', rounds.resetInput)}
                 disabled={!footerActions.save}
               >
                 <Save className="h-4 w-4" />
@@ -872,39 +809,10 @@ export default function PaymentDetailUnlinked() {
           </div>
         </div>
 
-        {/* 戻る確認ダイアログ（PaymentDetailOther と同一） */}
-        <ConfirmDialog
-          open={isBackDialogOpen}
-          onOpenChange={setIsBackDialogOpen}
-          title="画面遷移の確認"
-          description="支払申請一覧参照画面へ戻ります。編集中の内容は保存されません。よろしいですか？"
-          confirmLabel="移動"
-          onConfirm={handleBackConfirm}
-        />
-
         {/* 支払回数の切替・追加の確認ダイアログ（支払詳細の各画面で共通）。
             保存は支払回数1回ごとのため、切替時は入力中の内容が破棄される
             （→ 20260804_第26回 決定事項23・24）。 */}
         {rounds.roundConfirmDialog}
-
-        {/* 支払確認ダイアログ（申請／取戻し／承認／検印／差戻し共通・PaymentDetailOther と同一） */}
-        <ConfirmDialog
-          open={confirmAction !== null}
-          onOpenChange={(open) => {
-            if (!open) setConfirmAction(null);
-          }}
-          title={confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].title : ''}
-          description={
-            confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].description : ''
-          }
-          confirmLabel={
-            confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].button : ''
-          }
-          confirmClassName={`${
-            confirmAction ? CONFIRM_MESSAGE_MAP[confirmAction].buttonClass : ''
-          } text-white rounded-lg`}
-          onConfirm={handleConfirmAction}
-        />
 
         {/* 計画書インポートダイアログ */}
         <Dialog
@@ -1124,7 +1032,7 @@ export default function PaymentDetailUnlinked() {
               }))
             );
             // 支払回数を1つ増やし、引用した明細を持つ新しい回を開く。
-            handleQuoteApply(rows);
+            void handleQuoteApply(rows);
           }}
         />
       </BottomPane>

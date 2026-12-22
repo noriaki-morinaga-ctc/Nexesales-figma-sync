@@ -53,6 +53,7 @@ import {
   rowActionsColumnWidths,
   withNegativeMark,
   codeNameColumns,
+  formulaTooltipProps,
 } from '@/components/grid';
 import { parseFormulaNumber } from '@/components/grid/gridCommon';
 import {
@@ -602,7 +603,7 @@ export function DetailTable({
         width: 112,
       },
       {
-        headerName: 'サマリ商品名',
+        headerName: 'サマリ商品',
         field: 'productName',
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
@@ -716,7 +717,7 @@ export function DetailTable({
         cellStyle: inputStyle,
       },
       {
-        headerName: '得意先名',
+        headerName: '得意先',
         field: 'customerName',
         editable: isEditable,
         cellEditor: SingleComboboxCellEditor,
@@ -874,14 +875,15 @@ export function DetailTable({
     () => ({
       // 共通の既定（行の型を持たない ColDef）を、この表の行の型の列設定として混ぜる
       ...(GRID_DEFAULT_COL_DEF as ColDef<BillingDetailRow>),
-      tooltipValueGetter: (params) => {
+      // 計算式（とずれの理由）は濃いグレー地・白文字で出す（UI/UX分科会 第4回 決定23）
+      ...formulaTooltipProps<BillingDetailRow>((params) => {
         // 列の識別子は colId（算出列）→ field（データ列）の順に見る
         const colDef = params.colDef as ColDef<BillingDetailRow> | undefined;
-        const colKey = colDef?.colId ?? colDef?.field;
-        return (
-          billingFormulaTooltipOf(colKey, params.data) ?? params.value ?? ''
+        return billingFormulaTooltipOf(
+          colDef?.colId ?? colDef?.field,
+          params.data
         );
-      },
+      }),
     }),
     []
   );
@@ -1070,7 +1072,7 @@ export function DetailTable({
       label: '確定（検印）後',
       items: [
         {
-          label: '確定(検印)済 支払金額合計',
+          label: '確定（検印）済 支払金額合計',
           value: formatNumber(totals.sealedPayAmount, 2),
           emphasize: true,
         },
@@ -1170,8 +1172,6 @@ export function DetailTable({
           rowData={rows}
           columnDefs={gridColumnDefs}
           defaultColDef={defaultColDef}
-          // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-          tooltipShowMode="standard"
           components={components}
           getRowId={getRowId}
           // 計算式の説明ツールチップを待たずに出す（他画面と同じ表示0.3秒・非表示5秒。

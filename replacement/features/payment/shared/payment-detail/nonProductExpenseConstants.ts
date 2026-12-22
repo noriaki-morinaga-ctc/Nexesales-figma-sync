@@ -135,8 +135,9 @@ export const MATCH_TYPE_COMBO_OPTIONS = MATCH_PAYMENT_TYPE_OPTIONS.map((v) => ({
 // 拡売費一覧の No. 列に付く印の凡例。表の上に常に出さず、No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定14・UX-190）。
 // 表全体に関わる「拡売費計画引用で入れた項目」は EXPENSE_GRID_LEGEND で表の上に常に出す（UX-211）。
 // 編集したセル（黄）・入力できないセル（灰）は見れば分かるため入れない。色は GRID_COLORS を単一の情報源とする（→ 02 §10.1）。
-// ・左端の帯（拡売費コピー／新規追加）：帯を付ける画面（showCopySourceBand）だけ。拡売費計画引用は帯を付けず
-//   セルの青背景で示すため、帯の青（コピー元）は入れない。名前は計画詳細の拡売費計画と同じ「拡売費コピー」
+// ・左端の帯（拡売費計画引用＝青／拡売費コピー／新規追加）：帯を付ける画面（showCopySourceBand）だけ。
+//   分割した行には帯を付けない（字下げと上下の線で分かるため）。青い帯は拡売費計画引用で入れた行だけ（UI/UX分科会 第4回 決定6）。
+//   名前は計画詳細の拡売費計画と同じ「拡売費コピー」
 // ・追加口から移した明細（No. 列のアイコン → UI/UX UX-183）：追加口と拡売費の間で明細を移す操作
 //  （追加口の「拡売費処理」／拡売費の「追加口処理」）を持つ画面（hasNetGroup）だけ
 export const expenseLegendItems = ({
@@ -148,7 +149,7 @@ export const expenseLegendItems = ({
 }): CellColorLegendItem[] => [
   ...(showCopySourceBand
     ? copySourceLegendItems({
-        showReference: false,
+        referenceLabel: '拡売費計画引用',
         detailLabel: '拡売費コピー',
       })
     : []),

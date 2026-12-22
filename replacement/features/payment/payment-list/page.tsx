@@ -1,10 +1,12 @@
 import { useState, useMemo, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
+import { Plus } from 'lucide-react';
 import type { CustomCellRendererProps } from 'ag-grid-react';
 import type {
   ColDef,
   CellDoubleClickedEvent,
   GetRowIdParams,
+  GridApi,
 } from 'ag-grid-community';
 
 import { SearchRangeField } from '@/components/ui/search-range-field';
@@ -13,6 +15,7 @@ import { SingleCombobox } from '@/components/ui/single-combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import {
   useOrgCascadeSearch,
+  orgCascadeStateOf,
   toOrgComboOptions,
 } from '@/components/ui/use-org-cascade-search';
 import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
@@ -26,12 +29,14 @@ import {
   GRID_BASE_PROPS,
   withHeaderTooltips,
   gridFilterContextMenuItems,
-  GRID_NO_FILTER_COLUMN_TYPES,
+  mirroredDetailCellRendererParams,
+  MIRRORED_DETAIL_GRID_CLASS,
   GRID_MONTH_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   StatusIconCellRenderer,
   withNegativeMark,
 } from '@/components/grid';
+import type { MirroredDetailColumn } from '@/components/grid';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { SearchClearButton } from '@/components/ui/search-clear-button';
@@ -65,6 +70,11 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { PAYMENT_STATUS_ICONS } from '@/components/shared/common/StatusLabel';
 import { SearchCardTitle } from '@/components/ui/search-card-title';
+import { listSearchFieldOf } from '@/components/ui/use-list-search';
+import {
+  openSlipFromList,
+  type SlipEntry,
+} from '@/features/payment/shared/payment-detail/nextSlip';
 
 // 検索条件の初期値（クリアボタンで戻す値）
 const INITIAL_DATE_BASIS = 'accounting'; // 計上年月
@@ -236,7 +246,10 @@ const getRelationRowId = (params: GetRowIdParams<SplitTransferRelation>) =>
 
 // グリッドの context 型（セルレンダラーから呼ぶコールバックを受け渡す）
 interface PaymentListGridContext {
-  onDetail: (data: PaymentApplicationData) => void;
+  onDetail: (
+    data: PaymentApplicationData,
+    api: GridApi<PaymentApplicationData>
+  ) => void;
 }
 
 // 詳細ボタンレンダラー（クリック時の処理は context 経由で呼ぶ）。
@@ -251,7 +264,7 @@ const DetailButtonRenderer = (
   // 詳細ボタン押下処理
   const handleDetailClick = () => {
     if (props.data) {
-      context.onDetail(props.data);
+      context.onDetail(props.data, props.api);
     }
   };
   return (
@@ -354,6 +367,55 @@ const PresenceTagRenderer = (
 const dashIfEmpty = (value: unknown): string =>
   value ? String(value) : GRID_EMPTY_TEXT;
 
+// 分割・振替のアコーディオン（AG Grid の Master Detail。計画一覧の三次店・一次店の展開と同じ作り）。
+// 一覧では「分割・振替」列で有無だけを示し、行を開くと相手方の明細を、一覧の同じ列の真下
+// （区分は「分割・振替」、伝票Noは「支払No/振替No」、ほかは同じ項目の列）に、一覧と同じ見出しで出す（共通 grid/mirroredDetailGrid）。
+// 一覧の列を増やさずに、振替元から見た振替先／振替先から見た振替元の双方を同じ場所で確認できる
+// （→ 02 §7「行の展開で親の行と同じ項目を並べるとき」）。
+// 相手方の明細の列（一覧の masterColId の列の真下に出す。空は「-」）
+const relationColumn = (
+  masterColId: string,
+  headerName: string,
+  field: keyof SplitTransferRelation,
+  cellClass = 'cell-left'
+): MirroredDetailColumn<SplitTransferRelation> => ({
+  masterColId,
+  colDef: {
+    headerName,
+    field,
+    cellClass,
+    valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
+  },
+});
+const relationDetailCellRendererParams = mirroredDetailCellRendererParams<
+  PaymentApplicationData,
+  SplitTransferRelation
+>({
+  columns: [
+    {
+      masterColId: 'splitTransfer',
+      colDef: {
+        headerName: '分割・振替',
+        valueGetter: (params) =>
+          params.data ? relationCategory(params.data) : '',
+        cellClass: 'cell-left',
+      },
+      group: true,
+    },
+    relationColumn('voucherNo', '支払No/振替No', 'voucherNo'),
+    // 数値のため右寄せ（一覧の本体の表の支払回数と同じ → 02 §7「セルの寄せ」。UX-251）
+    relationColumn('paymentCount', '支払回数', 'paymentCount', 'cell-right'),
+    relationColumn('office', '事業場', 'officeName'),
+    relationColumn('department', '部署', 'departmentName'),
+    relationColumn('salesRep', '営業担当者', 'personName'),
+  ],
+  rowsOf: (data) => data.splitTransferRelations,
+  getRowId: getRelationRowId,
+});
+
+// 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
+const useSearchField = listSearchFieldOf('payment-list');
+
 export default function PaymentList() {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
@@ -367,21 +429,38 @@ export default function PaymentList() {
   );
 
   // 検索条件の状態管理
-  const [dateBasis, setDateBasis] = useState(INITIAL_DATE_BASIS);
-  const [yearMonthStart, setYearMonthStart] = useState(
+  const [dateBasis, setDateBasis] = useSearchField(
+    'dateBasis',
+    INITIAL_DATE_BASIS
+  );
+  const [yearMonthStart, setYearMonthStart] = useSearchField(
+    'yearMonthStart',
     INITIAL_YEAR_MONTH_START
   );
-  const [yearMonthEnd, setYearMonthEnd] = useState(INITIAL_YEAR_MONTH_END);
-  const [status, setStatus] = useState(INITIAL_STATUS);
+  const [yearMonthEnd, setYearMonthEnd] = useSearchField(
+    'yearMonthEnd',
+    INITIAL_YEAR_MONTH_END
+  );
+  const [status, setStatus] = useSearchField('status', INITIAL_STATUS);
   // 組織項目は複数選択・連動フィルタリング（未選択＝条件なし）
-  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, INITIAL_ORG);
+  const orgState = useSearchField('org', orgCascadeStateOf(INITIAL_ORG));
+  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, INITIAL_ORG, orgState);
   // 伝票種別（指定なし／支払／振替）の絞り込み
-  const [voucherType, setVoucherType] = useState(INITIAL_VOUCHER_TYPE);
+  const [voucherType, setVoucherType] = useSearchField(
+    'voucherType',
+    INITIAL_VOUCHER_TYPE
+  );
   // 販売店・一次店・三次店（各コード・''＝絞らない）。
   // 商流販売店は1項目では表せないため3項目に分ける（業務機能要件レビュー指摘）。
-  const [retailer, setRetailer] = useState(INITIAL_RETAILER);
-  const [primaryStore, setPrimaryStore] = useState(INITIAL_PRIMARY_STORE);
-  const [tertiaryStore, setTertiaryStore] = useState(INITIAL_TERTIARY_STORE);
+  const [retailer, setRetailer] = useSearchField('retailer', INITIAL_RETAILER);
+  const [primaryStore, setPrimaryStore] = useSearchField(
+    'primaryStore',
+    INITIAL_PRIMARY_STORE
+  );
+  const [tertiaryStore, setTertiaryStore] = useSearchField(
+    'tertiaryStore',
+    INITIAL_TERTIARY_STORE
+  );
 
   // 一次店・三次店の候補。販売店を選ぶと、その販売店の商流にある店だけに絞る。
   const primaryStoreOptions = useMemo(
@@ -915,10 +994,25 @@ export default function PaymentList() {
   };
 
   // 詳細ボタン押下処理（行ごとの遷移先へ移動し、選択行のステータスを引き継ぐ。支払詳細(自販機)は根拠資料の登録可否にも使う）。TODO: ステータス以外の内容も引き継ぐ。支払の画面出し分けは本来は商流販売店で決まるが、未実装のため行単位の巡回で代替している。
-  const handleDetail = (data: PaymentApplicationData) =>
-    navigate(detailMenuIdByRowId.get(data.id) ?? PAYMENT_DETAIL_MENU_IDS[0], {
-      paymentStatus: data.status,
+  // 詳細画面の「次の伝票へ」のため、表に見えている順（検索条件・フィルター・並べ替えを反映）の伝票の並びを残してから移る
+  //（→ shared/payment-detail/nextSlip.ts。UI/UX分科会 第4回 決定10〜12）。
+  const slipOf = (row: PaymentApplicationData): SlipEntry => ({
+    id: row.id,
+    routeId: detailMenuIdByRowId.get(row.id) ?? PAYMENT_DETAIL_MENU_IDS[0],
+    voucherNo: row.voucherNo,
+    paymentCount: row.paymentCount === null ? '' : String(row.paymentCount),
+    status: row.status,
+  });
+  const handleDetail = (
+    data: PaymentApplicationData,
+    api: GridApi<PaymentApplicationData>
+  ) => {
+    const slips: SlipEntry[] = [];
+    api.forEachNodeAfterFilterAndSort((node) => {
+      if (node.data) slips.push(slipOf(node.data));
     });
+    openSlipFromList(navigate, slips, slipOf(data));
+  };
 
   // セルのダブルクリック処理（行内のどこでも詳細ボタンと同じ画面へ遷移する）。
   // 一覧は参照専用（編集可能セルなし）のため、全セルを遷移の対象とする。
@@ -926,7 +1020,7 @@ export default function PaymentList() {
     event: CellDoubleClickedEvent<PaymentApplicationData>
   ) => {
     if (event.data) {
-      handleDetail(event.data);
+      handleDetail(event.data, event.api);
     }
   };
 
@@ -939,76 +1033,6 @@ export default function PaymentList() {
   const handleAddNoLinkPayment = () => {
     navigate(PAYMENT_DETAIL_UNLINKED_MENU_ID);
   };
-
-  // 分割・振替のアコーディオン（AG Grid の Master Detail。計画一覧の販売店展開と同じ方式）。
-  // 一覧では「分割・振替」列で有無だけを示し、行を展開すると相手方の明細を表示する。
-  // 一覧の列を増やさずに、振替元から見た振替先／振替先から見た振替元の双方を同じ場所で確認できる。
-  const detailCellRendererParams = useMemo(
-    () => ({
-      detailGridOptions: {
-        columnDefs: [
-          {
-            headerName: '区分',
-            colId: 'relationCategory',
-            valueGetter: (params: { data?: SplitTransferRelation }) =>
-              params.data ? relationCategory(params.data) : '',
-            width: 88,
-            cellClass: 'cell-left',
-          },
-          {
-            headerName: '伝票No',
-            field: 'voucherNo',
-            width: 120,
-            cellClass: 'cell-left',
-            valueFormatter: withNegativeMark((params: { value: unknown }) =>
-              dashIfEmpty(params.value)
-            ),
-          },
-          {
-            headerName: '支払回数',
-            field: 'paymentCount',
-            width: 88,
-            // 数値のため右寄せ（一覧の本体の表の支払回数と同じ → 02 §7「セルの寄せ」。Figma 支払詳細(自販機) #102・UI/UX UX-251）
-            cellClass: 'cell-right',
-            valueFormatter: withNegativeMark((params: { value: unknown }) =>
-              dashIfEmpty(params.value)
-            ),
-          },
-          {
-            headerName: '事業場',
-            field: 'officeName',
-            cellClass: 'cell-left',
-          },
-          {
-            headerName: '部署',
-            field: 'departmentName',
-            cellClass: 'cell-left',
-          },
-          {
-            headerName: '営業担当者',
-            field: 'personName',
-            cellClass: 'cell-left',
-          },
-        ],
-        // ヘッダーの見た目（列メニュー非表示・省略時のtooltip）を一覧側と揃える。
-        // 明細は数行のため、フィルターは持たせない。
-        defaultColDef: { ...GRID_DEFAULT_COL_DEF, filter: false },
-        // filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
-        columnTypes: GRID_NO_FILTER_COLUMN_TYPES,
-        domLayout: 'autoHeight',
-        // 列の幅は全画面と同じく内容に合わせる（公式 autoSizeStrategy。列を flex で配分しない → 02 §7・UX-225）
-        autoSizeStrategy: { type: 'fitCellContents' as const },
-        getRowId: getRelationRowId,
-      },
-      getDetailRowData: (params: {
-        data: PaymentApplicationData;
-        successCallback: (rows: SplitTransferRelation[]) => void;
-      }) => {
-        params.successCallback(params.data.splitTransferRelations);
-      },
-    }),
-    []
-  );
 
   // 分割・振替の相手方を持つ行だけ展開できるようにする
   const isRowMaster = useCallback(
@@ -1099,7 +1123,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '支払先名称',
+        headerName: '支払先',
         field: 'payeeName',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1111,7 +1135,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '販売店名称',
+        headerName: '販売店',
         field: 'retailer',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1123,7 +1147,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '三次店名称',
+        headerName: '三次店',
         field: 'tertiaryStore',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1135,7 +1159,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '一次店名称',
+        headerName: '一次店',
         field: 'primaryStore',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1147,7 +1171,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '営業担当者名称',
+        headerName: '営業担当者',
         field: 'salesRep',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1194,7 +1218,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '事業場名称',
+        headerName: '事業場',
         field: 'office',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1206,7 +1230,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '部署名称',
+        headerName: '部署',
         field: 'department',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1219,7 +1243,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '末端組織名称',
+        headerName: '末端組織',
         field: 'terminalOrgName',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1230,7 +1254,7 @@ export default function PaymentList() {
         cellClass: 'cell-left',
       },
       {
-        headerName: '申請者名称',
+        headerName: '申請者',
         field: 'applicantName',
         cellClass: 'cell-left',
       },
@@ -1246,7 +1270,7 @@ export default function PaymentList() {
         cellClass: 'cell-left',
       },
       {
-        headerName: '申請事業場名称',
+        headerName: '申請事業場',
         field: 'applicantOfficeName',
         cellClass: 'cell-left',
       },
@@ -1256,7 +1280,7 @@ export default function PaymentList() {
         cellClass: 'cell-left',
       },
       {
-        headerName: '申請部署名称',
+        headerName: '申請部署',
         field: 'applicantDeptName',
         cellClass: 'cell-left',
       },
@@ -1267,7 +1291,7 @@ export default function PaymentList() {
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
       },
       {
-        headerName: '申請末端組織名称',
+        headerName: '申請末端組織',
         field: 'applicantTerminalOrgName',
         cellClass: 'cell-left',
         valueFormatter: withNegativeMark((params) => dashIfEmpty(params.value)),
@@ -1295,7 +1319,7 @@ export default function PaymentList() {
         ),
       },
       {
-        headerName: '振替元部署名称',
+        headerName: '振替元部署',
         field: 'transferFromDepts',
         colId: 'transferFromDeptName',
         cellClass: 'cell-left',
@@ -1318,7 +1342,7 @@ export default function PaymentList() {
         ),
       },
       {
-        headerName: '振替先部署名称',
+        headerName: '振替先部署',
         field: 'transferToDepts',
         colId: 'transferToDeptName',
         cellClass: 'cell-left',
@@ -1346,7 +1370,7 @@ export default function PaymentList() {
     // h-full でメイン領域と同じ高さに固定する（子の高さを確定させ、グリッドの 100% 指定を効かせる）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="支払一覧" />
 
@@ -1606,35 +1630,39 @@ export default function PaymentList() {
             常に画面内に出るため、検索条件へ戻ってもスクロールバーが消えない。
             画面が低い環境の下限 23.75rem は維持し、折り畳み時は下限を外して
             ヘッダーのみの高さへ戻す。
-            ＋振替追加・＋商流販売店紐づけなし支払追加はヘッダーバー（headerActions）へ配置。 */}
+            振替追加・商流販売店紐づけなし支払追加はヘッダーバー（headerActions）へ配置。 */}
         <CollapsibleCard
           title="支払一覧"
           fillParent
           className="data-[state=open]:min-h-95"
           headerActions={
             <>
-              {/* ＋振替追加（振替詳細画面へ遷移） */}
+              {/* 振替追加（振替詳細画面へ遷移。Plus のアイコン＋文言 → 02 §6 カードの上の操作ボタン） */}
               <button
+                type="button"
                 onClick={handleAddTransfer}
                 className="btn-toolbar-outline"
-                aria-label="＋振替追加"
               >
-                ＋振替追加
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                振替追加
               </button>
-              {/* ＋商流販売店紐づけなし支払追加（支払詳細(商流販売店紐づけなし)へ遷移） */}
+              {/* 商流販売店紐づけなし支払追加（支払詳細(商流販売店紐づけなし)へ遷移） */}
               <button
+                type="button"
                 onClick={handleAddNoLinkPayment}
                 className="btn-toolbar-outline"
-                aria-label="＋商流販売店紐づけなし支払追加"
               >
-                ＋商流販売店紐づけなし支払追加
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                商流販売店紐づけなし支払追加
               </button>
             </>
           }
           contentClassName="p-2 flex flex-col flex-1 min-h-0"
         >
           {/* グリッドはカード内の残り高さを埋める（min-h-0 が無いと flex 子要素が縮まない） */}
-          <div className="flex-1 min-h-0 w-full">
+          <div
+            className={`${MIRRORED_DETAIL_GRID_CLASS} flex-1 min-h-0 w-full`}
+          >
             <AgGridReact<PaymentApplicationData>
               rowData={rowData}
               getRowId={getRowId}
@@ -1657,7 +1685,9 @@ export default function PaymentList() {
               masterDetail={true}
               // 開閉アイコンは閉じている時∨・開いている時∧（折り畳みカードと統一）
               icons={GRID_MASTER_DETAIL_ICONS}
-              detailCellRendererParams={detailCellRendererParams}
+              detailCellRendererParams={relationDetailCellRendererParams}
+              // 横スクロールで一覧と一緒に動くよう、展開行を表の中に埋め込む（AG Grid 公式 embedFullWidthRows）
+              embedFullWidthRows={true}
               isRowMaster={isRowMaster}
               detailRowAutoHeight={true}
               // 列状態（列幅・並び順・ソート）の保存／復元（共通フック）

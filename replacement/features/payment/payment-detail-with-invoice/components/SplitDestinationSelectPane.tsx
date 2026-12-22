@@ -141,26 +141,26 @@ export function SplitDestinationSelectPane({
           ]
         : []),
       { headerName: '販売店コード', field: 'storeCode', width: 88 },
-      { headerName: '販売店名称', field: 'storeName', width: 112 },
+      { headerName: '販売店', field: 'storeName', width: 112 },
       { headerName: '三次店コード', field: 'tertiaryCode', width: 88 },
       // 名称は上限の幅を付け、はみ出た文字は省略してマウスを乗せると全文を出す（基準の幅 1280px で横スクロール無し。UX-163）
       {
-        headerName: '三次店名称',
+        headerName: '三次店',
         field: 'tertiaryName',
         width: 192,
         maxWidth: 192,
       },
       { headerName: '一次店コード', field: 'primaryCode', width: 88 },
       {
-        headerName: '一次店名称',
+        headerName: '一次店',
         field: 'primaryName',
         width: 144,
         maxWidth: 144,
       },
       { headerName: '部署コード', field: 'deptCode', width: 80 },
-      { headerName: '部署名称', field: 'deptName', width: 120, maxWidth: 120 },
-      { headerName: '担当者コード', field: 'staffCode', width: 88 },
-      { headerName: '担当者名', field: 'staffName', width: 88 },
+      { headerName: '部署', field: 'deptName', width: 120, maxWidth: 120 },
+      { headerName: '営業担当者コード', field: 'staffCode', width: 88 },
+      { headerName: '営業担当者', field: 'staffName', width: 88 },
       {
         headerName: '計画ケース',
         field: 'planCases',

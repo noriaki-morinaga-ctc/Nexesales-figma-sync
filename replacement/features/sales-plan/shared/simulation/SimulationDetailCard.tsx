@@ -5,7 +5,7 @@
 // ・本文の先頭：その表に対する条件（対象期間）を、販売計画(集計)と同じ灰色の帯に置く。
 // ・表のすぐ上の行の右：＋明細追加（右端）（UI/UX UX-135）。凡例は左端の列の見出しのツールチップ（UX-190）
 import type { ReactNode } from 'react';
-import { FileSearch } from 'lucide-react';
+import { FileSearch, Plus } from 'lucide-react';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
@@ -116,18 +116,19 @@ export function SimulationDetailCard({
     >
       <div className={GRID_CARD_BODY_CLASS}>
         {/* 表のすぐ上の1行：左に条件の帯（対象期間。詳細の対象期間で、集計の対象期間とは連動しない）、
-            右に ＋明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135。ユーザー指示で1行にまとめた） */}
+            右に 明細追加（右端）（→ 02 §6「カードの見出しの行の左右」・UX-135。ユーザー指示で1行にまとめた） */}
         <div className="flex items-center gap-2 pb-3">
           <div className={`flex ${CONDITION_BAR_CLASS}`}>
             <div className="flex items-center px-3">{period}</div>
           </div>
           {/* 行の追加経路（コピー由来）を示すカラーバーの凡例は、対象年月の列の見出しのツールチップで出す（UX-190）。ここから右寄せ */}
           <button
+            type="button"
             onClick={onAddRow}
-            className={`ml-auto ${BUTTON_STYLES.outline} ${BUTTON_BASE} px-3 py-1 whitespace-nowrap text-sm`}
-            aria-label="＋明細追加"
+            className="btn-toolbar-outline ml-auto"
           >
-            ＋明細追加
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            明細追加
           </button>
         </div>
         {children}

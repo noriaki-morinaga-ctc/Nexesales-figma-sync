@@ -23,7 +23,6 @@ export const POSITION_APPROVER_SETTING_DEF: MasterScreenDef = {
       required: true,
       options: POSITION_CODE_NAME,
       codeLabel: '役職コード',
-      nameLabel: '役職名称',
     },
     {
       key: 'positionClass',

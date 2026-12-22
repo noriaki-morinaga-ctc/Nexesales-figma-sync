@@ -2,7 +2,7 @@
 // 画面側は MasterScreenDef とモックの初期データを渡すだけで、全マスタ共通の標準仕様
 // （マスタ画面標準化 p.7）に沿った画面になる。モックのためデータはメモリ上で保持する。
 // 2026-10-30 画面設計標準 ver0.3・guidelines（10/28〜29）への準拠：
-// ・画面名はヘッダーに出す（ScreenTitle）。外周の余白は px-6 pt-3 pb-3、一覧画面の型（→ 05）
+// ・画面名はヘッダーに出す（ScreenTitle）。外周の余白は px-3 pt-3 pb-3、一覧画面の型（→ 05）
 // ・未保存の入力の破棄確認は RightPane（dirty）に任せ、画面では持たない（→ 02 §13.1）
 // ・モック用の権限切替は SingleCombobox（絞り込み欄なし）。shadcn の Select は使わない（→ 02 §4）
 // ・画面初期表示時に先頭の検索条件へフォーカスする（→ 06 初期フォーカス）
@@ -40,23 +40,25 @@ import {
   deleteKeyDisplay,
   downloadUploadSheet,
   draftFromRow,
-  draftKeysOf,
   emptyDraft,
   endOfTimeOf,
-  expandDrafts,
   hasUpdate,
   isExpiredRow,
   nextAutoNumber,
   nowString,
   periodBefore,
   predecessorOf,
-  reactivateErrors,
   resolveMasterDef,
   rowValuesFromDraft,
-  validateDrafts,
   withCascade,
   withGenerationInfo,
 } from './masterUtils';
+import { draftKeysOf } from './masterRadio';
+import {
+  expandDrafts,
+  reactivateErrors,
+  validateDrafts,
+} from './masterValidation';
 import { sortRowsByDefault } from './masterSort';
 
 // 権限（モック）：参照＝全ユーザー、更新＝マスタ管理者。参照のみは更新系ボタンを非活性で表示する（10/2 決定6）
@@ -373,7 +375,7 @@ export function MasterMaintenancePage({
   // 一覧画面（検索条件＋グリッド1つ）の型：画面側に縦スクロールを出さず、グリッドの中だけをスクロールさせる（→ 05）
   return (
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title={def.title} />
         {/* モック用の権限切替（実装では画面操作権限マスタで判定する）。本文の最初の行の右端に置く */}

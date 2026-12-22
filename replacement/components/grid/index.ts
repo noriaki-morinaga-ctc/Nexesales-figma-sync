@@ -43,6 +43,7 @@ export {
   CELL_CHANGED_CLASS_RULE,
   asRowStyle,
 } from './gridCommon';
+export { formulaTooltipProps } from './formulaTooltipProps';
 // 全件エクスポートの実体（exportGridAllRows）は共通コンテキストメニュー
 //（gridCommon の gridFilterContextMenuItems）からのみ呼ぶため、本バレルでは公開しない。
 // 画面が使うのは、サーバーから全件取得する場合に context.exportAll へ渡す型のみ。
@@ -108,8 +109,9 @@ export {
 } from './gridHooks';
 export { useFitColumnsToGridWidth } from './useFitColumnsToGridWidth';
 export { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
-export { autoSizeOpenedGroupColumns } from './autoSizeOpenedGroupColumns';
+export { handleAutoSizeOpenedGroupColumns } from './autoSizeOpenedGroupColumns';
 export { useFitGridHeightToRows } from './useFitGridHeightToRows';
+export { useDetailGridHeight } from './useDetailGridHeight';
 export { withHeaderTooltips } from './headerTooltips';
 export { codeNameColumns } from './codeNameColumns';
 export {
@@ -151,4 +153,12 @@ export {
 } from './GridCellRenderers';
 export type { StatusIconConfig } from './GridCellRenderers';
 export { FloatingFormulaTooltip } from './FloatingFormulaTooltip';
+export { GridTooltip } from './GridTooltip';
 export type { FloatingFormulaTooltipValue } from './FloatingFormulaTooltip';
+
+// 行を開いた中の表の列を一覧の列の真下にそろえる（→ 02 §7「行の展開で親の行と同じ項目を並べるとき」）
+export {
+  mirroredDetailCellRendererParams,
+  MIRRORED_DETAIL_GRID_CLASS,
+} from './mirroredDetailGrid';
+export type { MirroredDetailColumn } from './mirroredDetailGrid';

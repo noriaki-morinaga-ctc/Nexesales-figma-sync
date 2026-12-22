@@ -32,9 +32,7 @@ import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { NumericInput } from '@/components/ui/numeric-input';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { FORM_LABEL_CLASS, TEXT_INPUT_CLASS } from '@/styles/commonStyles';
@@ -46,37 +44,25 @@ import type {
   MasterScreenDef,
 } from './masterTypes';
 import {
-  RADIO_REST_VALUE,
   childOptions,
   formFields,
-  hasRadioRest,
-  integerDigitsOf,
   isMultiCreateField,
   isFieldLocked,
-  isRadioField,
   joinMultiValue,
   paneWidthOf,
-  radioChoiceOptions,
-  radioRestOptions,
-  radioStateKey,
-  radioStateOf,
   splitMultiValue,
   textareaRows,
   toComboOptions,
 } from './masterUtils';
+import { isRadioField } from './masterRadio';
+import { MasterRadioField } from './MasterRadioField';
+import { integerDigitsOf } from './masterValidation';
 
 // 項目の並び：ラベル列＝そのペインの最長ラベルの幅（max-content）、値列＝残り（minmax(0,1fr)。入力欄を縮められるよう最小 0）（→ 05 右ペインのフォーム）
 const PANE_FORM_CLASS =
   'grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-2 gap-y-3';
 // ラベル（右寄せ・折り返さない・入力欄と同じ高さ）。固定幅は付けない（ペインの左端で切れる。Q&A QM-043）
 const PANE_LABEL_CLASS = `${FORM_LABEL_CLASS} flex h-9.5 items-center justify-end whitespace-nowrap`;
-
-// ラジオボタン：縦並び（要件定義フェーズの画面と同じ）。上下の余白で 1 つ目をラベル（高さ 2.375rem）の中央にそろえる
-const RADIO_GROUP_CLASS = 'flex flex-col gap-3 py-2.25';
-// ラジオボタンの選択肢の名前（要件定義フェーズの画面と同じ。非活性のときは薄くする）
-const RADIO_LABEL_CLASS = 'cursor-pointer text-sm font-normal';
-// 「残りの候補から選ぶ」ラジオボタンの下の入力欄（左に線を引いて字下げする。要件定義フェーズの画面と同じ）
-const RADIO_REST_CLASS = 'flex flex-col gap-1 border-l-2 border-blue-200 pl-6';
 
 // 数値の入力欄の小数桁（整数は小数点を入力させない）
 const FRACTION_DIGITS: Record<string, number> = {
@@ -139,93 +125,6 @@ export function MasterEditPane({
     onChange(field.key, value);
   };
 
-  // ラジオボタンの選択：候補を選んだらその値にする。「残りの候補から選ぶ」を選んだら値を空にして、下の入力欄で選び直す
-  const handleRadioChange = (field: MasterFieldDef, selected: string) => {
-    if (hasRadioRest(field)) onChange(radioStateKey(field.key), selected);
-    onChange(field.key, selected === RADIO_REST_VALUE ? '' : selected);
-  };
-
-  // ラジオボタン（縦並び）。「残りの候補から選ぶ」を選んだときだけ、その下に入力欄を出す（修正依頼 SR-018）
-  const renderRadio = (
-    field: MasterFieldDef,
-    id: string,
-    disabled: boolean
-  ) => {
-    const value = draft[field.key] ?? '';
-    const selected = radioStateOf(field, draft);
-    const restLabel = field.radio?.restLabel;
-    const restId = `${id}-rest-input`;
-    return (
-      <div className="flex flex-col gap-1">
-        <RadioGroup
-          id={id}
-          value={selected}
-          onValueChange={(v) => handleRadioChange(field, v)}
-          disabled={disabled}
-          required={field.required}
-          aria-labelledby={`${id}-label`}
-          className={RADIO_GROUP_CLASS}
-        >
-          {radioChoiceOptions(field).map((option) => (
-            <div key={option.code} className="flex items-center gap-2">
-              <RadioGroupItem
-                value={option.code}
-                id={`${id}-${option.code}`}
-                className="peer"
-              />
-              <Label
-                htmlFor={`${id}-${option.code}`}
-                className={RADIO_LABEL_CLASS}
-              >
-                {option.name}
-              </Label>
-            </div>
-          ))}
-          {restLabel && (
-            <div className="flex items-center gap-2">
-              <RadioGroupItem
-                value={RADIO_REST_VALUE}
-                id={`${id}-rest`}
-                className="peer"
-              />
-              <Label htmlFor={`${id}-rest`} className={RADIO_LABEL_CLASS}>
-                {restLabel}
-              </Label>
-            </div>
-          )}
-        </RadioGroup>
-        {restLabel && selected === RADIO_REST_VALUE && (
-          <div className={RADIO_REST_CLASS}>
-            {/* 入力欄の名前は「残りの候補から選ぶ」ラジオボタンと同じ（画面には出さず、読み上げ用に付ける） */}
-            <label htmlFor={restId} className="sr-only">
-              {restLabel}
-            </label>
-            {isMultiCreateField(field, mode) ? (
-              <MultiCombobox
-                placeholder=""
-                id={restId}
-                options={toComboOptions(radioRestOptions(field))}
-                value={splitMultiValue(value)}
-                onChange={(v) => onChange(field.key, joinMultiValue(v))}
-                disabled={disabled}
-              />
-            ) : (
-              <SingleCombobox
-                id={restId}
-                options={toComboOptions(radioRestOptions(field))}
-                value={value}
-                onChange={(v) => onChange(field.key, v)}
-                ariaRequired={field.required}
-                disabled={disabled}
-                searchable={field.kind === 'combo'}
-              />
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
-
   const renderControl = (field: MasterFieldDef) => {
     const id = `${def.routeId}-form-${field.key}`;
     const value = draft[field.key] ?? '';
@@ -243,7 +142,17 @@ export function MasterEditPane({
         </div>
       );
     }
-    if (isRadioField(field)) return renderRadio(field, id, disabled);
+    if (isRadioField(field))
+      return (
+        <MasterRadioField
+          field={field}
+          id={id}
+          disabled={disabled}
+          mode={mode}
+          draft={draft}
+          onChange={onChange}
+        />
+      );
     if (isMultiCreateField(field, mode)) {
       // 複数選択して、選んだ値ごとに 1 件ずつ登録する（登録・コピー登録。入力値は区切り文字でつないだ文字列で持つ。Q&A QC-016）
       return (

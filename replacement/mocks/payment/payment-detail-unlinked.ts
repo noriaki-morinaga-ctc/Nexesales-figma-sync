@@ -325,3 +325,8 @@ const EXPENSE_ROWS: ExpenseRow[] = [
 // 独立したデータセットを持てるよう、呼び出しのたびに複製する。
 export const createExpenseRows = (): ExpenseRow[] =>
   EXPENSE_ROWS.map((row) => ({ ...row }));
+
+// 未着の請求書がある支払回（モック。支払データの未着請求書区分）。支払回数のタブと根拠資料のボタンに
+// オレンジの「未着」のバッジを出す回（UI/UX UX-233・UX-261。Figma 支払詳細(追加口請求書有) #7）。
+// 既定で表示する回（1回目）にし、開いてすぐ確かめられるようにする
+export const UNLINKED_UNARRIVED_ROUNDS = ['1'];

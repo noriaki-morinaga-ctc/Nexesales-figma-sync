@@ -467,7 +467,7 @@ export default function UnamortizedProjectBillingList() {
     // 余白を吸収して、固定フッターをウィンドウ底部（＝main の下端）に張り付ける。
     // コンテンツが短い場合でもフッターが底部に固定され、長い場合は sticky で追従する。
     <div className="min-w-300 flex min-h-full flex-col">
-      <div className="px-6 pt-3 pb-3">
+      <div className="px-3 pt-3 pb-3">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="未償却案件請求一覧" />
 

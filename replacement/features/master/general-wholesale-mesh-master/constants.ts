@@ -32,6 +32,7 @@ export const GENERAL_WHOLESALE_MESH_DEF: MasterScreenDef = {
       key: 'meshName',
       label: '一般卸メッシュ名称',
       kind: 'text',
+      headerLabel: '一般卸メッシュ',
       required: true,
       maxLength: 40,
       placeholder: '例：三ツ矢サイダー500mL24本',
@@ -70,7 +71,7 @@ export const GENERAL_WHOLESALE_MESH_DEF: MasterScreenDef = {
       lockOnEdit: true,
       options: CONTAINER_GROUP_CODE_NAME,
       codeLabel: '容器容量Gコード',
-      nameLabel: '容器容量G名称',
+      nameLabel: '容器容量G',
     },
     {
       key: 'retailPrice',

@@ -1,10 +1,11 @@
 // 計画詳細・拡売費計画のコメント（今回入力したコメントと、フッターの操作で履歴に入れたコメント）。
 // フッターの操作（保存・申請・承認・差戻し・取戻し）の確定で recordAction を呼ぶと、今回入力したコメントに
 // 操作名とその後のステータスを付けて履歴に入れる（UI/UX分科会 20261210 追加回 決定8・9、UX-238）。
-// handleActionWithToast は、それに加えて操作の完了のトースト（PLAN_FOOTER_ACTION_TOAST）を出す。
+// runAction は、それに加えて ASD「フッター動線の整理」の表（PLAN_FOOTER_FLOW）のとおりに、確認ダイアログ・
+// 完了のトースト・計画一覧への遷移を行う（UI/UX分科会 第4回 決定7）。
 // 計画の画面はステータスを持たないため、今のステータスは履歴のいちばん新しい行のステータスとする。
 // log は CommentHistoryPane の log に渡す。
-import { toast } from 'sonner';
+import { runFooterOperation } from '@/components/shared/common/footerOperation';
 
 import {
   useCommentLog,
@@ -13,6 +14,7 @@ import {
 import {
   PLAN_FOOTER_ACTION_LABEL,
   PLAN_FOOTER_ACTION_TOAST,
+  PLAN_FOOTER_FLOW,
   planStatusAfterAction,
   type PlanFooterAction,
 } from '@/utils/sales-plan/common/planStatusAfterAction';
@@ -25,6 +27,8 @@ interface UsePlanCommentLogOptions {
   // コメントの入力欄の値と、その更新
   commentInput: string;
   setCommentInput: (value: string) => void;
+  // 申請・承認・差戻しの後に移る一覧（前回の検索条件を保持した計画一覧）
+  onToList?: () => void;
 }
 
 export function usePlanCommentLog({
@@ -32,6 +36,7 @@ export function usePlanCommentLog({
   items,
   commentInput,
   setCommentInput,
+  onToList,
 }: UsePlanCommentLogOptions) {
   const log = useCommentLog({
     items,
@@ -44,9 +49,18 @@ export function usePlanCommentLog({
       PLAN_FOOTER_ACTION_LABEL[action],
       planStatusAfterAction(action, log.currentStatus)
     );
-  const handleActionWithToast = (action: PlanFooterAction) => {
-    recordAction(action);
-    toast.success(PLAN_FOOTER_ACTION_TOAST[action]);
-  };
-  return { log, recordAction, handleActionWithToast };
+  // フッターの操作。確認でキャンセルしたら false（perform も履歴も行わない）
+  const runAction = (action: PlanFooterAction, perform?: () => void) =>
+    runFooterOperation({
+      flow: PLAN_FOOTER_FLOW[action],
+      label: PLAN_FOOTER_ACTION_LABEL[action],
+      subject: '販売計画',
+      toastText: PLAN_FOOTER_ACTION_TOAST[action],
+      perform: () => {
+        perform?.();
+        recordAction(action);
+      },
+      toList: onToList,
+    });
+  return { log, recordAction, runAction };
 }

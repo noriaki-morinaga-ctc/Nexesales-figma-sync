@@ -25,6 +25,7 @@ import { installRowEnterMotion } from './rowEnterMotion';
 import { gridMainMenuItems } from './gridFilterClearMenu';
 import { cellHoverCopyHandlers } from './CellHoverCopy';
 import { recordAutoSizedColumnWidths } from './columnStandardWidth';
+import { GridTooltip } from './GridTooltip';
 import { applyGridColorVariables } from '@/styles/gridStyles';
 
 let isAgGridSetUp = false;
@@ -77,9 +78,12 @@ export function setupAgGrid(): void {
     defaultColGroupDef: { headerStyle: gridHeaderStyle },
     // 数値・テキストフィルタの入力欄に×（クリア）を付ける（年月フィルタと同じ操作。→ grid/gridCommon）
     onFilterOpened: attachFilterInputClearButtons,
-    // 列幅で省略されたときだけツールチップを出す（画面設計標準 4.2 ⑥）。
-    // 計算式をツールチップで見せるグリッドは、画面側で tooltipShowMode="standard" にする
-    tooltipShowMode: 'whenTruncated',
+    // ツールチップは AG Grid では省略の有無で絞らず、共通部品 GridTooltip（tooltipComponent）が出すか決める：
+    // セルの値・見出しの名前は列幅で省略されたときだけ（画面設計標準 4.2 ⑥）、見出しの説明・セルの注記・計算式はいつも出す
+    //（whenTruncated だと見出しの説明や計算式が、省略されていないとき出ないため）。画面で tooltipShowMode を渡さない
+    tooltipShowMode: 'standard',
+    // defaultColDef を渡さない表にも GridTooltip を付ける（渡す表は GRID_DEFAULT_COL_DEF を広げて付ける）
+    defaultColDef: { tooltipComponent: GridTooltip },
     // 列幅の自動調整で測った幅に足す余白（AG Grid の既定は 20px）。0 にして値にぴったり合わせる。
     // 測る幅はセルを複製したもので、セルの左右の余白（テーマの cellHorizontalPadding）を含むため、文字は切れない
     //（→ 02 §7「列状態の永続化」）。画面で渡さない

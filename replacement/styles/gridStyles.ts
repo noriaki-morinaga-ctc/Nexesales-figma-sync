@@ -21,7 +21,9 @@ export const GRID_COLORS = {
   totalRowBorder: '#374151', // 合計行の下の線：濃いグレー（gray-700・2px）
   planValue: '#ffffff', // 計画値：白系
   actualValue: '#f9fafb', // 実績値：ごく薄い灰（gray-50。計画値の白・編集不可の gray-100 と区別）
-  changedBg: '#fefce8', // 入力変更セル背景：薄い黄（yellow-50。枠は付けない＝UX-035）
+  // 入力変更セル背景：薄い黄。枠は付けない（UX-035）。yellow-50（#fefce8）では薄すぎたため、元の yellow-100（#fef9c3）との
+  // 中間の濃さにした（UI/UX分科会 第4回 決定5・UX-269。検討事項一覧の No8 の新案の色）
+  changedBg: '#fefbd6',
   // 下ペインの「選択内容を反映」等で値が入ったセルの背景：薄い水色。
   // 入力変更（薄い黄）と区別し、どのセルに反映されたかをその場で分かるようにする。
   appliedBg: '#e0f2fe',
@@ -55,7 +57,8 @@ export const GRID_COLORS = {
   // 編集不可セル（readonly）より一段濃くして「行の集まりの境目」を示す。文字は太字・濃いグレー（UX-117）。
   sectionRowBg: '#e5e7eb', // gray-200
   sectionRowText: '#374151', // gray-700
-  alertRowBg: '#fecaca', // 警告行（計画差異が大きい等）：赤系
+  // 警告行（計画差異が大きい等）：薄い赤（red-100。行の中の赤字 red-700 とのコントラスト 4.5:1 以上 → 06。entryAlertRowBg と同じ色）
+  alertRowBg: '#fee2e2',
   // 期限超過のセルの背景：薄い赤（grid.css の .cell-overdue。UI/UX UX-028 → 02 §7「期限超過の表示」）
   overdueBg: '#fecaca',
   // 支払詳細(追加口請求書有)の追加口明細で、請求NET＜計画NET（サマリ商品の計画）・計画に無い明細の行（UI/UX UX-149）。
@@ -65,10 +68,9 @@ export const GRID_COLORS = {
   entryAlertRowBg: '#fee2e2', // 行全体：薄い赤（red-100）
   entryAlertCellBorder: '#ef4444', // 強調する列の枠：赤（red-500。薄い赤の背景との差 3:1 以上 → 06）
   localeContractRowBg: '#dcfce7', // 読み取り専用の特例行（ロケ契約料等）：緑系
-  // 分割のまとまり（UI/UX UX-168）：No. 列の左端の帯（親＝濃い青・枝番＝薄い青）と、
-  // 開いている分割の親行の上・最後の枝番行の下の太い線（grid.css の .cell-split-〇〇・.row-split-〇〇）
-  splitParentBand: '#2563eb', // blue-600
-  splitBranchBand: '#93c5fd', // blue-300
+  // 分割のまとまり（UI/UX UX-168）：枝番の「└」の線と、開いている分割の親行の上・最後の枝番行の下の線
+  //（grid.css の .cell-split-〇〇・.row-split-〇〇）。No. 列の左端の帯は付けない（青い帯は拡売費計画引用だけ。UI/UX分科会 第4回 決定6）
+  splitParentBand: '#2563eb', // blue-600（枝番の「└」）
   splitGroupLine: '#60a5fa', // blue-400（主張が強すぎないよう blue-700 から薄くした → Figma 支払詳細(追加口請求書有) #49・UX-224）
   // ヘッダー（列見出し）：薄い青の背景・紺の文字・列の区切りは上下を空けた薄いグレーの線
   // （UI/UX分科会 決定事項21＝宮澤案。GRID_THEME の headerBackgroundColor 等で使う。UX-031）
@@ -88,15 +90,15 @@ export const GRID_COLORS = {
   clickHighlightBg: '#dbeafe', // クリックセル背景：薄い青
   clickHighlightBorder: '#3b82f6', // クリックセル枠：青（実線）
   // 数式ガイド：参照セル（算出元）の強調。緑背景＋緑「実線」枠。
-  // 依存セルとは色と凡例で区別する（線はどちらも実線。UX-246）。
+  // 依存セルとは色相に加え線種（実線/破線）でも区別する（赤緑色覚配慮＝呼び出し側で指定）。
   refHighlightBg: '#bbf7d0', // 参照セル背景：薄い緑
   refHighlightBorder: '#22c55e', // 参照セル枠：緑（実線）
-  // 数式ガイド：依存セル（起点セルの変更で影響を受ける先）の強調。オレンジ背景＋オレンジ「実線」枠（UX-246）。
+  // 数式ガイド：依存セル（起点セルの変更で影響を受ける先）の強調。オレンジ背景＋オレンジ「破線」枠。
   dependentBg: '#fed7aa', // 依存セル背景：薄いオレンジ
-  dependentBorder: '#f97316', // 依存セル枠：オレンジ（実線）
+  dependentBorder: '#f97316', // 依存セル枠：オレンジ（破線）
   // 必須項目が未入力のセルの強調。赤「破線」枠＋赤字（背景は塗らない）。
   // 「未保存の差分（changedBg＝薄い黄の背景だけ・枠なし）」とは用途が異なるため、
-  // 色・線種・背景の有無で分ける。数式ガイドの依存セル（オレンジ実線）とは色・線種・背景の有無で区別する。
+  // 色・線種・背景の有無で分ける。数式ガイドの依存セル（オレンジ破線）とは背景の有無で区別する。
   requiredEmptyBorder: '#b91c1c', // 必須未入力セルの枠・文字：赤（破線。red-700 → 06）
   // 固定上段（単位・税抜き注記行＝pinnedTopRowData）とデータ行の境目に引く罫線。
   // テーマの行罫線（borderColor＝gridLine）より濃くして「ヘッダー相当の行の終わり」を示す。
@@ -341,11 +343,11 @@ export function existingFuncCellStyle(base: CellStyle = {}): CellStyle {
 // ============================================
 // 分割のまとまりの表示（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
 // ============================================
-// 分割の親行（枝番を持つ行）と枝番行（分割先）を、No. 列の左端の帯と「└」の字下げ、
-// 開いているまとまりの上下の太い線で1つに見せる。色・形は grid.css が持つ。
+// 分割の親行（枝番を持つ行）と枝番行（分割先）を、「└」の字下げと開いているまとまりの上下の線で1つに見せる。
+// No. 列の左端の帯は付けない（青い帯は拡売費計画引用の行だけ。UI/UX分科会 第4回 決定6）。色・形は grid.css が持つ。
 export const SPLIT_CELL_CLASS = {
-  parent: 'cell-split-parent', // No. 列：左端に濃い青の帯
-  branch: 'cell-split-branch', // No. 列：左端に薄い青の帯＋先頭に「└」・字下げ
+  parent: 'cell-split-parent', // No. 列：分割の親行（今は見た目の指定なし。まとまりの目印）
+  branch: 'cell-split-branch', // No. 列：先頭に「└」・字下げ
 } as const;
 export const SPLIT_ROW_CLASS = {
   start: 'row-split-start', // 開いている分割の親行：上に太い線
@@ -353,7 +355,7 @@ export const SPLIT_ROW_CLASS = {
 } as const;
 
 /**
- * 分割の No. 列に付ける cellClassRules（帯と「└」）。
+ * 分割の No. 列に付ける cellClassRules（枝番の「└」。左端の帯は付けない → UI/UX分科会 第4回 決定6）。
  * isParent：枝番を持つ親行か、isBranch：枝番行か（どちらも行データで判定する）。
  */
 export function splitNoCellClassRules<T>(

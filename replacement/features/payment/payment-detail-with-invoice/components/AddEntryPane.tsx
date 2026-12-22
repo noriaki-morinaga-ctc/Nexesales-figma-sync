@@ -42,7 +42,7 @@ import {
   ReferenceLine,
 } from '@/features/payment/shared/payment-detail/AddDetailFields';
 
-// 親（画面）から「追加」ボタンで呼ぶハンドル。
+// 親（画面）から「確定」ボタンで呼ぶハンドル。
 export interface AddEntryPaneHandle {
   // 入力値を検証して明細を1件追加し、フォームを初期化する。
   // 追加できたら true を返す（ペインは閉じず、続けて入力できる）。
@@ -50,7 +50,7 @@ export interface AddEntryPaneHandle {
 }
 
 interface AddEntryPaneProps {
-  // 「追加」押下時。追加口一覧へ明細を1件足す。
+  // 「確定」押下時。追加口一覧へ明細を1件足す。
   onAdd: (values: EntryFormValues) => void;
 }
 

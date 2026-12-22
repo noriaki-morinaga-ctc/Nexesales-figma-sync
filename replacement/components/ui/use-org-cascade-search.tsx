@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { findOrgItem } from '@/utils/common/orgHierarchy';
 import type { OrgItem, OrgLevel } from '@/types/organization';
 import {
@@ -17,15 +18,19 @@ import { formatSummaryValues, type SearchSummaryItem } from './search-summary';
 //   <MultiCombobox options={toOrgComboOptions(org.options('office'))}
 //     value={org.values('office')} onChange={(v) => org.change('office', v)} />
 //   クリアは org.reset()。
+//   一覧の前回の検索条件を残すときは、状態を useListSearchField で持って3つ目の引数に渡す：
+//   const orgState = useListSearchField('plan-list', 'org', orgCascadeStateOf(INITIAL_ORG));
+//   const org = useOrgCascadeSearch(CONFIG, INITIAL_ORG, orgState);
 export function useOrgCascadeSearch(
   config: OrgCascadeConfig,
-  initial: Partial<Record<OrgLevel, string[]>> = {}
+  initial: Partial<Record<OrgLevel, string[]>> = {},
+  // 状態を画面の側で持つとき（省略時はこのフックの中で持つ）
+  externalState?: [OrgCascadeState, Dispatch<SetStateAction<OrgCascadeState>>]
 ) {
-  const [state, setState] = useState<OrgCascadeState>({
-    values: initial,
-    autoOnly: [],
-    autoSelected: [],
-  });
+  const internalState = useState<OrgCascadeState>(() =>
+    orgCascadeStateOf(initial)
+  );
+  const [state, setState] = externalState ?? internalState;
 
   const values = (level: OrgLevel) => state.values[level] ?? [];
 
@@ -42,7 +47,7 @@ export function useOrgCascadeSearch(
 
   // 選択値を入れ直す（クリア等。自動追加の状態も解除する）
   const reset = (next: Partial<Record<OrgLevel, string[]>> = {}) =>
-    setState({ values: next, autoOnly: [], autoSelected: [] });
+    setState(orgCascadeStateOf(next));
 
   // 検索条件カードを折り畳んだときの要約の項目（組織項目を上位から順に。→ ui/search-summary.ts）。
   // 表示名は toOrgComboOptions と同じ形式にする。
@@ -63,6 +68,13 @@ export function useOrgCascadeSearch(
     }));
 
   return { values, options, change, reset, summaryItems };
+}
+
+// 選択値から連動の状態を作る（自動で追加・選択した項目はない状態）
+export function orgCascadeStateOf(
+  values: Partial<Record<OrgLevel, string[]>> = {}
+): OrgCascadeState {
+  return { values, autoOnly: [], autoSelected: [] };
 }
 
 // 組織の項目を MultiCombobox の選択肢にする。

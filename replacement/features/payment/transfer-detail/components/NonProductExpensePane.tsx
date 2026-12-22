@@ -33,7 +33,7 @@ import {
   useChangedCells,
   useGridColumnState,
   useRevealNewRows,
-  viewportGridHeight,
+  useDetailGridHeight,
   GRID_NUMBER_TEXT_FILTER,
   GRID_NUMBER_FILTER,
   GRID_EMPTY_TEXT,
@@ -46,7 +46,8 @@ import {
   splitGroupRowClassRules,
   redrawSplitRows,
   codeNameColumns,
-  autoSizeOpenedGroupColumns,
+  handleAutoSizeOpenedGroupColumns,
+  formulaTooltipProps,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
@@ -98,6 +99,7 @@ import type { TransferDetailBasicInfoValues } from './TransferInfo';
 
 import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
+import { RowCountPopover } from '@/components/shared/common/RowCountPopover';
 
 // 拡売費明細データ（Excel「拡売費」表）
 export interface ExpenseRow {
@@ -238,7 +240,18 @@ const RowMenuCellRenderer = (props: ICellRendererParams) => {
           label: '振替処理',
           icon: ArrowLeftRight,
           tone: 'blue',
-          onClick: () => onTransfer?.(props.data),
+          onClick: () => onTransfer?.(props.data, 1),
+          // 押すと「振替先の行数」の小さい窓を出し、入れた数だけ振替先の行を足す（UI/UX分科会 第4回 決定2。UX-273）。
+          // コピーは1行ずつのまま
+          popover: (close) => (
+            <RowCountPopover
+              label="振替先の行数"
+              onSubmit={(count) => {
+                close();
+                onTransfer?.(props.data, count);
+              }}
+            />
+          ),
           disabled: isTransferDisabled,
         },
         // コピー：押下で当該枝番行を複製する（枝番行のみ活性）。
@@ -900,10 +913,6 @@ const applyExpenseFormulas = (api: any): ExpenseSummary => {
   return { grandPay, transferPay };
 };
 
-// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・カードの下の余白）。
-// カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（UX-203。実測で決めた値）。
-const TRANSFER_GRID_OFFSET_REM = 17.75;
-
 export const NonProductExpensePane = forwardRef<
   NonProductExpensePaneHandle,
   NonProductExpensePaneProps
@@ -921,6 +930,11 @@ export const NonProductExpensePane = forwardRef<
 
   // 明細行（振替処理での枝番行追加・検印済み明細の移動で増減するため state で保持）。
   const [rows, setRows] = useState<ExpenseRow[]>(EXPENSE_ROWS);
+  // 表の高さ（画面のいちばん下の表）。行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+  //（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const gridHeight = useDetailGridHeight({
+    rowCount: rows.length,
+  });
   // 列定義（useMemo で固定）の valueGetter から最新の行一覧を参照するための ref。
   // 枝番行が親行（振替元行）の値を表示するために使う。
   const rowsRef = useRef<ExpenseRow[]>(rows);
@@ -1810,7 +1824,7 @@ export const NonProductExpensePane = forwardRef<
         field: 'lineNo',
         width: 56,
         cellClass: 'cell-left',
-        // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
+        // 分割のまとまり：左端の帯は付けず（分割した行は字下げと上下の線で分かる。UI/UX分科会 第4回 決定6）、枝番の「└」の字下げ（UX-168）
         cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
         cellStyle: groupStyle,
       },
@@ -1911,15 +1925,15 @@ export const NonProductExpensePane = forwardRef<
       // 合計行・グループ行の文字列が数値型と推論されるのを防ぐ
       cellDataType: false,
       // 計算式セルは計算式テキストを、それ以外は従来どおりセル値をツールチップ表示する。
-      tooltipValueGetter: (params) => {
+      // 計算式は濃いグレー地・白文字（UI/UX分科会 第4回 決定23）
+      ...formulaTooltipProps((params) => {
         // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
         const field = (params.colDef as ColDef).field;
         const row = params.data as ExpenseRow | undefined;
-        if (field && row && isFormulaCell(field, row)) {
-          return FORMULA_DEFS[field].tooltip(row);
-        }
-        return params.value ?? '';
-      },
+        return field && row && isFormulaCell(field, row)
+          ? FORMULA_DEFS[field].tooltip(row)
+          : null;
+      }),
       // マウスオーバー中の計算式セルの参照元セル（`field::rowId`）に枠線を付ける。
       // 共通の変更ハイライト（ag-cell-changed）は画面独自ルールで消えないようマージする。
       cellClassRules: {
@@ -1938,21 +1952,21 @@ export const NonProductExpensePane = forwardRef<
   // 操作列「振替処理」押下：押下した親行（振替元行）に枝番行（振替先行）を1行追加する。
   // No. は「親No.-枝番」（既存の枝番行の最大枝番＋1）で採番し、当該親行の枝番行の直後へ挿入する。
   // 追加行の初期値の決め方（固定する側で変わる）は buildBranchRow に集約している。
-  const handleAddTransferBranch = (data: ExpenseRow) => {
+  // count：まとめて足す振替先の行数（振替処理の行数の窓 → UI/UX分科会 第4回 決定2。UX-273）
+  const handleAddTransferBranch = (data: ExpenseRow, count = 1) => {
     const parentKey = String(data.lineNo);
     setRows((prev) => {
       const idx = prev.findIndex((r) => r === data);
       if (idx < 0) return prev;
-      const newRow = buildBranchRow(
-        data,
-        basicInfoRef.current,
-        nextBranchNo(prev, parentKey)
+      const firstBranchNo = nextBranchNo(prev, parentKey);
+      const newRows = Array.from({ length: count }, (_, i) =>
+        buildBranchRow(data, basicInfoRef.current, firstBranchNo + i)
       );
       // 追加した行を強調対象にする（行が反映された後にフラッシュされる）。
-      reveal.markRows([newRow]);
+      reveal.markRows(newRows);
       // 当該親行の既存の枝番行の直後へ挿入する。
       const next = [...prev];
-      next.splice(branchInsertAt(prev, idx, parentKey), 0, newRow);
+      next.splice(branchInsertAt(prev, idx, parentKey), 0, ...newRows);
       return next;
     });
     // 追加した枝番行がすぐ確認できるよう、当該親行の折りたたみを開く。
@@ -1984,7 +1998,8 @@ export const NonProductExpensePane = forwardRef<
     // 変更ハイライト（黄）の判定。共通の cellClassRules が参照する（→ 02 §7.2）。
     isCellChanged,
     // 操作列「振替処理」押下：当該親行に枝番行（振替先行）を1行追加する。
-    onTransfer: (data: ExpenseRow) => handleAddTransferBranch(data),
+    onTransfer: (data: ExpenseRow, count?: number) =>
+      handleAddTransferBranch(data, count),
     // 操作列「コピー」押下：当該枝番行（振替先行）を複製する。
     onCopyRow: (data: ExpenseRow) => handleCopyBranchRow(data),
     // 枝番行の折りたたみ（親行の左端のボタン・ヘッダーの一括開閉）。
@@ -2017,6 +2032,13 @@ export const NonProductExpensePane = forwardRef<
         )
       );
       onMoveRowToReference?.(data);
+      // 確認は出さず、トーストで知らせる（UI/UX分科会 第4回 決定16・02 §5）。
+      // 枝番付きの行は「削除」、枝番なしの行は「振替元へ戻す」の操作のため、文を分ける
+      toast.success(
+        data.costSplit === '分割先'
+          ? '明細を削除しました。'
+          : '明細を振替元へ戻しました。'
+      );
     },
   };
 
@@ -2072,17 +2094,9 @@ export const NonProductExpensePane = forwardRef<
           </div>
         </div>
 
-        {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。
-            下ペインを開いている間はペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない */}
-        <div
-          className="expense-grid"
-          style={{
-            height: viewportGridHeight(TRANSFER_GRID_OFFSET_REM),
-            minHeight: '25rem',
-            width: '100%',
-          }}
-        >
+        {/* 画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+            （→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22） */}
+        <div className="expense-grid w-full" {...gridHeight.containerProps}>
           {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。 */}
           <style>{`
           /* 計算式セルにホバー中、計算に使われる参照元セルの枠線ハイライト */
@@ -2093,13 +2107,14 @@ export const NonProductExpensePane = forwardRef<
           <AgGridReact
             rowData={rows}
             getRowId={getExpenseRowId}
+            onGridSizeChanged={gridHeight.gridProps.onGridSizeChanged}
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
-            // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-            tooltipShowMode="standard"
             getContextMenuItems={gridFilterContextMenuItems}
             onCellValueChanged={handleCellValueChanged}
             onModelUpdated={(p) => {
+              // 行の数に合わせて表の高さを測り直す（useDetailGridHeight）
+              gridHeight.gridProps.onModelUpdated(p);
               // セル編集中は再集計しない。applyExpenseFormulas 内の
               // refreshCells({ force: true }) が編集中セルのエディタを破棄し、
               // 「ダブルクリックで一瞬だけ編集モードに入りすぐ解除される」事象を招くため。
@@ -2123,7 +2138,7 @@ export const NonProductExpensePane = forwardRef<
             // 列幅・並び順・ソートの永続化（→ 02 §7）。保存済みの状態が無い初回は列の幅を値に合わせる
             {...gridColumnStateProps}
             // 経費項目の列グループを開いたら、出てきた列の幅も値に合わせる（→ 02 §7・UX-242）
-            onColumnGroupOpened={autoSizeOpenedGroupColumns}
+            onColumnGroupOpened={handleAutoSizeOpenedGroupColumns}
             onRowDataUpdated={(e) => {
               // 枝番の増減で変わる分割のまとまりの線を付け直す（UX-168）。光らせより先に描き直す
               redrawSplitRows<ExpenseRow>(

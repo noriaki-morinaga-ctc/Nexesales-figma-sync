@@ -18,7 +18,7 @@ const STATUS_BADGE_CONFIG: Record<
     icon: <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />,
   },
   COMPLETED: {
-    className: 'bg-green-100 text-green-700 border-green-300',
+    className: 'bg-green-100 text-green-800 border-green-300',
     icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
   },
   ERROR: {

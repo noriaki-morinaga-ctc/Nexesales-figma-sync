@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import type React from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import { optionLabelOf } from '@/utils/common/optionLabel';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
@@ -18,13 +20,13 @@ import { EvidenceButton } from '@/features/payment/shared/payment-detail/Evidenc
 interface PaymentDetailPaneProps {
   // ヘッダの「根拠資料」ボタン押下時のハンドラ（拡売費ヘッダから移動）
   onStoreEvidence?: () => void;
+  // 表示している支払回に未着の請求書があるか（支払データの未着請求書区分）。
+  // 有のとき根拠資料のボタンに「未着」のバッジを出す（UI/UX UX-227・UX-261）
+  hasUnarrivedInvoice?: boolean;
   // ＋支払回数追加で作成した支払回数を表示しているか。
   // true のときは真っさらな入力画面とする（→ 20260804_第26回 決定事項23）。
   isNewRound?: boolean;
 }
-
-// 未着請求書の有無（モック）。支払データの未着請求書区分。有のとき根拠資料のボタンに「未着」のバッジを出す。
-const HAS_UNARRIVED_INVOICE = false;
 
 // 申請時に確定する組織・申請者・申請日（モック）。基本情報エリアから支払情報エリアへ移動
 // （支払回ごとの情報のため。支払詳細(追加口請求書有)と同じ持ち方）。
@@ -49,6 +51,7 @@ const PAYMENT_DESTINATION_OPTIONS = [
 export function PaymentDetailPane({
   onStoreEvidence,
   isNewRound = false,
+  hasUnarrivedInvoice = false,
 }: PaymentDetailPaneProps) {
   // 折り畳み状態（既定は展開）
   const [isPaymentDetailOpen, setIsPaymentDetailOpen] = useState(true);
@@ -81,11 +84,27 @@ export function PaymentDetailPane({
       onOpenChange={setIsPaymentDetailOpen}
       headerActions={
         <>
+          {/* 閉じている間は、根拠資料のボタンの左に主な項目（支払先・計上年月）を出す
+              （UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3） */}
+          {!isPaymentDetailOpen && (
+            <BasicInfoCollapsedSummary
+              items={[
+                {
+                  label: '支払先',
+                  value: optionLabelOf(
+                    PAYMENT_DESTINATION_OPTIONS,
+                    paymentDestination
+                  ),
+                },
+                { label: '計上年月', value: postingMonth },
+              ]}
+            />
+          )}
           {/* 根拠資料のボタン。未着の請求書があるときだけ中に「未着」のバッジを出す
               （「未着請求書有／無」の別の表示は置かない。Figma 支払詳細(追加口請求書有) #103・UI/UX UX-227） */}
           <EvidenceButton
             onClick={onStoreEvidence}
-            hasUnarrivedInvoice={HAS_UNARRIVED_INVOICE}
+            hasUnarrivedInvoice={hasUnarrivedInvoice}
           />
         </>
       }

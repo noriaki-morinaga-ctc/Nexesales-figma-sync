@@ -14,7 +14,6 @@ import {
   ColGroupDef,
   FilterChangedEvent,
   GridApi,
-  ITooltipParams,
   RowClassParams,
   SelectionColumnDef,
 } from 'ag-grid-community';
@@ -22,7 +21,7 @@ import {
 import { toast } from 'sonner';
 
 import {
-  viewportGridHeight,
+  useDetailGridHeight,
   GRID_COLORS,
   totalCellStyle,
   GRID_DEFAULT_COL_DEF,
@@ -780,14 +779,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     // グリッドへ渡す defaultColDef（menuTabs・ハイライト/ギフト結合の cellClassRules を合成）。
     // 参照を安定させ、セル値編集による再レンダーで列定義が作り直されないようにする。
     // （defaultColDef の参照が変わると AG Grid が列を再読込し Undo/Redo 履歴をクリアするため → 02 §7.1）
-    const formulaTooltip = formulaHL.tooltipValueGetter;
     const gridDefaultColDef = useMemo<ColDef>(
       () => ({
         ...defaultColDef,
         menuTabs: ['generalMenuTab', 'columnsMenuTab'],
         // 計算式セルは計算式テキスト、それ以外は従来どおりセル値を表示する。
-        tooltipValueGetter: (params: ITooltipParams<ProductData>) =>
-          formulaTooltip(params),
+        // 計算式のセルのツールチップだけ濃いグレー地・白文字（GridTooltip。UI/UX分科会 第4回 決定23）
+        ...formulaHL.tooltipProps,
         // 算出元セルの枠線ハイライト（計算式セルのクリック中のみ付与）
         cellClassRules: {
           // 共通の既定列設定のルール（値が無いセルの「-」をグレー等）を引き継ぐ
@@ -802,7 +800,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             p.colDef.colId !== 'actions',
         },
       }),
-      [defaultColDef, formulaHL.cellClassRules, formulaTooltip]
+      [defaultColDef, formulaHL]
     );
 
     // ヘッダー tooltip 付与済みの列定義。参照を安定させ Undo 履歴クリアを防ぐ（同上）。
@@ -842,6 +840,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // タブフィルターを適用したデータを生成
     // （商品区分を変更して保留中の行は、別タブへ切り替えるまで表示中のタブに残す）
+    // 表の高さ（画面のいちばん下の表。拡売費計画とはタブで切り替える）。行の数に合わせ、タブの中で行の多い
+    // 「全て」の行の数に合わせる（タブを切り替えても高さを変えない）。上限は列名の行から横スクロールバーまでが
+    // 画面に収まる高さ（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+    const gridHeight = useDetailGridHeight({
+      rowCount: allData.filter(isRowInActiveTab).length,
+      atLeastRows: allData.length,
+    });
     const rowData = useMemo(() => {
       const byTab = allData.filter(isRowInActiveTab);
       // 明細追加・コピーで採番した行（_addedSeq あり）を、商品区分によらず並べ直す。
@@ -982,15 +987,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             />
           </div>
 
-          {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-            減算値 20rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
-            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
-          <div
-            ref={gridContainerRef}
-            className="sales-detail-grid"
-            style={{ height: viewportGridHeight(20), minHeight: '25rem' }}
-          >
-            <style>{`
+          {/* AG Grid Table。画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが
+            画面に収まる高さ（→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22）。 */}
+          <div ref={gridContainerRef} className="sales-detail-grid">
+            <div className="w-full" {...gridHeight.containerProps}>
+              <style>{`
                     /* （見出しの背景色・文字色は共通テーマ GRID_THEME に委ねる → 02 §7「ヘッダーの配色」・UI/UX UX-031） */
                     .sales-detail-grid .ag-cell {
                       transition: background-color 0.2s ease;
@@ -1018,69 +1019,69 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                     /* 追加の行をドラッグ中、突合できる計画行に破線の枠を出す（補足8-7） */
                     ${ediMatching.dragHighlightCss}
                   `}</style>
-            <AgGridReact
-              rowData={rowData}
-              columnDefs={gridColumnDefs}
-              // ギフトの3行1セルをセル結合（rowSpan）するために必須
-              suppressRowTransform={true}
-              defaultColDef={gridDefaultColDef}
-              getContextMenuItems={gridFilterContextMenuItems}
-              statusBar={GRID_STATUS_BAR}
-              pinnedTopRowData={[totals]}
-              onFilterChanged={handleFilterChanged}
-              // 追加・コピーした行へ移って強調する（共通フック useRevealNewRows）
-              onRowDataUpdated={reveal.onRowDataUpdated}
-              getRowStyle={getRowStyle}
-              onCellMouseOver={formulaHL.onCellMouseOver}
-              onCellMouseOut={formulaHL.onCellMouseOut}
-              // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-              tooltipShowMode="standard"
-              tooltipShowDelay={300}
-              tooltipHideDelay={5000}
-              onCellValueChanged={(params: any) => {
-                // いずれかのセルが編集されたら未保存状態にする
-                hasUnsavedRef.current = true;
-                // 編集済みセルを記録（元値に戻したら解除）し、当該セルを再描画して
-                // 薄い黄（changedCellStyle）を反映する（共通フック → 02 §7.2）
-                trackCellChange(params);
-                // 計画納価を変えたら、EDI反映の色（計画納価が空欄なら赤・入れば反映済みの緑）も描き直す（補足8-7）
-                const colId = params.column.getColId();
-                params.api.refreshCells({
-                  rowNodes: [params.node],
-                  columns:
-                    colId === 'planPrice' ? [colId, 'ediPrice'] : [colId],
-                  force: true,
-                });
-              }}
-              getRowId={getRowIdCallback}
-              ensureDomOrder={true}
-              // 実販EDIの突合（補足8-7）：追加の行があるときだけ行選択（計画行1行＋追加の行1行）を出し、
-              // 追加の行を計画行へドラッグして突合する（公式の行選択・行のドラッグ。行は動かさない）。
-              rowSelection={ediMatching.rowSelection}
-              selectionColumnDef={EDI_SELECTION_COLUMN_DEF}
-              onSelectionChanged={ediMatching.handleSelectionChanged}
-              onRowDragEnter={ediMatching.handleRowDragEnter}
-              onRowDragEnd={ediMatching.handleRowDragEnd}
-              onRowDragCancel={ediMatching.handleRowDragCancel}
-              getRowClass={ediMatching.getRowClass}
-              // 閾値の内訳行を計画行の下にぶら下げる（公式の treeData。開閉はサマリ商品のセル → 補足8-6）
-              {...EDI_BREAKDOWN_TREE_PROPS}
-              context={{
-                onAddRow: handleAddRow,
-                onDeleteRow: handleDeleteClick,
-                onCopyRow: handleCopyRow,
-                onCopyForPane: handleCopyClick,
-                updateRegularProduct: handleUpdateRegularProduct,
-                updateNewProduct: handleUpdateNewProduct,
-                updatePromotionProduct: handleUpdatePromotionProduct,
-                updateGiftProduct: handleUpdateGiftProduct,
-                changeProductCategory: handleChangeProductCategory,
-                getCostAxis,
-                ...ediMatching.gridContext,
-              }}
-              {...GRID_BASE_PROPS}
-              {...gridColumnState}
-            />
+              <AgGridReact
+                rowData={rowData}
+                {...gridHeight.gridProps}
+                columnDefs={gridColumnDefs}
+                // ギフトの3行1セルをセル結合（rowSpan）するために必須
+                suppressRowTransform={true}
+                defaultColDef={gridDefaultColDef}
+                getContextMenuItems={gridFilterContextMenuItems}
+                statusBar={GRID_STATUS_BAR}
+                pinnedTopRowData={[totals]}
+                onFilterChanged={handleFilterChanged}
+                // 追加・コピーした行へ移って強調する（共通フック useRevealNewRows）
+                onRowDataUpdated={reveal.onRowDataUpdated}
+                getRowStyle={getRowStyle}
+                onCellMouseOver={formulaHL.onCellMouseOver}
+                onCellMouseOut={formulaHL.onCellMouseOut}
+                tooltipShowDelay={300}
+                tooltipHideDelay={5000}
+                onCellValueChanged={(params: any) => {
+                  // いずれかのセルが編集されたら未保存状態にする
+                  hasUnsavedRef.current = true;
+                  // 編集済みセルを記録（元値に戻したら解除）し、当該セルを再描画して
+                  // 薄い黄（changedCellStyle）を反映する（共通フック → 02 §7.2）
+                  trackCellChange(params);
+                  // 計画納価を変えたら、EDI反映の色（計画納価が空欄なら赤・入れば反映済みの緑）も描き直す（補足8-7）
+                  const colId = params.column.getColId();
+                  params.api.refreshCells({
+                    rowNodes: [params.node],
+                    columns:
+                      colId === 'planPrice' ? [colId, 'ediPrice'] : [colId],
+                    force: true,
+                  });
+                }}
+                getRowId={getRowIdCallback}
+                ensureDomOrder={true}
+                // 実販EDIの突合（補足8-7）：追加の行があるときだけ行選択（計画行1行＋追加の行1行）を出し、
+                // 追加の行を計画行へドラッグして突合する（公式の行選択・行のドラッグ。行は動かさない）。
+                rowSelection={ediMatching.rowSelection}
+                selectionColumnDef={EDI_SELECTION_COLUMN_DEF}
+                onSelectionChanged={ediMatching.handleSelectionChanged}
+                onRowDragEnter={ediMatching.handleRowDragEnter}
+                onRowDragEnd={ediMatching.handleRowDragEnd}
+                onRowDragCancel={ediMatching.handleRowDragCancel}
+                getRowClass={ediMatching.getRowClass}
+                // 閾値の内訳行を計画行の下にぶら下げる（公式の treeData。開閉はサマリ商品のセル → 補足8-6）
+                {...EDI_BREAKDOWN_TREE_PROPS}
+                context={{
+                  onAddRow: handleAddRow,
+                  onDeleteRow: handleDeleteClick,
+                  onCopyRow: handleCopyRow,
+                  onCopyForPane: handleCopyClick,
+                  updateRegularProduct: handleUpdateRegularProduct,
+                  updateNewProduct: handleUpdateNewProduct,
+                  updatePromotionProduct: handleUpdatePromotionProduct,
+                  updateGiftProduct: handleUpdateGiftProduct,
+                  changeProductCategory: handleChangeProductCategory,
+                  getCostAxis,
+                  ...ediMatching.gridContext,
+                }}
+                {...GRID_BASE_PROPS}
+                {...gridColumnState}
+              />
+            </div>
           </div>
         </div>
 

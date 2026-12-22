@@ -13,7 +13,16 @@ import {
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
-import { SingleCombobox } from '@/components/ui/single-combobox';
+import {
+  SingleCombobox,
+  type SingleComboboxOption,
+} from '@/components/ui/single-combobox';
+import { optionLabelOf } from '@/utils/common/optionLabel';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import {
@@ -37,7 +46,16 @@ import { SplitTransferMarks } from '@/features/payment/shared/payment-detail/Pay
 
 interface SearchPaneProps {
   onImport: () => void;
+  // 表示している支払回のステータス（支払無しの回は「支払無し」）。閉じたときの見出しの要約に出す
+  status: string;
 }
+
+// 選んでいる値の表示名（入力欄に出ている名前と同じ）。ダミー固定の項目はダミーの表示、未選択は空
+const storeLabelOf = (
+  isInputAvailable: boolean,
+  options: SingleComboboxOption[],
+  value: string
+) => (isInputAvailable ? optionLabelOf(options, value) : DUMMY_STORE_LABEL);
 
 // 対象年月（請求を起点に決まるため参照専用）。
 // 拡売費計画選択ペインの対象年月の初期値としても参照するため export する。
@@ -72,7 +90,7 @@ function DummyStoreValue() {
 
 // 画面単体のエクスポートは不要のため持たない（レビュー指摘 2026/7/22）。
 // props は親が保持する計画書インポート用のみで、本コンポーネントでは使用しない。
-export function SearchPane(_props: SearchPaneProps) {
+export function SearchPane({ status }: SearchPaneProps) {
   const [isOpen, setIsOpen] = useState(true);
 
   // 作成単位パターン（②③④）。初期表示は④（末端組織のみに紐づく）。
@@ -130,7 +148,52 @@ export function SearchPane(_props: SearchPaneProps) {
   };
 
   return (
-    <CollapsibleCard title="基本情報" open={isOpen} onOpenChange={setIsOpen}>
+    <CollapsibleCard
+      title="基本情報"
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      // 閉じている間は、見出しの行に主な項目（対象年月・ステータス・販売店・三次店・一次店）を出す。
+      // ステータスは支払回ごとの項目のため、表示している回のもの（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+      headerActions={
+        !isOpen && (
+          <BasicInfoCollapsedSummary
+            items={[
+              { label: '対象年月', value: TARGET_MONTH },
+              {
+                label: 'ステータス',
+                value: (
+                  <StatusLabel status={status} config={PAYMENT_STATUS_ICONS} />
+                ),
+              },
+              {
+                label: '販売店',
+                value: storeLabelOf(
+                  available.dealer,
+                  DEALER_OPTIONS_DUMMY,
+                  dealer
+                ),
+              },
+              {
+                label: '三次店',
+                value: storeLabelOf(
+                  available.thirdStore,
+                  THIRD_STORE_OPTIONS_DUMMY,
+                  thirdStore
+                ),
+              },
+              {
+                label: '一次店',
+                value: storeLabelOf(
+                  available.firstStore,
+                  FIRST_STORE_OPTIONS_DUMMY,
+                  firstStore
+                ),
+              },
+            ]}
+          />
+        )
+      }
+    >
       <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目: 作成単位パターン（②③④のラジオ）を最上部に配置。
               選んだパターンにより、どの商流販売店項目がダミーコードになるかが決まる。 */}

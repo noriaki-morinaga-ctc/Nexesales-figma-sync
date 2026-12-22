@@ -44,7 +44,7 @@ export const NEW_PRODUCT_UNIT_PRICE_DEF: MasterScreenDef = {
         { code: '00004563', name: '三ツ矢アップル１．５Ｌ' },
       ],
       codeLabel: '販売アイテム内部コード',
-      nameLabel: '商品名',
+      nameLabel: '販売アイテム',
     },
     {
       key: 'channel',
@@ -127,7 +127,7 @@ export const NEW_PRODUCT_UNIT_PRICE_DEF: MasterScreenDef = {
       kind: 'combo',
       options: COMPANY_CODE_NAME,
       codeLabel: '共通会社コード',
-      nameLabel: '共通会社名',
+      nameLabel: '共通会社',
       fixedValue: '0093',
     },
   ],

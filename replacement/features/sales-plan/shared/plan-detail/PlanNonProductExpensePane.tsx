@@ -17,7 +17,7 @@ import {
 import { Plus, Copy } from 'lucide-react';
 
 import {
-  viewportGridHeight,
+  useDetailGridHeight,
   GRID_COLORS,
   totalCellStyle,
   GRID_DEFAULT_COL_DEF,
@@ -270,6 +270,9 @@ export const PlanNonProductExpensePane = forwardRef<
   // サンプルデータ (10件)
   const [expenseRows, setExpenseRows] =
     useState<NonProductExpenseData[]>(initialRows);
+  // 表の高さ（画面のいちばん下の表）。行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+  //（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const gridHeight = useDetailGridHeight({ rowCount: expenseRows.length });
   // 拡売費行が変わるたびに親へ通知する（集計値をグリッドの現在値へ追従させる）
   useEffect(() => {
     onRowsChange?.(expenseRows);
@@ -1087,14 +1090,10 @@ export const PlanNonProductExpensePane = forwardRef<
         </div>
       </div>
 
-      {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-          expense-plan-grid: コピー元ペイン展開時にこのグリッド見出しを画面上部へスクロールする目印
-          減算値 16rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
-            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
-      <div
-        className="expense-plan-grid"
-        style={{ height: viewportGridHeight(16), minHeight: '25rem' }}
-      >
+      {/* AG Grid Table。画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+          （→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22）。
+          expense-plan-grid: コピー元ペイン展開時にこのグリッド見出しを画面上部へスクロールする目印 */}
+      <div className="expense-plan-grid w-full" {...gridHeight.containerProps}>
         <style>{`
           .ag-theme-quartz .ag-cell[style*="background-color: rgb(255, 255, 255)"] {
             cursor: pointer;
@@ -1106,6 +1105,7 @@ export const PlanNonProductExpensePane = forwardRef<
         `}</style>
         <AgGridReact
           rowData={expenseRows}
+          {...gridHeight.gridProps}
           pinnedTopRowData={pinnedTopRows}
           columnDefs={gridColumnDefs}
           defaultColDef={defaultColDef}

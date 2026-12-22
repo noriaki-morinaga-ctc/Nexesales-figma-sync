@@ -25,12 +25,7 @@ import {
   type SingleComboboxOption,
 } from '@/components/ui/single-combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
-import {
-  useOrgCascadeSearch,
-  toOrgComboOptions,
-} from '@/components/ui/use-org-cascade-search';
-import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
-import type { OrgLevel } from '@/types/organization';
+import { toOrgComboOptions } from '@/components/ui/use-org-cascade-search';
 import {
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
@@ -68,52 +63,7 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { SearchCardTitle } from '@/components/ui/search-card-title';
-
-// 検索条件の初期値（クリアボタンで戻す値）
-const INITIAL_ACCRUAL_DATE_START = '2026/01/01';
-const INITIAL_ACCRUAL_DATE_END = '2026/12/31';
-const INITIAL_AMORT_PERIOD_START = '2026/01/01';
-const INITIAL_AMORT_PERIOD_END = '2027/12/31';
-// 選択項目の未選択（''）＝条件なし（「指定なし」）。「全て」の選択肢は持たない（→ 02 §9）
-const INITIAL_CONTRACT_STATUS = '';
-const INITIAL_STATUS = '';
-// 事業場・部署・営業担当者（ログインユーザーの所属・本人）
-const INITIAL_ORG: Partial<Record<OrgLevel, string[]>> = {
-  office: ['hokkaido'],
-  department: ['hokkaido-sales-1'],
-  salesRep: ['yamada-taro'],
-};
-// 申請事業場・申請部署・申請者（申請時に確定する組織情報。選択肢は事業場等と共用）
-const INITIAL_APPLICANT_ORG: Partial<Record<OrgLevel, string[]>> = {
-  office: ['hokkaido'],
-  department: ['hokkaido-sales-1'],
-  salesRep: ['yamada-taro'],
-};
-// 販売店・三次店・一次店も契約状況・解約ステータスと同じく未選択（「指定なし」）を初期値にする。
-const INITIAL_RETAILER = '';
-const INITIAL_TERTIARY_STORE = '';
-const INITIAL_PRIMARY_STORE = '';
-// 摘要1（社内用）はキーワード入力のため空文字が初期値。
-const INITIAL_NOTE1 = '';
-
-// 事業場・部署・営業担当者／申請事業場・申請部署・申請者は複数選択で、
-// それぞれの組で上位・下位の選択肢を連動させる（→ utils/common/orgCascade.ts。末端組織は持たない）。
-// 選択肢は組織階層マスタ（constants/orgHierarchy.ts）から作り、
-// 候補は2行表示（上段＝名称／下段＝コード）で名称・コードのどちらでも検索できる（→ 02 §9「選択肢の形」）。
-const ORG_CASCADE_CONFIG: OrgCascadeConfig = {
-  levels: ['office', 'department', 'salesRep'],
-  labels: { office: '事業場', department: '部署', salesRep: '営業担当者' },
-  units: { salesRep: '名' },
-};
-const APPLICANT_ORG_CASCADE_CONFIG: OrgCascadeConfig = {
-  levels: ['office', 'department', 'salesRep'],
-  labels: {
-    office: '申請事業場',
-    department: '申請部署',
-    salesRep: '申請者',
-  },
-  units: { salesRep: '名' },
-};
+import { useAmortizationListSearch } from './useAmortizationListSearch';
 
 // 販売店・三次店・一次店の選択肢（事業場等と同じく「名称＋コード」の2行表示・両行検索）。
 // 名称は一覧の各列に表示する値と同じものを使う（サンプルデータの生成でも共用する）。
@@ -639,33 +589,32 @@ export default function LocationContractAmortizationList() {
     'locationContractAmortizationList.columnState.v20'
   );
 
-  // 検索条件の状態管理
-  const [accrualDateStart, setAccrualDateStart] = useState(
-    INITIAL_ACCRUAL_DATE_START
-  );
-  const [accrualDateEnd, setAccrualDateEnd] = useState(
-    INITIAL_ACCRUAL_DATE_END
-  );
-  // 償却期間（開始年月日 ～ 終了年月日）
-  const [amortPeriodStart, setAmortPeriodStart] = useState(
-    INITIAL_AMORT_PERIOD_START
-  );
-  const [amortPeriodEnd, setAmortPeriodEnd] = useState(
-    INITIAL_AMORT_PERIOD_END
-  );
-  const [contractStatus, setContractStatus] = useState(INITIAL_CONTRACT_STATUS);
-  const [status, setStatus] = useState(INITIAL_STATUS);
-  // 組織項目（事業場→部署→営業担当者／申請事業場→申請部署→申請者）は複数選択・連動フィルタリング
-  // （未選択＝条件なし）。※現状は一覧の絞り込みには使わない（UIのみ）
-  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, INITIAL_ORG);
-  const applicantOrg = useOrgCascadeSearch(
-    APPLICANT_ORG_CASCADE_CONFIG,
-    INITIAL_APPLICANT_ORG
-  );
-  const [retailer, setRetailer] = useState(INITIAL_RETAILER);
-  const [tertiaryStore, setTertiaryStore] = useState(INITIAL_TERTIARY_STORE);
-  const [primaryStore, setPrimaryStore] = useState(INITIAL_PRIMARY_STORE);
-  const [note1, setNote1] = useState(INITIAL_NOTE1);
+  // 検索条件（初期値・組織の連動・クリア。詳細画面から戻ったときは前回の条件で開く → useAmortizationListSearch）
+  const {
+    accrualDateStart,
+    setAccrualDateStart,
+    accrualDateEnd,
+    setAccrualDateEnd,
+    amortPeriodStart,
+    setAmortPeriodStart,
+    amortPeriodEnd,
+    setAmortPeriodEnd,
+    contractStatus,
+    setContractStatus,
+    status,
+    setStatus,
+    retailer,
+    setRetailer,
+    tertiaryStore,
+    setTertiaryStore,
+    primaryStore,
+    setPrimaryStore,
+    note1,
+    setNote1,
+    org,
+    applicantOrg,
+    handleClear,
+  } = useAmortizationListSearch();
 
   // サンプルデータ（仮データ・後ほど正式データを指定予定）
   const generateSampleData = (): AmortizationListData[] => {
@@ -804,21 +753,6 @@ export default function LocationContractAmortizationList() {
     ...org.summaryItems(),
     ...applicantOrg.summaryItems(),
   ]);
-
-  const handleClear = () => {
-    setAccrualDateStart(INITIAL_ACCRUAL_DATE_START);
-    setAccrualDateEnd(INITIAL_ACCRUAL_DATE_END);
-    setAmortPeriodStart(INITIAL_AMORT_PERIOD_START);
-    setAmortPeriodEnd(INITIAL_AMORT_PERIOD_END);
-    setContractStatus(INITIAL_CONTRACT_STATUS);
-    setStatus(INITIAL_STATUS);
-    org.reset();
-    applicantOrg.reset();
-    setRetailer(INITIAL_RETAILER);
-    setTertiaryStore(INITIAL_TERTIARY_STORE);
-    setPrimaryStore(INITIAL_PRIMARY_STORE);
-    setNote1(INITIAL_NOTE1);
-  };
 
   // 解約情報ペインを閉じる（ペインの✕・保存・取消・解約ステータス操作で共用）。
   const handleCloseCancelPane = () => {
@@ -1338,7 +1272,7 @@ export default function LocationContractAmortizationList() {
     // 横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="ロケ契約(償却)一覧" />
 
@@ -1763,7 +1697,7 @@ export default function LocationContractAmortizationList() {
           onClose={handleCloseCancelPane}
           title="解約情報"
           initialWidth={30}
-          // フッターの縦余白を画面下部の固定フッター（px-6 py-2）と揃える
+          // フッターの縦余白を画面下部の固定フッター（px-3 py-2）と揃える
           // （RightPane の既定 py-4 を上書きする）。
           footerClassName="py-2"
           footer={

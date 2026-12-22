@@ -91,9 +91,14 @@ export interface MasterFieldDef {
   required?: boolean;
   /** combo／select の候補 */
   options?: MasterCodeNameOption[];
-  /** combo のとき一覧に出すコード列・名称列の見出し（既定は「<label>コード」「<label>名称」） */
+  /** combo のとき一覧に出すコード列・名称列の見出し（既定は「<label>コード」「<label>」→ 02 §7「コードと名称の列」） */
   codeLabel?: string;
   nameLabel?: string;
+  /**
+   * 一覧の列の見出し（既定は label）。コードと組になる名称の項目（担当エリア名称など。項目名はエンティティ定義どおり）は、
+   * 一覧では「〇〇コード」「〇〇」にそろえるため「〇〇」を指定する（→ 02 §7「コードと名称の列」）
+   */
+  headerLabel?: string;
   /** number の表示書式 */
   format?: 'integer' | 'decimal2' | 'decimal4';
   /** number：整数部の桁数の上限。入力欄で超える桁を受け付けない（例：適用優先順＝3 桁。Q&A QM-029） */

@@ -20,20 +20,20 @@ export const NEW_PRODUCT_SUB_BRAND_DEF: MasterScreenDef = {
       searchAlsoKeys: ['subBrandName'],
     },
     {
+      key: 'subBrandName',
+      label: '小ブランド名称',
+      kind: 'text',
+      headerLabel: '小ブランド',
+      required: true,
+      placeholder: '全角40文字以内',
+    },
+    {
       key: 'brand',
       label: 'ブランド',
       kind: 'combo',
       required: true,
       options: BRAND_CODE_NAME,
       codeLabel: 'ブランドコード',
-      nameLabel: 'ブランド名称',
-    },
-    {
-      key: 'subBrandName',
-      label: '小ブランド名称',
-      kind: 'text',
-      required: true,
-      placeholder: '全角40文字以内',
     },
     {
       key: 'endSaleFlag',

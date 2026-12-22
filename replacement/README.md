@@ -1,66 +1,236 @@
-# Figma Make 取り込み用（main 2d5716e0 時点の src 一式）
+# Figma Make 取り込み用（main 016ad13b 時点の src 一式）
 
-前回の取り込み（main 3ea58c2d）から src の 42 ファイルが変わりました（追加 5・変更 37）。
-ファイルの削除・パッケージの追加・src/app の変更はありません。
+前回の取り込み（main 2d5716e0）から src の 189 ファイルが変わりました（追加 23・変更 162・削除 4）。
+パッケージの追加はありません。今回は src/app/App.tsx も変わっています（ブラウザの「戻る」「進む」で前の画面へ戻る・同じ画面へ移ったときに画面を開き直す）。
 
 Figma Make への指示：
 
-GitHub の Nexesales-figma-sync リポジトリ（main ブランチ）の replacement/ の中身で、src の次の42ファイルを置き換えてください（無いファイルは新しく作ってください）。replacement/ の中のパスは src/ からのパスと同じです（例：replacement/components/ui/collapsible-card.tsx → src/components/ui/collapsible-card.tsx）。作業途中のエラーは無視してください。
+GitHub の Nexesales-figma-sync リポジトリ（main ブランチ）の replacement/ の中身で、src の次の185ファイルを置き換えてください（無いファイルは新しく作ってください）。replacement/ の中のパスは src/ からのパスと同じです（例：replacement/components/ui/collapsible-card.tsx → src/components/ui/collapsible-card.tsx）。そのあと、下の「削除するファイル」の4ファイルを削除してください。作業途中のエラーは無視してください。
 
+- src/app/App.tsx ← replacement/app/App.tsx
+- src/components/grid/FloatingFormulaTooltip.tsx ← replacement/components/grid/FloatingFormulaTooltip.tsx
 - src/components/grid/GridComponents.tsx ← replacement/components/grid/GridComponents.tsx
+- src/components/grid/GridTooltip.tsx ← replacement/components/grid/GridTooltip.tsx
+- src/components/grid/LegendHeader.tsx ← replacement/components/grid/LegendHeader.tsx
 - src/components/grid/RowActions.tsx ← replacement/components/grid/RowActions.tsx
 - src/components/grid/autoSizeOpenedGroupColumns.ts ← replacement/components/grid/autoSizeOpenedGroupColumns.ts
+- src/components/grid/formulaTooltipProps.ts ← replacement/components/grid/formulaTooltipProps.ts
+- src/components/grid/gridCommon.ts ← replacement/components/grid/gridCommon.ts
+- src/components/grid/gridHooks.ts ← replacement/components/grid/gridHooks.ts
 - src/components/grid/gridSetup.ts ← replacement/components/grid/gridSetup.ts
+- src/components/grid/headerTooltips.ts ← replacement/components/grid/headerTooltips.ts
 - src/components/grid/index.ts ← replacement/components/grid/index.ts
-- src/components/grid/rowEnterMotion.ts ← replacement/components/grid/rowEnterMotion.ts
+- src/components/grid/mirroredDetailGrid.ts ← replacement/components/grid/mirroredDetailGrid.ts
+- src/components/grid/useDetailGridHeight.tsx ← replacement/components/grid/useDetailGridHeight.tsx
+- src/components/grid/useFitColumnsToGridWidth.ts ← replacement/components/grid/useFitColumnsToGridWidth.ts
 - src/components/grid/useFitGridHeightToRows.ts ← replacement/components/grid/useFitGridHeightToRows.ts
-- src/components/shared/common/ExpandArea.tsx ← replacement/components/shared/common/ExpandArea.tsx
+- src/components/layout/Header.tsx ← replacement/components/layout/Header.tsx
+- src/components/shared/common/BasicInfoCollapsedSummary.tsx ← replacement/components/shared/common/BasicInfoCollapsedSummary.tsx
+- src/components/shared/common/ExpandCollapseButton.tsx ← replacement/components/shared/common/ExpandCollapseButton.tsx
+- src/components/shared/common/ExpandCollapseHeader.tsx ← replacement/components/shared/common/ExpandCollapseHeader.tsx
 - src/components/shared/common/FormulaGuideToggle.tsx ← replacement/components/shared/common/FormulaGuideToggle.tsx
-- src/components/ui/collapsible-card.tsx ← replacement/components/ui/collapsible-card.tsx
-- src/components/ui/confirm-dialog.tsx ← replacement/components/ui/confirm-dialog.tsx
-- src/components/ui/resizable-panel.tsx ← replacement/components/ui/resizable-panel.tsx
+- src/components/shared/common/RowCountPopover.tsx ← replacement/components/shared/common/RowCountPopover.tsx
+- src/components/shared/common/expandCollapseHeaderDef.ts ← replacement/components/shared/common/expandCollapseHeaderDef.ts
+- src/components/shared/common/footerOperation.ts ← replacement/components/shared/common/footerOperation.ts
+- src/components/shared/common/useExpandCollapseHeaderStore.ts ← replacement/components/shared/common/useExpandCollapseHeaderStore.ts
+- src/components/shared/upload/StatusBadge.tsx ← replacement/components/shared/upload/StatusBadge.tsx
+- src/components/ui/multi-combobox.tsx ← replacement/components/ui/multi-combobox.tsx
+- src/components/ui/single-combobox.tsx ← replacement/components/ui/single-combobox.tsx
+- src/components/ui/use-list-search.ts ← replacement/components/ui/use-list-search.ts
+- src/components/ui/use-org-cascade-search.tsx ← replacement/components/ui/use-org-cascade-search.tsx
+- src/constants/orgHierarchy.ts ← replacement/constants/orgHierarchy.ts
+- src/constants/orgHierarchyAframeSample.ts ← replacement/constants/orgHierarchyAframeSample.ts
 - src/features/actual/sales-actual-detail/page.tsx ← replacement/features/actual/sales-actual-detail/page.tsx
+- src/features/budget/budget-reference-registration/page.tsx ← replacement/features/budget/budget-reference-registration/page.tsx
+- src/features/master/actual-cost-management-master/constants.ts ← replacement/features/master/actual-cost-management-master/constants.ts
+- src/features/master/container-capacity-group-master/constants.ts ← replacement/features/master/container-capacity-group-master/constants.ts
+- src/features/master/display-management-master/constants.ts ← replacement/features/master/display-management-master/constants.ts
+- src/features/master/distribution-retailer-conversion-master/constants.ts ← replacement/features/master/distribution-retailer-conversion-master/constants.ts
+- src/features/master/distribution-retailer-master/components/PlanUnitView.tsx ← replacement/features/master/distribution-retailer-master/components/PlanUnitView.tsx
+- src/features/master/distribution-retailer-master/page.tsx ← replacement/features/master/distribution-retailer-master/page.tsx
+- src/features/master/distribution-retailer-master/utilsListColumns.tsx ← replacement/features/master/distribution-retailer-master/utilsListColumns.tsx
+- src/features/master/distribution-retailer-master/utilsPlanUnitColumns.tsx ← replacement/features/master/distribution-retailer-master/utilsPlanUnitColumns.tsx
+- src/features/master/general-wholesale-mesh-master/constants.ts ← replacement/features/master/general-wholesale-mesh-master/constants.ts
+- src/features/master/managed-product-list/page.tsx ← replacement/features/master/managed-product-list/page.tsx
+- src/features/master/managed-product-master/constants.ts ← replacement/features/master/managed-product-master/constants.ts
+- src/features/master/metadata-maintenance/page.tsx ← replacement/features/master/metadata-maintenance/page.tsx
+- src/features/master/new-product-bulk-change-master/constants.ts ← replacement/features/master/new-product-bulk-change-master/constants.ts
+- src/features/master/new-product-item-master/constants.ts ← replacement/features/master/new-product-item-master/constants.ts
+- src/features/master/new-product-sub-brand-master/constants.ts ← replacement/features/master/new-product-sub-brand-master/constants.ts
+- src/features/master/new-product-summary-link-master/constants.ts ← replacement/features/master/new-product-summary-link-master/constants.ts
+- src/features/master/new-product-unit-price-master/constants.ts ← replacement/features/master/new-product-unit-price-master/constants.ts
+- src/features/master/notice-admin/page.tsx ← replacement/features/master/notice-admin/page.tsx
+- src/features/master/position-approver-setting-master/constants.ts ← replacement/features/master/position-approver-setting-master/constants.ts
+- src/features/master/product-class-derivation-master/constants.ts ← replacement/features/master/product-class-derivation-master/constants.ts
+- src/features/master/sales-area-master/constants.ts ← replacement/features/master/sales-area-master/constants.ts
+- src/features/master/shared/MasterEditPane.tsx ← replacement/features/master/shared/MasterEditPane.tsx
 - src/features/master/shared/MasterListCard.tsx ← replacement/features/master/shared/MasterListCard.tsx
+- src/features/master/shared/MasterMaintenancePage.tsx ← replacement/features/master/shared/MasterMaintenancePage.tsx
+- src/features/master/shared/MasterRadioField.tsx ← replacement/features/master/shared/MasterRadioField.tsx
+- src/features/master/shared/index.ts ← replacement/features/master/shared/index.ts
+- src/features/master/shared/masterRadio.ts ← replacement/features/master/shared/masterRadio.ts
+- src/features/master/shared/masterTypes.ts ← replacement/features/master/shared/masterTypes.ts
+- src/features/master/shared/masterUtils.test.ts ← replacement/features/master/shared/masterUtils.test.ts
+- src/features/master/shared/masterUtils.ts ← replacement/features/master/shared/masterUtils.ts
+- src/features/master/shared/masterValidation.ts ← replacement/features/master/shared/masterValidation.ts
+- src/features/master/summary-product-management-master/constants.ts ← replacement/features/master/summary-product-management-master/constants.ts
+- src/features/master/summary-product-master/constants.ts ← replacement/features/master/summary-product-master/constants.ts
+- src/features/master/system-admin-setting-master/constants.ts ← replacement/features/master/system-admin-setting-master/constants.ts
+- src/features/payment/billing-detail-aic/components/DetailTable.tsx ← replacement/features/payment/billing-detail-aic/components/DetailTable.tsx
+- src/features/payment/billing-detail-aic/page.tsx ← replacement/features/payment/billing-detail-aic/page.tsx
+- src/features/payment/billing-detail-edi/components/DetailTable.tsx ← replacement/features/payment/billing-detail-edi/components/DetailTable.tsx
+- src/features/payment/billing-detail-edi/page.tsx ← replacement/features/payment/billing-detail-edi/page.tsx
+- src/features/payment/billing-edi-detail/components/BillingDetailList.tsx ← replacement/features/payment/billing-edi-detail/components/BillingDetailList.tsx
+- src/features/payment/billing-edi-detail/components/ErrorList.tsx ← replacement/features/payment/billing-edi-detail/components/ErrorList.tsx
 - src/features/payment/billing-edi-detail/page.tsx ← replacement/features/payment/billing-edi-detail/page.tsx
-- src/features/payment/payment-detail-vending/components/DeleteDetailDialog.tsx ← replacement/features/payment/payment-detail-vending/components/DeleteDetailDialog.tsx
+- src/features/payment/billing-edi-list/page.tsx ← replacement/features/payment/billing-edi-list/page.tsx
+- src/features/payment/billing-list/page.tsx ← replacement/features/payment/billing-list/page.tsx
+- src/features/payment/location-contract-amortization-list/page.tsx ← replacement/features/payment/location-contract-amortization-list/page.tsx
+- src/features/payment/location-contract-amortization-list/useAmortizationListSearch.ts ← replacement/features/payment/location-contract-amortization-list/useAmortizationListSearch.ts
+- src/features/payment/payment-detail-unlinked/components/PaymentDetailPane.tsx ← replacement/features/payment/payment-detail-unlinked/components/PaymentDetailPane.tsx
+- src/features/payment/payment-detail-unlinked/components/SearchPane.tsx ← replacement/features/payment/payment-detail-unlinked/components/SearchPane.tsx
+- src/features/payment/payment-detail-unlinked/page.tsx ← replacement/features/payment/payment-detail-unlinked/page.tsx
+- src/features/payment/payment-detail-vending/components/BasicInfoCard.tsx ← replacement/features/payment/payment-detail-vending/components/BasicInfoCard.tsx
 - src/features/payment/payment-detail-vending/components/EvidenceUploadPane.tsx ← replacement/features/payment/payment-detail-vending/components/EvidenceUploadPane.tsx
 - src/features/payment/payment-detail-vending/components/EvidenceViewerPane.tsx ← replacement/features/payment/payment-detail-vending/components/EvidenceViewerPane.tsx
+- src/features/payment/payment-detail-vending/components/PaymentDetailFooter.tsx ← replacement/features/payment/payment-detail-vending/components/PaymentDetailFooter.tsx
 - src/features/payment/payment-detail-vending/components/RowMenuCellRenderer.tsx ← replacement/features/payment/payment-detail-vending/components/RowMenuCellRenderer.tsx
-- src/features/payment/payment-detail-vending/components/SplitCountPopover.tsx ← replacement/features/payment/payment-detail-vending/components/SplitCountPopover.tsx
+- src/features/payment/payment-detail-vending/constants.ts ← replacement/features/payment/payment-detail-vending/constants.ts
 - src/features/payment/payment-detail-vending/page.tsx ← replacement/features/payment/payment-detail-vending/page.tsx
+- src/features/payment/payment-detail-vending/paymentDetailVending.types.ts ← replacement/features/payment/payment-detail-vending/paymentDetailVending.types.ts
+- src/features/payment/payment-detail-vending/utilsDetailColumns.tsx ← replacement/features/payment/payment-detail-vending/utilsDetailColumns.tsx
+- src/features/payment/payment-detail-vending/utilsSplitFromOtherColumns.ts ← replacement/features/payment/payment-detail-vending/utilsSplitFromOtherColumns.ts
+- src/features/payment/payment-detail-with-invoice/components/AddEntryPane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/AddEntryPane.tsx
+- src/features/payment/payment-detail-with-invoice/components/AddExpensePane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/AddExpensePane.tsx
+- src/features/payment/payment-detail-with-invoice/components/AdditionalEntrySplitPane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/AdditionalEntrySplitPane.tsx
+- src/features/payment/payment-detail-with-invoice/components/AggregationPane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/AggregationPane.tsx
+- src/features/payment/payment-detail-with-invoice/components/DetailTable.tsx ← replacement/features/payment/payment-detail-with-invoice/components/DetailTable.tsx
+- src/features/payment/payment-detail-with-invoice/components/PaymentDetailPane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/PaymentDetailPane.tsx
+- src/features/payment/payment-detail-with-invoice/components/SplitDestinationSelectPane.tsx ← replacement/features/payment/payment-detail-with-invoice/components/SplitDestinationSelectPane.tsx
+- src/features/payment/payment-detail-with-invoice/page.tsx ← replacement/features/payment/payment-detail-with-invoice/page.tsx
+- src/features/payment/payment-detail-without-invoice/components/AddExpensePane.tsx ← replacement/features/payment/payment-detail-without-invoice/components/AddExpensePane.tsx
+- src/features/payment/payment-detail-without-invoice/components/AggregationPane.tsx ← replacement/features/payment/payment-detail-without-invoice/components/AggregationPane.tsx
+- src/features/payment/payment-detail-without-invoice/components/DetailTable.tsx ← replacement/features/payment/payment-detail-without-invoice/components/DetailTable.tsx
+- src/features/payment/payment-detail-without-invoice/components/PaymentDetailPane.tsx ← replacement/features/payment/payment-detail-without-invoice/components/PaymentDetailPane.tsx
+- src/features/payment/payment-detail-without-invoice/page.tsx ← replacement/features/payment/payment-detail-without-invoice/page.tsx
 - src/features/payment/payment-list/page.tsx ← replacement/features/payment/payment-list/page.tsx
-- src/features/payment/shared/payment-detail/CollapsibleBreakdownTable.tsx ← replacement/features/payment/shared/payment-detail/CollapsibleBreakdownTable.tsx
+- src/features/payment/shared/billing/BillingBasicInfoPane.tsx ← replacement/features/payment/shared/billing/BillingBasicInfoPane.tsx
+- src/features/payment/shared/payment-detail/AddExpenseButton.tsx ← replacement/features/payment/shared/payment-detail/AddExpenseButton.tsx
+- src/features/payment/shared/payment-detail/AdditionalPaymentBasicInfoPane.tsx ← replacement/features/payment/shared/payment-detail/AdditionalPaymentBasicInfoPane.tsx
+- src/features/payment/shared/payment-detail/AllocationPane.tsx ← replacement/features/payment/shared/payment-detail/AllocationPane.tsx
+- src/features/payment/shared/payment-detail/NextSlipButton.tsx ← replacement/features/payment/shared/payment-detail/NextSlipButton.tsx
+- src/features/payment/shared/payment-detail/NonProductExpenseCellRenderers.tsx ← replacement/features/payment/shared/payment-detail/NonProductExpenseCellRenderers.tsx
+- src/features/payment/shared/payment-detail/PaymentNonProductExpensePane.tsx ← replacement/features/payment/shared/payment-detail/PaymentNonProductExpensePane.tsx
+- src/features/payment/shared/payment-detail/nextSlip.ts ← replacement/features/payment/shared/payment-detail/nextSlip.ts
+- src/features/payment/shared/payment-detail/nonProductExpenseConstants.ts ← replacement/features/payment/shared/payment-detail/nonProductExpenseConstants.ts
+- src/features/payment/shared/payment-detail/splitInEntryColDefs.ts ← replacement/features/payment/shared/payment-detail/splitInEntryColDefs.ts
+- src/features/payment/shared/payment-detail/usePaymentCommentLog.ts ← replacement/features/payment/shared/payment-detail/usePaymentCommentLog.ts
+- src/features/payment/shared/payment-detail/usePaymentDetailGuard.tsx ← replacement/features/payment/shared/payment-detail/usePaymentDetailGuard.tsx
+- src/features/payment/shared/payment-detail/usePaymentRounds.ts ← replacement/features/payment/shared/payment-detail/usePaymentRounds.ts
 - src/features/payment/transfer-detail/components/NonProductExpensePane.tsx ← replacement/features/payment/transfer-detail/components/NonProductExpensePane.tsx
+- src/features/payment/transfer-detail/components/ReferenceTable.tsx ← replacement/features/payment/transfer-detail/components/ReferenceTable.tsx
+- src/features/payment/transfer-detail/components/TransferInfo.tsx ← replacement/features/payment/transfer-detail/components/TransferInfo.tsx
+- src/features/payment/transfer-detail/page.tsx ← replacement/features/payment/transfer-detail/page.tsx
+- src/features/payment/unamortized-project-billing-list/components/BillingListFooter.tsx ← replacement/features/payment/unamortized-project-billing-list/components/BillingListFooter.tsx
+- src/features/payment/unamortized-project-billing-list/page.tsx ← replacement/features/payment/unamortized-project-billing-list/page.tsx
+- src/features/sales-plan/annual-plan-creation/components/AnnualConditionCard.tsx ← replacement/features/sales-plan/annual-plan-creation/components/AnnualConditionCard.tsx
 - src/features/sales-plan/annual-plan-creation/page.tsx ← replacement/features/sales-plan/annual-plan-creation/page.tsx
+- src/features/sales-plan/managed-product-plan-detail/components/ManagedPlanDetailFooter.tsx ← replacement/features/sales-plan/managed-product-plan-detail/components/ManagedPlanDetailFooter.tsx
+- src/features/sales-plan/managed-product-plan-detail/page.tsx ← replacement/features/sales-plan/managed-product-plan-detail/page.tsx
 - src/features/sales-plan/managed-product-plan-list/page.tsx ← replacement/features/sales-plan/managed-product-plan-list/page.tsx
+- src/features/sales-plan/marketing-file-upload/page.tsx ← replacement/features/sales-plan/marketing-file-upload/page.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/EdiBreakdownSummaryCell.tsx ← replacement/features/sales-plan/plan-detail-margin-rate-fixed/EdiBreakdownSummaryCell.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/components/DetailTable.tsx ← replacement/features/sales-plan/plan-detail-margin-rate-fixed/components/DetailTable.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/utilsDetailColumns.tsx ← replacement/features/sales-plan/plan-detail-margin-rate-fixed/utilsDetailColumns.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown.ts ← replacement/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown.ts
+- src/features/sales-plan/plan-detail-net-fixed/components/DetailTable.tsx ← replacement/features/sales-plan/plan-detail-net-fixed/components/DetailTable.tsx
 - src/features/sales-plan/plan-detail-vending/components/AggregationPane.tsx ← replacement/features/sales-plan/plan-detail-vending/components/AggregationPane.tsx
+- src/features/sales-plan/plan-detail-vending/components/BasicInfoCard.tsx ← replacement/features/sales-plan/plan-detail-vending/components/BasicInfoCard.tsx
+- src/features/sales-plan/plan-detail-vending/components/CollapseCellRenderer.tsx ← replacement/features/sales-plan/plan-detail-vending/components/CollapseCellRenderer.tsx
+- src/features/sales-plan/plan-detail-vending/components/PlanDetailFooter.tsx ← replacement/features/sales-plan/plan-detail-vending/components/PlanDetailFooter.tsx
 - src/features/sales-plan/plan-detail-vending/constants.ts ← replacement/features/sales-plan/plan-detail-vending/constants.ts
 - src/features/sales-plan/plan-detail-vending/page.tsx ← replacement/features/sales-plan/plan-detail-vending/page.tsx
+- src/features/sales-plan/plan-detail-vending/utilsExpensePlanColumns.tsx ← replacement/features/sales-plan/plan-detail-vending/utilsExpensePlanColumns.tsx
+- src/features/sales-plan/plan-detail-vending/utilsFormulaDependents.ts ← replacement/features/sales-plan/plan-detail-vending/utilsFormulaDependents.ts
+- src/features/sales-plan/plan-list/page.tsx ← replacement/features/sales-plan/plan-list/page.tsx
+- src/features/sales-plan/plan-list/storeDetailGrid.ts ← replacement/features/sales-plan/plan-list/storeDetailGrid.ts
+- src/features/sales-plan/promotion-cost-plan-unlinked/components/NonProductExpensePane.tsx ← replacement/features/sales-plan/promotion-cost-plan-unlinked/components/NonProductExpensePane.tsx
+- src/features/sales-plan/promotion-cost-plan-unlinked/components/SearchPane.tsx ← replacement/features/sales-plan/promotion-cost-plan-unlinked/components/SearchPane.tsx
 - src/features/sales-plan/promotion-cost-plan-unlinked/page.tsx ← replacement/features/sales-plan/promotion-cost-plan-unlinked/page.tsx
+- src/features/sales-plan/sales-plan-simulation-margin-rate-fixed/components/DetailTable.tsx ← replacement/features/sales-plan/sales-plan-simulation-margin-rate-fixed/components/DetailTable.tsx
+- src/features/sales-plan/sales-plan-simulation-margin-rate-fixed/page.tsx ← replacement/features/sales-plan/sales-plan-simulation-margin-rate-fixed/page.tsx
+- src/features/sales-plan/sales-plan-simulation-net-fixed/components/DetailTable.tsx ← replacement/features/sales-plan/sales-plan-simulation-net-fixed/components/DetailTable.tsx
+- src/features/sales-plan/sales-plan-simulation-net-fixed/page.tsx ← replacement/features/sales-plan/sales-plan-simulation-net-fixed/page.tsx
 - src/features/sales-plan/shared/common/AggregationItemTreeTable.tsx ← replacement/features/sales-plan/shared/common/AggregationItemTreeTable.tsx
-- src/features/sales-plan/shared/common/StoreTierFields.tsx ← replacement/features/sales-plan/shared/common/StoreTierFields.tsx
+- src/features/sales-plan/shared/common/KpiCard.tsx ← replacement/features/sales-plan/shared/common/KpiCard.tsx
 - src/features/sales-plan/shared/plan-detail/AnnualTotalTab.tsx ← replacement/features/sales-plan/shared/plan-detail/AnnualTotalTab.tsx
-- src/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar.tsx ← replacement/features/sales-plan/shared/plan-detail/PlanAggregationConditionBar.tsx
 - src/features/sales-plan/shared/plan-detail/PlanAggregationPane.tsx ← replacement/features/sales-plan/shared/plan-detail/PlanAggregationPane.tsx
 - src/features/sales-plan/shared/plan-detail/PlanDetailScreen.tsx ← replacement/features/sales-plan/shared/plan-detail/PlanDetailScreen.tsx
-- src/features/sales-plan/shared/plan-detail/PromotionCostTotalTab.tsx ← replacement/features/sales-plan/shared/plan-detail/PromotionCostTotalTab.tsx
-- src/features/sales-plan/shared/plan-detail/useAggItemSpanFit.ts ← replacement/features/sales-plan/shared/plan-detail/useAggItemSpanFit.ts
-- src/features/sales-plan/shared/plan-detail/usePlanAggPeriod.ts ← replacement/features/sales-plan/shared/plan-detail/usePlanAggPeriod.ts
-- src/styles/globals.css ← replacement/styles/globals.css
+- src/features/sales-plan/shared/plan-detail/PlanNonProductExpensePane.tsx ← replacement/features/sales-plan/shared/plan-detail/PlanNonProductExpensePane.tsx
+- src/features/sales-plan/shared/plan-detail/PlanSearchPane.tsx ← replacement/features/sales-plan/shared/plan-detail/PlanSearchPane.tsx
+- src/features/sales-plan/shared/plan-detail/usePlanCommentLog.ts ← replacement/features/sales-plan/shared/plan-detail/usePlanCommentLog.ts
+- src/features/sales-plan/shared/simulation/SimulationAggregationPane.tsx ← replacement/features/sales-plan/shared/simulation/SimulationAggregationPane.tsx
+- src/features/sales-plan/shared/simulation/SimulationBasicInfoPane.tsx ← replacement/features/sales-plan/shared/simulation/SimulationBasicInfoPane.tsx
+- src/features/sales-plan/shared/simulation/SimulationCampaignSummaryTable.tsx ← replacement/features/sales-plan/shared/simulation/SimulationCampaignSummaryTable.tsx
+- src/features/sales-plan/shared/simulation/SimulationDetailCard.tsx ← replacement/features/sales-plan/shared/simulation/SimulationDetailCard.tsx
+- src/features/top/components/NoticePanel.tsx ← replacement/features/top/components/NoticePanel.tsx
+- src/features/top/components/PlanListGrid.tsx ← replacement/features/top/components/PlanListGrid.tsx
+- src/features/top/components/TodoPanel.tsx ← replacement/features/top/components/TodoPanel.tsx
+- src/features/top/page.tsx ← replacement/features/top/page.tsx
+- src/mocks/common/planBasicInfo.ts ← replacement/mocks/common/planBasicInfo.ts
+- src/mocks/common/salesSelection.ts ← replacement/mocks/common/salesSelection.ts
+- src/mocks/common/storeTier.ts ← replacement/mocks/common/storeTier.ts
+- src/mocks/payment/payment-detail-unlinked.ts ← replacement/mocks/payment/payment-detail-unlinked.ts
+- src/mocks/payment/payment-detail-with-invoice/paymentDetail.ts ← replacement/mocks/payment/payment-detail-with-invoice/paymentDetail.ts
+- src/mocks/payment/payment-detail-without-invoice.ts ← replacement/mocks/payment/payment-detail-without-invoice.ts
 - src/styles/grid.css ← replacement/styles/grid.css
 - src/styles/gridStyles.ts ← replacement/styles/gridStyles.ts
+- src/types/expandCollapseHeader.ts ← replacement/types/expandCollapseHeader.ts
+- src/types/paymentDetail.ts ← replacement/types/paymentDetail.ts
+- src/utils/common/browserStorage.test.ts ← replacement/utils/common/browserStorage.test.ts
+- src/utils/common/browserStorage.ts ← replacement/utils/common/browserStorage.ts
+- src/utils/common/optionLabel.ts ← replacement/utils/common/optionLabel.ts
+- src/utils/payment/payment-detail/paymentFooterActions.ts ← replacement/utils/payment/payment-detail/paymentFooterActions.ts
+- src/utils/sales-plan/common/planStatusAfterAction.ts ← replacement/utils/sales-plan/common/planStatusAfterAction.ts
 
 新しく作るファイル（上の一覧に含まれます）：
 
-- src/components/grid/autoSizeOpenedGroupColumns.ts
-- src/components/grid/rowEnterMotion.ts
-- src/components/shared/common/ExpandArea.tsx
+- src/components/grid/GridTooltip.tsx
+- src/components/grid/formulaTooltipProps.ts
+- src/components/grid/mirroredDetailGrid.ts
+- src/components/grid/useDetailGridHeight.tsx
+- src/components/shared/common/BasicInfoCollapsedSummary.tsx
+- src/components/shared/common/RowCountPopover.tsx
+- src/components/shared/common/footerOperation.ts
+- src/components/ui/use-list-search.ts
+- src/features/master/shared/MasterRadioField.tsx
+- src/features/master/shared/masterRadio.ts
+- src/features/master/shared/masterValidation.ts
+- src/features/payment/location-contract-amortization-list/useAmortizationListSearch.ts
+- src/features/payment/payment-detail-vending/utilsSplitFromOtherColumns.ts
+- src/features/payment/shared/payment-detail/AddExpenseButton.tsx
+- src/features/payment/shared/payment-detail/nextSlip.ts
+- src/features/sales-plan/annual-plan-creation/components/AnnualConditionCard.tsx
+- src/features/sales-plan/managed-product-plan-detail/components/ManagedPlanDetailFooter.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/EdiBreakdownSummaryCell.tsx
+- src/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown.ts
+- src/features/sales-plan/plan-detail-vending/components/CollapseCellRenderer.tsx
+- src/features/sales-plan/plan-detail-vending/utilsFormulaDependents.ts
+- src/types/expandCollapseHeader.ts
+- src/utils/common/optionLabel.ts
+
+削除するファイル：
+
+- src/features/payment/payment-detail-vending/components/DeleteDetailDialog.tsx
 - src/features/payment/payment-detail-vending/components/SplitCountPopover.tsx
-- src/features/sales-plan/shared/plan-detail/useAggItemSpanFit.ts
+- src/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown.tsx
+- src/features/sales-plan/shared/common/BasicInfoCollapsedSummary.tsx
 
-※ 上に無いファイルは変えないでください。src/app/App.tsx と src/main.tsx は置き換えません（AG Grid ライセンスキーと初期表示の画面〔currentPage の初期値〕は Figma Make 側の今のまま）。
+※ 上に無いファイルは変えないでください。src/main.tsx は置き換えません。
+※ src/app/App.tsx は置き換えますが、次の2か所は Figma Make 側の今の値に戻してください。
+  - AG Grid のライセンスキー（replacement では公開用に伏せ字 'AG_GRID_LICENSE_KEY'。LicenseManager.setLicenseKey(...) の引数を今のキーのままにする）
+  - 初期表示の画面（currentPage の初期値。useState<string>(...) の値を今のままにする）
 ※ import は @/ の別名（@ = src）を使います。vite.config の alias（'@' → ./src）はそのまま残してください。
-※ ファイル名の大文字小文字は replacement/ のとおりにしてください。
-※ src/styles/globals.css は CSS の新しい書き方（@starting-style・transition-behavior: allow-discrete）を含みます。書き換えずにそのまま取り込んでください。
+※ ファイル名の大文字小文字は replacement/ のとおりにしてください（src/features/sales-plan/plan-detail-margin-rate-fixed/utilsEdiBreakdown.tsx は削除し、utilsEdiBreakdown.ts を新しく作ります）。
 
-（replacement/ には main 2d5716e0 時点の src 一式が入っています。App.tsx のライセンスキーは公開用に伏せ字 AG_GRID_LICENSE_KEY です。）
+（replacement/ には main 016ad13b 時点の src 一式が入っています。）

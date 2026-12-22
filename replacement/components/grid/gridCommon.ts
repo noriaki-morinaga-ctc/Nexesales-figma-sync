@@ -25,6 +25,7 @@ import type {
 import { themeBalham } from 'ag-grid-community';
 import { toast } from 'sonner';
 
+import { GridTooltip } from './GridTooltip';
 import {
   GridDisplayedRowsStatusPanel,
   YearMonthFilterInput,
@@ -547,8 +548,11 @@ export const GRID_DEFAULT_COL_DEF: ColDef = {
   // ヘッダーの列メニュー／フィルターボタンを非表示（フィルターは右クリックで開く）
   ...GRID_FILTER_COLDEF,
   // 列幅で省略表示された値を、マウスオーバーで全文表示（AG Grid公式tooltip）。
-  // 省略されていないときは出さない（グローバルの tooltipShowMode: 'whenTruncated'。画面設計標準 4.2 ⑥）
+  // 省略されていないときは出さない（画面設計標準 4.2 ⑥）。省略の判定はツールチップの共通部品 GridTooltip が行う
   tooltipValueGetter: (params) => params.value ?? '',
+  // ツールチップの共通部品：セルの値・見出しの名前は省略されたときだけ、説明・注記はいつも、計算式は濃いグレー地・白文字で出す
+  //（→ grid/GridTooltip。グローバルの tooltipShowMode は standard。UI/UX分科会 第4回 決定23）。画面で差し替えない
+  tooltipComponent: GridTooltip,
   // 数値エディタ（agNumberCellEditor）で ↑↓ キーによる値の増減を止める（画面設計標準 4.6。
   // ホイールは installNumberInputWheelGuard で止める）。列で cellEditorParams を書いても残る（オブジェクトは統合される）
   cellEditorParams: { preventStepping: true },

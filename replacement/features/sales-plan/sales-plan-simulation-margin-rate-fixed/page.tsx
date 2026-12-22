@@ -4,6 +4,11 @@ import { Save, ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useInputActivity } from '@/components/ui/use-input-activity';
+import {
+  confirmButtonClassOf,
+  leaveWithDiscardConfirm,
+} from '@/components/shared/common/footerOperation';
 import { SimulationBasicInfoPane } from '@/features/sales-plan/shared/simulation/SimulationBasicInfoPane';
 import {
   BASIC_INFO_DEALER,
@@ -186,7 +191,8 @@ export default function SalesPlanSimulationMarginRateFixed() {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
   // 戻る・保存の確認ダイアログ表示状態
-  const [isBackConfirmShown, setIsBackConfirmShown] = useState(false);
+  // 入力の有無（「計画詳細へ戻る」で、入力があるときだけ画面移動の確認を出す。保存で解除）
+  const activity = useInputActivity();
   const [isSaveConfirmShown, setIsSaveConfirmShown] = useState(false);
 
   // 下ペインの状態管理
@@ -288,9 +294,9 @@ export default function SalesPlanSimulationMarginRateFixed() {
   };
 
   // 明細追加ペインの追加実行。
-  // continuous=true（連続追加）はペインを開いたままフォームを初期化し、
-  // false（追加）は他ペインと同様にペインを閉じる。
-  const handleAddDetailSubmit = (continuous: boolean) => {
+  // 追加後もペインは閉じず、フォームを初期化して続けて登録できる。不要になったら×で閉じる
+  // （→ 9/24 第25回 共通 決定事項4：連続追加ボタンは廃止）。
+  const handleAddDetailSubmit = () => {
     setIsAddSubmitted(true);
     // 必須項目チェック。未入力の項目名を列挙してトースト表示する。
     const addMissing = detailMissingFields(addForm);
@@ -367,7 +373,6 @@ export default function SalesPlanSimulationMarginRateFixed() {
     );
     setAddForm({ ...EMPTY_DETAIL_FORM, category: addForm.category });
     setIsAddSubmitted(false);
-    if (!continuous) setIsAddDetailPaneShown(false);
     toast.success('明細を追加しました。');
   };
 
@@ -432,13 +437,16 @@ export default function SalesPlanSimulationMarginRateFixed() {
   }, []);
 
   return (
-    <div className="flex h-full w-full overflow-hidden">
+    <div
+      className="flex h-full w-full overflow-hidden"
+      {...activity.captureHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
         <div className="flex-1 overflow-x-auto overflow-y-auto">
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="販売計画シミュレーション(マージン率固定・NET入力)" />
 
@@ -500,28 +508,35 @@ export default function SalesPlanSimulationMarginRateFixed() {
             下ペイン表示中もこのバーは画面最下部に表示されたままになる。 */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
+          className="bg-white border-t border-gray-200 px-3 py-2 flex-shrink-0"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div>
-              <Button
-                variant="outline"
-                className="border-gray-300 text-gray-700 hover:bg-gray-50 h-9 rounded-lg"
-                onClick={() => setIsBackConfirmShown(true)}
+              {/* 計画詳細へ戻る（フッターの操作ボタンはネイティブ button ＋ btn-action-base btn-action-* → 02 §6） */}
+              <button
+                type="button"
+                className="btn-action-base btn-action-outline"
+                // 入力があるときだけ画面移動の確認を出してから遷移元の計画詳細へ（フッター動線の整理「編集アリ→ダイアログ」）
+                onClick={() =>
+                  void leaveWithDiscardConfirm(activity.isEdited(), () =>
+                    navigate('plan-detail-margin-rate-fixed')
+                  )
+                }
               >
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="h-4 w-4" />
                 計画詳細へ戻る
-              </Button>
+              </button>
             </div>
 
             <div className="flex flex-wrap gap-3 items-center">
-              <Button
-                className="bg-blue-500 hover:bg-blue-600 text-white h-9 rounded-lg"
+              <button
+                type="button"
+                className="btn-action-base btn-action-blue"
                 onClick={() => setIsSaveConfirmShown(true)}
               >
-                <Save className="h-4 w-4 mr-2" />
+                <Save className="h-4 w-4" />
                 保存/反映
-              </Button>
+              </button>
             </div>
           </div>
         </div>
@@ -539,16 +554,9 @@ export default function SalesPlanSimulationMarginRateFixed() {
             <Button
               type="button"
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddDetailSubmit(true)}
+              onClick={handleAddDetailSubmit}
             >
-              連続追加
-            </Button>
-            <Button
-              type="button"
-              className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddDetailSubmit(false)}
-            >
-              追加
+              確定
             </Button>
           </div>
         }
@@ -1077,30 +1085,19 @@ export default function SalesPlanSimulationMarginRateFixed() {
         </div>
       </RightPane>
 
-      {/* 戻る（画面移動）の確認 */}
-      <ConfirmDialog
-        open={isBackConfirmShown}
-        title="画面移動の確認"
-        confirmLabel="移動"
-        description="入力中のデータが破棄されます。本当によろしいですか？"
-        onConfirm={() => {
-          setIsBackConfirmShown(false);
-          // 遷移元の計画詳細へ戻る（未保存の入力は破棄する）
-          navigate('plan-detail-margin-rate-fixed');
-        }}
-        onCancel={() => setIsBackConfirmShown(false)}
-      />
-
       {/* 保存の確認 */}
       <ConfirmDialog
         open={isSaveConfirmShown}
         title="保存の確認"
         confirmLabel="保存"
+        // 実行ボタンはフッターの「保存/反映」と同じ青
+        confirmClassName={confirmButtonClassOf('保存')}
         description="シミュレーションを保存します。対象となるすべての販売計画表のデータを更新します。本当によろしいですか？"
         onConfirm={() => {
           setIsSaveConfirmShown(false);
           // 保存後は帯の色と編集セルの黄色強調を消す（計画詳細と同じ）
           detailTableRef.current?.clearSavedMarks();
+          activity.reset();
           toast.success('シミュレーションを保存しました。');
         }}
         onCancel={() => setIsSaveConfirmShown(false)}

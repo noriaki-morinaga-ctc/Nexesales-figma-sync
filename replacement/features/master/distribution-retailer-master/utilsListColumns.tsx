@@ -195,15 +195,15 @@ const LIST_COLUMNS: (ColDef<ListRow> | ColGroupDef<ListRow>)[] = [
       cellClass: 'cell-left ag-cell-left',
     },
     textColumn('チャネルコード', 'channelCode'),
-    textColumn('チャネル名称', 'channelName'),
+    textColumn('チャネル', 'channelName'),
   ]),
   // 初期の並び順（販売店コード → 三次店コード → 一次店コード）はデータの取得で付ける
   // （本番は SQL の ORDER BY。モックは buildListRows が並べた順）。AG Grid の初期ソートは使わない
   columnGroup('計画単位', [
     textColumn('販売店コード', 'retailerCode'),
-    nameColumn('販売店名称', 'retailerName'),
+    nameColumn('販売店', 'retailerName'),
     textColumn('三次店企業コード', 'tertiaryCompanyCode'),
-    nameColumn('三次店企業名称', 'tertiaryCompanyName'),
+    nameColumn('三次店企業', 'tertiaryCompanyName'),
     textColumn('枝番', 'branchNumberName'),
     {
       headerName: '計画単位コード',
@@ -215,19 +215,19 @@ const LIST_COLUMNS: (ColDef<ListRow> | ColGroupDef<ListRow>)[] = [
   ]),
   columnGroup('三次店・一次店', [
     textColumn('三次店コード', 'tertiaryWholesalerCode'),
-    nameColumn('三次店名称', 'tertiaryWholesalerName'),
+    nameColumn('三次店', 'tertiaryWholesalerName'),
     textColumn('一次店コード', 'primaryWholesalerCode'),
-    nameColumn('一次店名称', 'primaryWholesalerName'),
+    nameColumn('一次店', 'primaryWholesalerName'),
   ]),
   columnGroup('組織・営業担当', [
     textColumn('事業場コード', 'officeCode'),
-    textColumn('事業場名称', 'officeName'),
+    textColumn('事業場', 'officeName'),
     textColumn('部署コード', 'departmentCode'),
-    textColumn('部署名称', 'departmentName'),
+    textColumn('部署', 'departmentName'),
     textColumn('末端組織コード', 'terminalOrgCode'),
-    textColumn('末端組織名称', 'terminalOrgName'),
+    textColumn('末端組織', 'terminalOrgName'),
     textColumn('営業担当コード', 'salesRepCode'),
-    nameColumn('営業担当名称', 'salesRepName'),
+    nameColumn('営業担当', 'salesRepName'),
   ]),
   columnGroup('計画単位の設定', [
     {

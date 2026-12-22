@@ -19,6 +19,7 @@ import {
   GRID_EMPTY_TEXT,
   withNegativeMark,
   codeNameColumns,
+  useDetailGridHeight,
 } from '@/components/grid';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { ASSIGN_OPTIONS } from '@/mocks/common/billingEdi';
@@ -65,6 +66,8 @@ interface ErrorListProps {
   selectedId: string | null;
   // 「未実施・未解消のみ表示」のチェック状態。ONのとき状態＝解消の行を表示しない
   hideResolved: boolean;
+  // 表の高さの上限（CSS の長さ。カード全体が画面に収まる高さ）
+  maxHeight: string;
 }
 
 export function ErrorList({
@@ -75,7 +78,15 @@ export function ErrorList({
   onSelect,
   selectedId,
   hideResolved,
+  maxHeight,
 }: ErrorListProps) {
+  // 表の高さ：行の数に合わせ、上限はカード全体が画面に収まる高さ。画面の途中の表のため、
+  // 下端のつまみで高さを変えられる（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定20・22）
+  const gridHeight = useDetailGridHeight({
+    rowCount: rowData.length,
+    maxHeight,
+    resizeLabel: 'エラーサマリの高さを変更',
+  });
   const gridRef = useRef<AgGridReact<BillingEdiErrorSummary>>(null);
 
   // 外部フィルタ（公式 isExternalFilterPresent／doesExternalFilterPass）で解消済みを隠す。
@@ -191,13 +202,13 @@ export function ErrorList({
         cellClass: 'cell-left',
       },
       {
-        headerName: '値(コード)',
+        headerName: '値（コード）',
         field: 'valueCode',
         width: 128,
         cellClass: 'cell-left',
       },
       {
-        headerName: '値(名称)',
+        headerName: '値（名称）',
         field: 'valueName',
         width: 152,
         cellClass: 'cell-left',
@@ -293,57 +304,61 @@ export function ErrorList({
   );
 
   return (
-    <div className="min-h-0 w-full flex-1">
-      <AgGridReact<BillingEdiErrorSummary>
-        ref={gridRef}
-        rowData={rowData}
-        columnDefs={columnDefsWithTooltip}
-        defaultColDef={GRID_DEFAULT_COL_DEF}
-        getContextMenuItems={gridFilterContextMenuItems}
-        domLayout="normal"
-        getRowId={getErrorRowId}
-        onCellValueChanged={(event) => {
-          if (event.column.getColId() !== 'assignedValue' || !event.data)
-            return;
-          onAssign(event.data.id, String(event.newValue ?? ''));
-        }}
-        stopEditingWhenCellsLoseFocus={true}
-        rowSelection={{
-          // チェックした行がまとめて再取込の対象になる（決定18）。
-          // 行クリックは請求EDI明細の絞り込みに使うため、クリックでは選択しない。
-          mode: 'multiRow',
-          // 解消済みのエラーは再取込の対象にできないため、チェックボックス自体を表示しない
-          checkboxes: (params) => params.data?.resolveState !== '解消',
-          headerCheckbox: true,
-          enableClickSelection: false,
-          // 表示を消すだけではヘッダーの全選択やAPI経由で選択され得るため、選択自体も禁止する
-          isRowSelectable: (node) => node.data?.resolveState !== '解消',
-        }}
-        // 選択列は他画面（計画一覧・未償却案件請求一覧 等）と同じ構成にそろえる。
-        // セル中央配置で、隣の「状態」列と区別できるようにする。
-        // 幅は AG Grid が選択セルに持たせる最小幅（60px）に合わせる。
-        // 50px にするとセルが列からはみ出し、隣の「状態」列に重なって見える
-        selectionColumnDef={{
-          width: 48,
-          resizable: false,
-          suppressMovable: true,
-          suppressHeaderMenuButton: true,
-          cellClass: 'cell-center',
-        }}
-        onSelectionChanged={(event) =>
-          onSelectionChange(event.api.getSelectedRows())
-        }
-        isExternalFilterPresent={isExternalFilterPresent}
-        doesExternalFilterPass={doesExternalFilterPass}
-        onRowClicked={(event) => {
-          if (!event.data) return;
-          // 同じ行をもう一度選んだら絞り込みを解除する
-          onSelect(event.data.id === selectedId ? null : event.data);
-        }}
-        {...GRID_BASE_PROPS}
-        {...gridColumnStateProps}
-        statusBar={GRID_STATUS_BAR}
-      />
-    </div>
+    <>
+      <div className="w-full" {...gridHeight.containerProps}>
+        <AgGridReact<BillingEdiErrorSummary>
+          ref={gridRef}
+          rowData={rowData}
+          {...gridHeight.gridProps}
+          columnDefs={columnDefsWithTooltip}
+          defaultColDef={GRID_DEFAULT_COL_DEF}
+          getContextMenuItems={gridFilterContextMenuItems}
+          domLayout="normal"
+          getRowId={getErrorRowId}
+          onCellValueChanged={(event) => {
+            if (event.column.getColId() !== 'assignedValue' || !event.data)
+              return;
+            onAssign(event.data.id, String(event.newValue ?? ''));
+          }}
+          stopEditingWhenCellsLoseFocus={true}
+          rowSelection={{
+            // チェックした行がまとめて再取込の対象になる（決定18）。
+            // 行クリックは請求EDI明細の絞り込みに使うため、クリックでは選択しない。
+            mode: 'multiRow',
+            // 解消済みのエラーは再取込の対象にできないため、チェックボックス自体を表示しない
+            checkboxes: (params) => params.data?.resolveState !== '解消',
+            headerCheckbox: true,
+            enableClickSelection: false,
+            // 表示を消すだけではヘッダーの全選択やAPI経由で選択され得るため、選択自体も禁止する
+            isRowSelectable: (node) => node.data?.resolveState !== '解消',
+          }}
+          // 選択列は他画面（計画一覧・未償却案件請求一覧 等）と同じ構成にそろえる。
+          // セル中央配置で、隣の「状態」列と区別できるようにする。
+          // 幅は AG Grid が選択セルに持たせる最小幅（60px）に合わせる。
+          // 50px にするとセルが列からはみ出し、隣の「状態」列に重なって見える
+          selectionColumnDef={{
+            width: 48,
+            resizable: false,
+            suppressMovable: true,
+            suppressHeaderMenuButton: true,
+            cellClass: 'cell-center',
+          }}
+          onSelectionChanged={(event) =>
+            onSelectionChange(event.api.getSelectedRows())
+          }
+          isExternalFilterPresent={isExternalFilterPresent}
+          doesExternalFilterPass={doesExternalFilterPass}
+          onRowClicked={(event) => {
+            if (!event.data) return;
+            // 同じ行をもう一度選んだら絞り込みを解除する
+            onSelect(event.data.id === selectedId ? null : event.data);
+          }}
+          {...GRID_BASE_PROPS}
+          {...gridColumnStateProps}
+          statusBar={GRID_STATUS_BAR}
+        />
+      </div>
+      {gridHeight.resizeHandle}
+    </>
   );
 }

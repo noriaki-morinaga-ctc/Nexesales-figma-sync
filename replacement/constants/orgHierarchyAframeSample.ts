@@ -6,18 +6,18 @@
 
 import type { OrgItem } from '@/types/organization';
 
-/** 事業場（採算組織 第4階層） */
+/** 事業場（採算組織 第4階層）。並びはマスタの表示順（北から、本社系は最後で手売り→自販機） */
 export const AFRAME_OFFICES: OrgItem[] = [
-  { value: 'af-o-10000388', code: '10000388', name: '本社広域量販営業部' },
-  { value: 'af-o-10000548', code: '10000548', name: '本社広域自販機営業部' },
   { value: 'af-o-10000594', code: '10000594', name: '北海道支社' },
   { value: 'af-o-10000595', code: '10000595', name: '東北支社' },
+  { value: 'af-o-10001946', code: '10001946', name: '首都圏本部' },
   { value: 'af-o-10000596', code: '10000596', name: '関東本部' },
   { value: 'af-o-10000597', code: '10000597', name: '中部北陸本部' },
+  { value: 'af-o-10002012', code: '10002012', name: '近畿圏本部' },
   { value: 'af-o-10000598', code: '10000598', name: '中四国支社' },
   { value: 'af-o-10000600', code: '10000600', name: '九州支社' },
-  { value: 'af-o-10001946', code: '10001946', name: '首都圏本部' },
-  { value: 'af-o-10002012', code: '10002012', name: '近畿圏本部' },
+  { value: 'af-o-10000388', code: '10000388', name: '本社広域量販営業部' },
+  { value: 'af-o-10000548', code: '10000548', name: '本社広域自販機営業部' },
 ];
 
 /** 部署（採算組織 第5階層） */

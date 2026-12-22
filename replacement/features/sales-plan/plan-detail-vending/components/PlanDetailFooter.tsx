@@ -24,9 +24,10 @@ interface PlanDetailFooterProps {
   onOpenHistory: () => void;
   // コメントの右ペインを開いているか
   isHistoryOpen: boolean;
-  // 「一覧へ戻る」（確認ダイアログを開く）
+  // 「一覧へ戻る」（入力があるときだけ画面移動の確認を出してから計画一覧へ）
   onBack: () => void;
-  // 差戻し・承認・取戻し・申請・保存（今回入力したコメントに操作とその後のステータスを付けて履歴に入れる。UX-238）
+  // 差戻し・承認・取戻し・申請・保存（確認・トースト・遷移は計画の表 PLAN_FOOTER_FLOW のとおり。今回入力したコメントに
+  // 操作とその後のステータスを付けて履歴に入れる。UX-238）
   onAction: (action: PlanFooterAction) => void;
 }
 
@@ -41,7 +42,7 @@ export function PlanDetailFooter({
     <div
       // data-screen-footer：画面下部のアクションバーの目印（プルダウンの一覧をこの上端までに収める。UI/UX UX-219）
       data-screen-footer
-      className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10"
+      className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10"
     >
       <div className="flex flex-wrap gap-3 justify-between">
         <div className="flex flex-wrap gap-3">

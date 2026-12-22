@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { planDetailTotalRatesOf } from '@/utils/sales-plan/plan-detail/planDetailTotalRates';
 
 import {
-  viewportGridHeight,
+  useDetailGridHeight,
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
   GRID_COLORS,
@@ -999,7 +999,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         ...defaultColDef,
         menuTabs: ['generalMenuTab', 'columnsMenuTab'],
         // 計算式セルは計算式テキスト、それ以外は従来どおりセル値を表示する
-        tooltipValueGetter: formulaHL.tooltipValueGetter,
+        // 計算式のセルのツールチップだけ濃いグレー地・白文字（GridTooltip。UI/UX分科会 第4回 決定23）
+        ...formulaHL.tooltipProps,
         // 計算式セルのクリックで算出元セルを枠線強調
         cellClassRules: {
           // 値が無いセルのグレーの「-」等、共通のルールを残す（→ grid/gridCommon）
@@ -1148,6 +1149,12 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
     );
 
     // グリッドへ渡す行データ（ギフトのセル結合用の印を付与）
+    // 表の高さ（画面のいちばん下の表）。行の数に合わせ、タブの中で行の多い「全て」の行の数に合わせる。
+    // 上限は列名の行から横スクロールバーまでが画面に収まる高さ（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+    const gridHeight = useDetailGridHeight({
+      rowCount: visibleRows.length,
+      atLeastRows: shownPeriodData.length,
+    });
     const rowData = useMemo(() => {
       // ギフトの3行1セットをセル結合するため、セット単位で
       // 先頭行(_giftFirst＋行数_giftSpan)・中央行(_giftMiddle：操作アイコン表示)・
@@ -1257,19 +1264,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             />
           }
         >
-          {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-            減算値 15.75rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
-            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
-          <div
-            ref={gridContainerRef}
-            className="sales-detail-grid"
-            style={{
-              height: viewportGridHeight(15.75),
-              minHeight: '25rem',
-              width: '100%',
-            }}
-          >
-            <style>{`
+          {/* AG Grid Table。画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが
+            画面に収まる高さ（→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22）。 */}
+          <div ref={gridContainerRef} className="sales-detail-grid w-full">
+            <div className="w-full" {...gridHeight.containerProps}>
+              <style>{`
                     .sales-detail-grid .ag-cell-right {
                       text-align: right;
                     }
@@ -1310,51 +1309,51 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                       box-shadow: 0 0 0 2px var(--grid-editing-border) inset;
                     }
                   `}</style>
-            <AgGridReact
-              rowData={rowData}
-              // 行が反映された後に、コピーした新規行を可視域へ送って強調する
-              onRowDataUpdated={handleRowDataUpdated}
-              // 合計行（表の最上行に固定）。列フィルタの変更で表示中の明細だけの合計に計算し直す
-              pinnedTopRowData={pinnedTotalRows}
-              onFilterChanged={handleFilterChanged}
-              columnDefs={gridColumnDefs}
-              // ギフトの3行1セルをセル結合（rowSpan）するために必須
-              suppressRowTransform={true}
-              onCellMouseOver={formulaHL.onCellMouseOver}
-              onCellMouseOut={formulaHL.onCellMouseOut}
-              // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-              tooltipShowMode="standard"
-              tooltipShowDelay={300}
-              tooltipHideDelay={5000}
-              onCellValueChanged={(params: any) => {
-                // 編集済みセルを記録（元値に戻したら解除）し、当該セルを再描画して
-                // 黄色＋オレンジ枠（changedCellStyle）を反映する
-                trackCellChange(params);
-                params.api.refreshCells({
-                  rowNodes: [params.node],
-                  columns: [params.column.getColId()],
-                  force: true,
-                });
-              }}
-              defaultColDef={gridDefaultColDef}
-              getContextMenuItems={gridFilterContextMenuItems}
-              statusBar={GRID_STATUS_BAR}
-              getRowStyle={getRowStyle}
-              getRowId={getDetailRowId}
-              {...GRID_BASE_PROPS}
-              {...gridColumnStateProps}
-              context={{
-                onAddRow: handleAddRow,
-                onDeleteRow: handleDeleteClick,
-                onCopyRow: handleCopyRow,
-                onCopyForPane: handleCopyClick,
-                updateRegularProduct: handleUpdateRegularProduct,
-                updateNewProduct: handleUpdateNewProduct,
-                updatePromotionProduct: handleUpdatePromotionProduct,
-                updateGiftProduct: handleUpdateGiftProduct,
-                changeProductCategory: handleChangeProductCategory,
-              }}
-            />
+              <AgGridReact
+                rowData={rowData}
+                {...gridHeight.gridProps}
+                // 行が反映された後に、コピーした新規行を可視域へ送って強調する
+                onRowDataUpdated={handleRowDataUpdated}
+                // 合計行（表の最上行に固定）。列フィルタの変更で表示中の明細だけの合計に計算し直す
+                pinnedTopRowData={pinnedTotalRows}
+                onFilterChanged={handleFilterChanged}
+                columnDefs={gridColumnDefs}
+                // ギフトの3行1セルをセル結合（rowSpan）するために必須
+                suppressRowTransform={true}
+                onCellMouseOver={formulaHL.onCellMouseOver}
+                onCellMouseOut={formulaHL.onCellMouseOut}
+                tooltipShowDelay={300}
+                tooltipHideDelay={5000}
+                onCellValueChanged={(params: any) => {
+                  // 編集済みセルを記録（元値に戻したら解除）し、当該セルを再描画して
+                  // 黄色＋オレンジ枠（changedCellStyle）を反映する
+                  trackCellChange(params);
+                  params.api.refreshCells({
+                    rowNodes: [params.node],
+                    columns: [params.column.getColId()],
+                    force: true,
+                  });
+                }}
+                defaultColDef={gridDefaultColDef}
+                getContextMenuItems={gridFilterContextMenuItems}
+                statusBar={GRID_STATUS_BAR}
+                getRowStyle={getRowStyle}
+                getRowId={getDetailRowId}
+                {...GRID_BASE_PROPS}
+                {...gridColumnStateProps}
+                context={{
+                  onAddRow: handleAddRow,
+                  onDeleteRow: handleDeleteClick,
+                  onCopyRow: handleCopyRow,
+                  onCopyForPane: handleCopyClick,
+                  updateRegularProduct: handleUpdateRegularProduct,
+                  updateNewProduct: handleUpdateNewProduct,
+                  updatePromotionProduct: handleUpdatePromotionProduct,
+                  updateGiftProduct: handleUpdateGiftProduct,
+                  changeProductCategory: handleChangeProductCategory,
+                }}
+              />
+            </div>
           </div>
         </SimulationDetailCard>
 

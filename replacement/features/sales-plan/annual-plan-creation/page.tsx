@@ -11,13 +11,15 @@ import type {
   ICellRendererParams,
 } from 'ag-grid-community';
 
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  confirmButtonClassOf,
+  leaveWithDiscardConfirm,
+} from '@/components/shared/common/footerOperation';
 import {
   SingleComboboxCellEditor,
   toComboOptions,
 } from '@/components/ui/single-combobox-cell-editor';
-import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { PlanSearchPane } from '@/features/sales-plan/shared/plan-detail/PlanSearchPane';
 import {
   GRID_COLORS,
@@ -28,6 +30,7 @@ import {
   GRID_STATUS_BAR,
   gridFilterContextMenuItems,
   existingFuncCellStyle,
+  GridLegend,
   withHeaderTooltips,
   useChangedCells,
   useFormulaSourceHighlight,
@@ -36,17 +39,18 @@ import {
   asCellStyle,
   withNegativeMark,
 } from '@/components/grid';
+import type { CellColorLegendItem } from '@/components/grid';
 import { makeDetailTooltip } from '@/utils/sales-plan/common/formulaCellHelpers';
-import { SingleCombobox } from '@/components/ui/single-combobox';
 import { generateRowData } from '@/mocks/sales-plan/annual-plan-creation';
 import { promotionComboOptions } from '@/constants/comboFieldOptions';
-import { BUTTON_STYLES, BUTTON_BASE, CARD_CLASS } from '@/styles/commonStyles';
+import { CARD_CLASS } from '@/styles/commonStyles';
 import {
   PROMOTION_NONE_LABEL,
   CATEGORY_LABELS_ANNUAL,
 } from '@/constants/promotionCategories';
 import { getPromotionLabels } from '@/utils/sales-plan/common/promotionCategories';
 import { ScreenTitle } from '@/components/ui/screen-title';
+import { AnnualConditionCard } from './components/AnnualConditionCard';
 import {
   useAppNavigation,
   useRouteParams,
@@ -75,12 +79,11 @@ const MONTH_FIELDS = MONTH_COLUMNS.map((column) => column.field);
 // モックでは1〜5月を実績反映済みとして扱う。
 const ACTUAL_REFLECTED_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may'];
 
-// 対象年の選択肢：過去2年・当年・翌年の4年分（当年はシステム日付の年）。
-// システムは過去3年分のデータを保持し、計画の箱は翌年まで作成されるため（決定事項13）。
-const CURRENT_YEAR = new Date().getFullYear();
-const TARGET_YEAR_OPTIONS = [-2, -1, 0, 1].map((offset) =>
-  String(CURRENT_YEAR + offset)
-);
+// 表全体の凡例（函数の実績反映月は灰背景＋左上の三角。→ existingFuncCellStyle）。
+// 凡例「入力不可（ギフトの実績は上旬に集約）」は、ただのグレーアウトと見分けがつかないため設けない（10/20手売りセッション 決定事項16）
+const ANNUAL_GRID_LEGEND: CellColorLegendItem[] = [
+  { color: GRID_COLORS.readonly, actualMark: true, label: '実績反映済みセル' },
+];
 
 // 年間計画表の先頭に固定する合計行の名称（10/20手売りセッション 決定事項19で「（売上高）」を削除）
 const GRAND_TOTAL_LABEL = '全商品合計';
@@ -201,40 +204,6 @@ const ANNUAL_FORMULA_DEFS: FormulaDefs<any> = {
   },
 };
 
-// 条件（メタブランド・容器容量G）の選択肢。
-const ANNUAL_META_BRAND_OPTIONS = [
-  { label: '三ツ矢', value: '三ツ矢', code: 'MB001' },
-  { label: 'ワンダ', value: 'ワンダ', code: 'MB006' },
-  { label: 'ウィルキンソン', value: 'ウィルキンソン', code: 'MB003' },
-  { label: '十六茶', value: '十六茶', code: 'MB004' },
-  { label: '水', value: '水', code: 'MB007' },
-  { label: 'カルピスコンク', value: 'カルピスコンク', code: 'MB002' },
-  { label: 'カルピスストレート', value: 'カルピスストレート', code: 'MB009' },
-  { label: 'モンスター', value: 'モンスター', code: 'MB005' },
-  { label: 'ヘルスケア', value: 'ヘルスケア', code: 'MB010' },
-  { label: 'PB', value: 'PB', code: 'MB011' },
-  { label: 'その他', value: 'その他', code: 'MB099' },
-  { label: '和紅茶', value: '和紅茶', code: 'MB012' },
-];
-const ANNUAL_CONTAINER_OPTIONS = [
-  { label: 'PET・ボトル缶500', value: 'PET・ボトル缶500', code: 'CG001' },
-  {
-    label: 'PET・ボトル缶280・350',
-    value: 'PET・ボトル缶280・350',
-    code: 'CG002',
-  },
-  { label: '水PET500', value: '水PET500', code: 'CG003' },
-  { label: 'PET1.5', value: 'PET1.5', code: 'CG004' },
-  { label: 'PET2L', value: 'PET2L', code: 'CG005' },
-  { label: '水PET2L', value: '水PET2L', code: 'CG006' },
-  { label: 'コーヒー缶', value: 'コーヒー缶', code: 'CG007' },
-  { label: '250缶', value: '250缶', code: 'CG008' },
-  { label: 'その他', value: 'その他', code: 'CG099' },
-  { label: '250缶（20）', value: '250缶（20）', code: 'CG009' },
-  { label: 'Lパック', value: 'Lパック', code: 'CG010' },
-  { label: 'ギフト', value: 'ギフト', code: 'CG011' },
-];
-
 // 行選択の設定（単一行・クリック選択・チェックボックスなし）。
 // 毎レンダーで新しいオブジェクトを渡さないよう定数にする（→ 02 §7.1）。
 const ANNUAL_ROW_SELECTION = {
@@ -242,12 +211,6 @@ const ANNUAL_ROW_SELECTION = {
   enableClickSelection: true,
   checkboxes: false,
 } as const;
-
-// 選択値（value）から表示名（label）を引く。選んだ条件をチップで出すのに使う。
-const labelOfOption = (
-  options: { label: string; value: string }[],
-  value: string
-): string => options.find((option) => option.value === value)?.label ?? value;
 
 // 同一値のセルを縦結合するための行スパン計算
 // keyFn でグループ判定し、グループ先頭行では連続行数、それ以外は1を返す
@@ -354,7 +317,7 @@ export default function AnnualPlanCreation() {
     selectedMetaBrands.length > 0 || selectedContainerCapacities.length > 0;
 
   // 未保存の編集があるか（保存ボタンの活性制御・遷移時のアラート用）
-  const [, setIsDirty] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
   // 編集セルの変更ハイライト（黄）。変更の追跡・判定は共通フックに任せ、
   // 色付けは共通の cellClassRules（ag-cell-changed）が context.isCellChanged を見て行う（→ 02 §7.2）。
@@ -1061,13 +1024,13 @@ export default function AnnualPlanCreation() {
         ...formulaHL.cellClassRules,
       },
       // 計算式セルは計算式（式＋実値）を、それ以外はセル値をツールチップ表示
-      tooltipValueGetter: formulaHL.tooltipValueGetter,
+      // 計算式のセルのツールチップだけ濃いグレー地・白文字（GridTooltip。UI/UX分科会 第4回 決定23）
+      ...formulaHL.tooltipProps,
     }),
     [formulaHL]
   );
 
-  // 戻る・保存の確認ダイアログ表示状態
-  const [isBackConfirmShown, setIsBackConfirmShown] = useState(false);
+  // 保存の確認ダイアログ表示状態
   const [isSaveConfirmShown, setIsSaveConfirmShown] = useState(false);
 
   // 保存（旧「反映」）。現状はモックのため未保存フラグを解除する。
@@ -1110,7 +1073,7 @@ export default function AnnualPlanCreation() {
             {/* ページ自体はスクロールさせず、下端の表のカードに「基本情報・条件を引いた残り」の高さを割り当てる
                 （計画一覧と同じ構成）。画面が低く表の下限 15rem を割り込む場合は、はみ出した分だけこの領域がスクロールする */}
             <div className="min-w-300 h-full flex flex-col">
-              <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+              <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
                 {/* 画面名はヘッダー（システム名の右）に表示する */}
                 <ScreenTitle title="年間計画作成" />
 
@@ -1132,121 +1095,27 @@ export default function AnnualPlanCreation() {
                   />
                 </div>
 
-                {/* 条件エリア（対象年・メタブランド・容器容量G。右ペインは使わない → UX-243） */}
-                <div className={`${CARD_CLASS} p-4 mb-3 shrink-0`}>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    {/* 対象年 */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <label className="text-sm text-gray-700 font-medium whitespace-nowrap">
-                        対象年:
-                      </label>
-                      {/* 選択肢は過去2年・当年・翌年の4年分（10/20手売りセッション 決定事項13） */}
-                      <SingleCombobox
-                        ariaLabel="対象年"
-                        className="w-28"
-                        options={[
-                          ...TARGET_YEAR_OPTIONS.map((year) => ({
-                            value: year,
-                            label: year,
-                          })),
-                        ]}
-                        value={selectedYear}
-                        onChange={handleYearChange}
-                        searchable={false}
-                      />
-                    </div>
-                    {/* メタブランド・容器容量G（プルダウンを閉じた時点で表に反映する。
-                        「すべてリセット」は設けない。条件を変えるときは選び直す（10/20手売りセッション 決定事項34）） */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <label
-                        htmlFor="annual-meta-brand"
-                        className="text-sm text-gray-700 font-medium whitespace-nowrap"
-                      >
-                        メタブランド:
-                      </label>
-                      <MultiCombobox
-                        id="annual-meta-brand"
-                        className="w-48"
-                        options={ANNUAL_META_BRAND_OPTIONS}
-                        value={draftMetaBrands}
-                        onChange={setDraftMetaBrands}
-                        onOpenChange={handleConditionOpenChange}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <label
-                        htmlFor="annual-container"
-                        className="text-sm text-gray-700 font-medium whitespace-nowrap"
-                      >
-                        容器容量G:
-                      </label>
-                      <MultiCombobox
-                        id="annual-container"
-                        className="w-48"
-                        options={ANNUAL_CONTAINER_OPTIONS}
-                        value={draftContainerCapacities}
-                        onChange={setDraftContainerCapacities}
-                        onOpenChange={handleConditionOpenChange}
-                      />
-                    </div>
-
-                    {/* 実績反映済みセルの凡例。計画詳細(マージン率固定・NET入力)の
-                        年間集計と同じく「サンプル → 説明」の順で表示する。
-                        函数の実績反映月は灰背景＋左上の三角（existingFuncCellStyle）で
-                        編集不可を示すため、サンプルも同じ体裁にする。
-                        函数は桁区切りを付けない表示のためサンプルは「XXX」とする。 */}
-                    <div className="ml-auto flex items-center gap-1 text-sm">
-                      <span
-                        className="text-black px-2 py-1 font-medium"
-                        style={existingFuncCellStyle({
-                          backgroundColor: GRID_COLORS.readonly,
-                        })}
-                      >
-                        XXX
-                      </span>
-                      <span className="text-black bg-white px-2 py-1">
-                        ：実績反映済みセル
-                      </span>
-                      {/* 凡例「入力不可（ギフトの実績は上旬に集約）」は、ただのグレーアウトと
-                          見分けがつかないため設けない（10/20手売りセッション 決定事項16） */}
-                    </div>
-                  </div>
-                  {/* 選んだ条件（確定済み）をすべてチップで出す。プルダウンのボタンは「先頭 他N件」までしか出ないため。
-                      メタブランドと容器容量Gは別の行にする（メタブランドは青・容器容量Gは緑。選んでいない項目の行は出さない → UX-243） */}
-                  {selectedMetaBrands.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      <span className="w-20 shrink-0 text-xs text-gray-700">
-                        メタブランド:
-                      </span>
-                      {selectedMetaBrands.map((value) => (
-                        <span
-                          key={`meta-${value}`}
-                          className="rounded px-2 py-0.5 text-xs bg-blue-50 text-blue-700"
-                        >
-                          {labelOfOption(ANNUAL_META_BRAND_OPTIONS, value)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {selectedContainerCapacities.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      <span className="w-20 shrink-0 text-xs text-gray-700">
-                        容器容量G:
-                      </span>
-                      {selectedContainerCapacities.map((value) => (
-                        <span
-                          key={`capacity-${value}`}
-                          className="rounded px-2 py-0.5 text-xs bg-green-50 text-green-700"
-                        >
-                          {labelOfOption(ANNUAL_CONTAINER_OPTIONS, value)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {/* 条件選択（対象年・メタブランド・容器容量G。右ペインは使わない → UX-243。
+                    タイトル付きの開閉できるカード → UI/UX分科会 第4回 決定18・UX-267） */}
+                <AnnualConditionCard
+                  selectedYear={selectedYear}
+                  onYearChange={handleYearChange}
+                  draftMetaBrands={draftMetaBrands}
+                  onDraftMetaBrandsChange={setDraftMetaBrands}
+                  draftContainerCapacities={draftContainerCapacities}
+                  onDraftContainerCapacitiesChange={setDraftContainerCapacities}
+                  onConditionOpenChange={handleConditionOpenChange}
+                  selectedMetaBrands={selectedMetaBrands}
+                  selectedContainerCapacities={selectedContainerCapacities}
+                />
 
                 {/* メインテーブル。基本情報・条件の下の残りの高さいっぱいに広げる（下限 15rem。ブラウザのツールバー等で画面が低い標準倍率でも縦スクロールを出さない） */}
-                <div className={`${CARD_CLASS} flex-1 min-h-60`}>
+                <div className={`${CARD_CLASS} flex-1 min-h-60 flex flex-col`}>
+                  {/* 表のすぐ上の行：表全体の凡例（実績反映済みセル）を常に出す。条件選択のカードを畳んでも隠れないよう
+                      カードの外に出した（GridLegend。→ 02 §7「色の凡例」・UX-211・UX-267） */}
+                  <div className="flex shrink-0 justify-end px-3 py-2">
+                    <GridLegend items={ANNUAL_GRID_LEGEND} />
+                  </div>
                   {/* 支払申請一覧参照と同じ共通テーマ（GRID_THEME）を使用。
                       theme= は指定せず App.tsx の provideGlobalGridOptions に委譲する。
                       通常行の横罫線は共通テーマ（rowBorder）で付与する（明細の縦罫線は引かない → 02 §7「罫線」）。
@@ -1267,7 +1136,7 @@ export default function AnnualPlanCreation() {
                       align-items: stretch;
                     }
                   `}</style>
-                  <div className="h-full annual-plan-grid">
+                  <div className="min-h-0 flex-1 annual-plan-grid">
                     <AgGridReact
                       {...planGridColumnStateProps}
                       rowData={displayedRowData}
@@ -1283,8 +1152,6 @@ export default function AnnualPlanCreation() {
                       onCellValueChanged={handleCellValueChanged}
                       onCellMouseOver={formulaHL.onCellMouseOver}
                       onCellMouseOut={formulaHL.onCellMouseOut}
-                      // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-                      tooltipShowMode="standard"
                       tooltipShowDelay={300}
                       tooltipHideDelay={5000}
                       // 条件未選択（初期表示）は計画表を空表示にする
@@ -1303,52 +1170,49 @@ export default function AnnualPlanCreation() {
           </div>
 
           {/* フッター：アクションボタン */}
-          <div className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0">
+          {/* data-screen-footer：画面下部のアクションバーの目印（プルダウンの一覧をこの上端までに収める → 02 §13.2） */}
+          <div
+            data-screen-footer
+            className="bg-white border-t border-gray-200 px-3 py-2 flex-shrink-0"
+          >
             <div className="flex flex-wrap gap-3 justify-between">
               <div>
-                {/* 計画詳細へ戻る（計画詳細のフッターと同じデザイン） */}
-                <Button
-                  variant="outline"
-                  onClick={() => setIsBackConfirmShown(true)}
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50 h-9 rounded-lg"
+                {/* 計画詳細へ戻る（フッターの操作ボタンはネイティブ button ＋ btn-action-base btn-action-* → 02 §6） */}
+                <button
+                  type="button"
+                  className="btn-action-base btn-action-outline"
+                  // 入力があるときだけ画面移動の確認を出す（フッター動線の整理「編集アリ→ダイアログ」）
+                  onClick={() =>
+                    void leaveWithDiscardConfirm(isDirty, handleBack)
+                  }
                 >
-                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  <ArrowLeft className="h-4 w-4" />
                   計画詳細へ戻る
-                </Button>
+                </button>
               </div>
 
               <div className="flex flex-wrap gap-3 items-center">
-                <Button
+                <button
+                  type="button"
+                  className="btn-action-base btn-action-blue"
                   onClick={() => setIsSaveConfirmShown(true)}
-                  className={`${BUTTON_STYLES.primary} ${BUTTON_BASE} h-9`}
                 >
-                  <Save className="h-4 w-4 mr-2" />
+                  <Save className="h-4 w-4" />
                   保存/反映
-                </Button>
+                </button>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 戻る（画面移動）の確認 */}
-      <ConfirmDialog
-        open={isBackConfirmShown}
-        title="画面移動の確認"
-        confirmLabel="移動"
-        description="入力中のデータが破棄されます。本当によろしいですか？"
-        onConfirm={() => {
-          setIsBackConfirmShown(false);
-          handleBack();
-        }}
-        onCancel={() => setIsBackConfirmShown(false)}
-      />
-
       {/* 保存の確認 */}
       <ConfirmDialog
         open={isSaveConfirmShown}
         title="保存の確認"
         confirmLabel="保存"
+        // 実行ボタンはフッターの「保存/反映」と同じ青
+        confirmClassName={confirmButtonClassOf('保存')}
         description="年間計画を保存します。対象となるすべての販売計画表のデータを更新します。本当によろしいですか？"
         onConfirm={() => {
           setIsSaveConfirmShown(false);

@@ -30,8 +30,16 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 import type { CommentHistoryItem } from '@/components/shared/common/CommentHistoryCard';
+import { useInputActivity } from '@/components/ui/use-input-activity';
+import {
+  leaveWithDiscardConfirm,
+  runFooterOperation,
+} from '@/components/shared/common/footerOperation';
 import { usePaymentCommentLog } from '@/features/payment/shared/payment-detail/usePaymentCommentLog';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
+import { useBackToList } from '@/components/ui/use-list-search';
+import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
+import { useNextSlip } from '@/features/payment/shared/payment-detail/nextSlip';
 
 // ── モックデータ ────────────────────────────────────────────
 
@@ -82,15 +90,35 @@ const COMMENT_HISTORY_DATA: CommentHistoryItem[] = [
 ];
 
 export default function TransferDetail() {
+  // 画面の切り替え（→ ui/use-app-navigation）
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
+  // 入力の有無（「一覧へ戻る」で、入力があるときだけ画面移動の確認を出す。保存・申請・取消しで解除）
+  const activity = useInputActivity();
+  // 次の伝票（支払一覧に見えていた順。振替も対象 → shared/payment-detail/nextSlip.ts。UI/UX分科会 第4回 決定10〜12）
+  const nextSlip = useNextSlip();
   // フッターのコメント入力（差戻し理由など。支払詳細(その他)と同様）
   const [commentInput, setCommentInput] = useState('');
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, recordAction } = usePaymentCommentLog({
+  // 押したときの確認・トーストは ASD「フッター動線の整理」の振替の表のとおり（画面に留まる。第4回 決定7）
+  const { log: commentLog, runAction } = usePaymentCommentLog({
     userName: CURRENT_USER_NAME,
     commentInput,
     setCommentInput,
     items: COMMENT_HISTORY_DATA,
+    subject: '振替',
   });
+  // 取消し：入力していた内容がすべて消えるため、確認してからトーストを出す（画面に留まる。第4回 決定14）
+  const handleCancelTransfer = () =>
+    void runFooterOperation({
+      flow: { confirm: true, toast: true },
+      label: '取消し',
+      subject: '振替',
+      confirmNote: '入力した内容はすべて消えます。',
+      toastText: '振替を取り消しました。',
+      // TODO: 振替の取消し（API連携・未実装）
+      perform: activity.reset,
+    });
   // コメント履歴（右ペイン）。基本情報のステータス横のボタンから開く。
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
     useState(false);
@@ -217,13 +245,19 @@ export default function TransferDetail() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden">
+    <div
+      className="flex h-full w-full overflow-hidden"
+      {...activity.captureHandlers}
+    >
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
-        <div className="flex-1 overflow-x-auto overflow-y-auto">
+        {/* 「次の伝票へ」で開いたときは本文を薄い状態から出し直し、伝票が変わったことを見せる（第4回 決定11） */}
+        <div
+          className={`flex-1 overflow-x-auto overflow-y-auto ${nextSlip.slipBodyClassName}`}
+        >
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="振替詳細" />
 
@@ -292,17 +326,33 @@ export default function TransferDetail() {
         {/* フッターエリア（固定） */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
+          className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div className="flex flex-wrap gap-3">
               <button
                 className="btn-action-base btn-action-outline"
                 aria-label="一覧へ戻る"
+                onClick={() =>
+                  void leaveWithDiscardConfirm(activity.isEdited(), () =>
+                    backToList('payment-list')
+                  )
+                }
               >
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
+              {/* 次の伝票へ：支払一覧に見えていた順で次の伝票へ移る。最後の伝票・支払一覧以外から開いたときは非活性。
+                  入力があれば画面移動の確認を出す（UI/UX分科会 第4回 決定10〜12） */}
+              <NextSlipButton
+                onClick={() =>
+                  void leaveWithDiscardConfirm(
+                    activity.isEdited(),
+                    nextSlip.goNextSlip
+                  )
+                }
+                disabled={!nextSlip.hasNextSlip}
+              />
               {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
               <FooterCommentButton
                 hasDraft={commentInput.trim() !== ''}
@@ -318,6 +368,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="取消し"
+                onClick={handleCancelTransfer}
               >
                 <X className="h-4 w-4" />
                 取消し
@@ -325,7 +376,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
-                onClick={() => recordAction('reject')}
+                onClick={() => void runAction('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -333,7 +384,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="承認"
-                onClick={() => recordAction('approve')}
+                onClick={() => void runAction('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -342,7 +393,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="検印"
-                onClick={() => recordAction('seal')}
+                onClick={() => void runAction('seal')}
               >
                 <Stamp className="h-4 w-4" />
                 検印
@@ -350,7 +401,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-outline-blue"
                 aria-label="取戻し"
-                onClick={() => recordAction('withdraw')}
+                onClick={() => void runAction('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -358,7 +409,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="申請"
-                onClick={() => recordAction('apply')}
+                onClick={() => void runAction('apply', activity.reset)}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -366,7 +417,7 @@ export default function TransferDetail() {
               <button
                 className="btn-action-base btn-action-blue"
                 aria-label="保存"
-                onClick={() => recordAction('save')}
+                onClick={() => void runAction('save', activity.reset)}
               >
                 <Save className="h-4 w-4" />
                 保存

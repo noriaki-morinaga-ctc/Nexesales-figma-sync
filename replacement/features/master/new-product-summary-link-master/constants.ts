@@ -29,7 +29,6 @@ export const NEW_PRODUCT_SUMMARY_LINK_DEF: MasterScreenDef = {
       required: true,
       options: SUMMARY_PRODUCT_CODE_NAME_WITH_DUMMY,
       codeLabel: 'サマリ商品コード',
-      nameLabel: 'サマリ商品名称',
     },
     {
       key: 'salesItem',
@@ -39,7 +38,7 @@ export const NEW_PRODUCT_SUMMARY_LINK_DEF: MasterScreenDef = {
       required: true,
       options: SALES_ITEM_CODE_NAME,
       codeLabel: '販売アイテム内部コード',
-      nameLabel: '商品名称',
+      nameLabel: '販売アイテム',
     },
     {
       key: 'itemStart',

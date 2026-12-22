@@ -12,7 +12,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 
-import type { ConfirmAction } from '@/features/payment/payment-detail-vending/paymentDetailVending.types';
+import type { PaymentFooterAction } from '@/utils/payment/payment-detail/paymentFooterActions';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import { type PaymentFooterActionState } from '@/utils/payment/payment-detail/paymentFooterActions';
@@ -32,11 +32,15 @@ interface PaymentDetailFooterProps {
   // 一覧へ戻る（確認ダイアログを開く）
   onBack: () => void;
   // 申請／取戻し／承認／検印／差戻しの確認を開く
-  onConfirmAction: (action: Exclude<ConfirmAction, null>) => void;
+  onConfirmAction: (
+    action: Exclude<PaymentFooterAction, 'save' | 'noPayment'>
+  ) => void;
   // 保存
   onSave: () => void;
   // 次の伝票へ（入力があれば画面移動の確認を出す → usePaymentDetailGuard）
   onNextSlip: () => void;
+  // 次の伝票が無い（最後の伝票・支払一覧以外から開いたとき）。「次の伝票へ」を非活性にする
+  nextSlipDisabled: boolean;
   // ボタンの活性（ステータスで決める → paymentFooterActionStateOf。押せないボタンは灰色）
   actions: PaymentFooterActionState;
 }
@@ -51,12 +55,13 @@ export function PaymentDetailFooter({
   onConfirmAction,
   onSave,
   onNextSlip,
+  nextSlipDisabled,
   actions,
 }: PaymentDetailFooterProps) {
   return (
     <div
       data-screen-footer
-      className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
+      className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
     >
       <div className="flex flex-wrap gap-3 justify-between">
         <div className="flex flex-wrap gap-3">
@@ -68,9 +73,9 @@ export function PaymentDetailFooter({
             <ArrowLeft className="h-4 w-4" />
             一覧へ戻る
           </button>
-          {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
-                入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
-          <NextSlipButton onClick={onNextSlip} />
+          {/* 次の伝票へ：支払一覧に見えていた順で次の伝票へ移る。最後の伝票・支払一覧以外から開いたときは非活性
+                （→ shared/payment-detail/nextSlip.ts。UI/UX分科会 第4回 決定10〜12）。入力があれば画面移動の確認を出す（第2回 決定5）。 */}
+          <NextSlipButton onClick={onNextSlip} disabled={nextSlipDisabled} />
           {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
           <FooterCommentButton
             hasDraft={commentInput.trim() !== ''}

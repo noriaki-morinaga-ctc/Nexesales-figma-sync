@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
@@ -29,10 +29,6 @@ import {
 } from '@/utils/sales-plan/common/costUnitPrice';
 import { DEFAULT_COMMON_RATE_SETTINGS } from '@/constants/commonRateSettings';
 import { DEFAULT_TARGET_MONTH_IDX0 } from '@/constants/defaultAggregationSource';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
 import { makeTreeValueFor } from '@/utils/sales-plan/common/aggregationTreeValue';
 import { AggregationItemTreeTable } from '@/features/sales-plan/shared/common/AggregationItemTreeTable';
 import { AnnualTotalTab, AnnualTotalLegend } from './AnnualTotalTab';
@@ -373,20 +369,6 @@ export function PlanAggregationPane({
   // 集計表の列の状態を保存するキーの頭（画面ごとに一意。開閉の保存キーと同じ頭を使う）
   const columnStateBase = expandStateKey ?? 'PlanAgg';
 
-  // 下端のつまみ（ドラッグで高さを変える）。ドラッグを始めたら、そのときの表の高さから変える（→ 02 §7・UX-242）
-  const detailResize = useResizableHeight({
-    defaultHeight: DETAIL_TABLE_MAX_HEIGHT_PX,
-  });
-  const annualResize = useResizableHeight({
-    defaultHeight: TOTAL_TABLE_MAX_HEIGHT_PX,
-  });
-  const expenseResize = useResizableHeight({
-    defaultHeight: TOTAL_TABLE_MAX_HEIGHT_PX,
-  });
-  const detailBoxRef = useRef<HTMLDivElement>(null);
-  const annualBoxRef = useRef<HTMLDivElement>(null);
-  const expenseBoxRef = useRef<HTMLDivElement>(null);
-
   return (
     <CollapsibleCard
       title="販売計画(集計)"
@@ -450,123 +432,62 @@ export function PlanAggregationPane({
         {/* 表表示 */}
         {activeTab === 'detail' && (
           <div className="mb-4">
-            <div ref={detailBoxRef}>
-              {/* 課題0623：詳細タブの集計表を表示項目ドリルダウン（資料「各項目_折りたたみ表示」準拠・
+            {/* 課題0623：詳細タブの集計表を表示項目ドリルダウン（資料「各項目_折りたたみ表示」準拠・
                 補足3-1計算・補助項目を表示）へ統一。期間はタイトル行の期間の切替に従う */}
-              <AggregationItemTreeTable
-                view="monthlyDetail"
-                valueFor={detailValueFor}
-                // 高さは行の数に合わせ、上限で止めて表の中でスクロールする（表の下に空きを作らない）。
-                // つまみをドラッグした後はその高さで固定する（→ 02 §7・UX-242）
-                {...(detailResize.isResized
-                  ? { height: detailResize.height }
-                  : { maxHeight: DETAIL_TABLE_MAX_HEIGHT_PX })}
-                // ドリルダウンの開閉状態を画面ごとに保存する
-                // （補助項目の表示／非表示それぞれで別に保持される）
-                expandStateKey={expandStateKey}
-                // v2：数値列の flex をやめ、値に合わせた幅にした（UX-242。保存済みの flex の幅を使わない）
-                columnStateKey={`${columnStateBase}.detail.columnState.v2`}
-              />
-            </div>
-            {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、年間集計・拡売費集計と統一する */}
-            <div className="relative h-2">
-              <ResizeHandle
-                onMouseDown={(e) =>
-                  detailResize.handleMouseDown(
-                    e,
-                    detailBoxRef.current?.offsetHeight
-                  )
-                }
-              />
-            </div>
+            <AggregationItemTreeTable
+              view="monthlyDetail"
+              valueFor={detailValueFor}
+              // 高さは行の数に合わせ、上限で止めて表の中でスクロールする（表の下に空きを作らない）。
+              // 集計表はつまみで高さを変えない（→ 02 §7「集計表の幅と高さ」・UI/UX分科会 第4回 決定20）
+              maxHeight={DETAIL_TABLE_MAX_HEIGHT_PX}
+              // ドリルダウンの開閉状態を画面ごとに保存する
+              // （補助項目の表示／非表示それぞれで別に保持される）
+              expandStateKey={expandStateKey}
+              // v2：数値列の flex をやめ、値に合わせた幅にした（UX-242。保存済みの flex の幅を使わない）
+              columnStateKey={`${columnStateBase}.detail.columnState.v2`}
+            />
           </div>
         )}
 
         {/* 年間集計表示 */}
         {activeTab === 'annual' && (
           <div className="mb-4">
-            <div
-              ref={annualBoxRef}
-              style={
-                annualResize.isResized
-                  ? { height: annualResize.height }
-                  : undefined
+            <AnnualTotalTab
+              // 凡例は条件の帯の右端に出す（UX-245）
+              hideLegend
+              // 高さは行の数に合わせ、上限で止める（つまみは付けない → 02 §7・UI/UX分科会 第4回 決定20）
+              maxHeight={TOTAL_TABLE_MAX_HEIGHT_PX}
+              columnStateKey={`${columnStateBase}.annual.columnState`}
+              source={source}
+              isWholesaleContext
+              displayUnit={displayUnit}
+              aggFilter={aggFilter}
+              // 指定時は詳細・グラフタブと同じく基本情報の対象年月を基準月にする
+              targetMonth={
+                linkTotalTabsToTargetMonth ? selectedMonth : undefined
               }
-            >
-              <AnnualTotalTab
-                // 凡例は条件の帯の右端に出す（UX-245）
-                hideLegend
-                // 高さは行の数に合わせ、上限で止める。つまみをドラッグした後は親の高さいっぱい（→ 02 §7・UX-242）
-                maxHeight={
-                  annualResize.isResized ? undefined : TOTAL_TABLE_MAX_HEIGHT_PX
-                }
-                columnStateKey={`${columnStateBase}.annual.columnState`}
-                source={source}
-                isWholesaleContext
-                displayUnit={displayUnit}
-                aggFilter={aggFilter}
-                // 指定時は詳細・グラフタブと同じく基本情報の対象年月を基準月にする
-                targetMonth={
-                  linkTotalTabsToTargetMonth ? selectedMonth : undefined
-                }
-              />
-            </div>
-            {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、詳細タブと統一する */}
-            <div className="relative h-2">
-              <ResizeHandle
-                onMouseDown={(e) =>
-                  annualResize.handleMouseDown(
-                    e,
-                    annualBoxRef.current?.offsetHeight
-                  )
-                }
-              />
-            </div>
+            />
           </div>
         )}
 
         {/* 拡売費集計表示 */}
         {activeTab === 'expense' && (
           <div className="mb-4">
-            <div
-              ref={expenseBoxRef}
-              style={
-                expenseResize.isResized
-                  ? { height: expenseResize.height }
-                  : undefined
+            <PromotionCostTotalTab
+              // 凡例は条件の帯の右端に出す（UX-245）
+              hideLegend
+              // 高さは行の数に合わせ、上限で止める（つまみは付けない → 02 §7・UI/UX分科会 第4回 決定20）
+              maxHeight={TOTAL_TABLE_MAX_HEIGHT_PX}
+              columnStateKey={`${columnStateBase}.expense.columnState`}
+              source={source}
+              displayUnit={displayUnit}
+              // 拡売費集計でも集計単位②（容器容量G）を集計に反映する
+              aggFilter={aggFilter}
+              // 指定時は詳細・グラフタブと同じく基本情報の対象年月を基準月にする
+              targetMonth={
+                linkTotalTabsToTargetMonth ? selectedMonth : undefined
               }
-            >
-              <PromotionCostTotalTab
-                // 凡例は条件の帯の右端に出す（UX-245）
-                hideLegend
-                // 高さは行の数に合わせ、上限で止める。つまみをドラッグした後は親の高さいっぱい（→ 02 §7・UX-242）
-                maxHeight={
-                  expenseResize.isResized
-                    ? undefined
-                    : TOTAL_TABLE_MAX_HEIGHT_PX
-                }
-                columnStateKey={`${columnStateBase}.expense.columnState`}
-                source={source}
-                displayUnit={displayUnit}
-                // 拡売費集計でも集計単位②（容器容量G）を集計に反映する
-                aggFilter={aggFilter}
-                // 指定時は詳細・グラフタブと同じく基本情報の対象年月を基準月にする
-                targetMonth={
-                  linkTotalTabsToTargetMonth ? selectedMonth : undefined
-                }
-              />
-            </div>
-            {/* リサイズハンドルはAG Gridの外（表の下端）に配置し、詳細タブと統一する */}
-            <div className="relative h-2">
-              <ResizeHandle
-                onMouseDown={(e) =>
-                  expenseResize.handleMouseDown(
-                    e,
-                    expenseBoxRef.current?.offsetHeight
-                  )
-                }
-              />
-            </div>
+            />
           </div>
         )}
       </div>

@@ -10,10 +10,12 @@ import type {
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { NumericInput } from '@/components/ui/numeric-input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 import { AggregationPane } from './components/AggregationPane';
-import { BasicInfoCard } from './components/BasicInfoCard';
+import {
+  BasicInfoCard,
+  BASIC_INFO_INITIAL_YEAR_MONTH,
+} from './components/BasicInfoCard';
 import { PlanDetailFooter } from './components/PlanDetailFooter';
 import {
   GRID_BASE_PROPS,
@@ -28,8 +30,7 @@ import {
   GRID_EMPTY_TEXT,
   useGridColumnState,
   useFitColumnsToGridWidth,
-  useFitGridHeightToRows,
-  viewportGridHeight,
+  useDetailGridHeight,
   autoSizeColumnsWithTwoLineHeaders,
   readSavedColumnState,
   saveGridColumnState,
@@ -56,7 +57,6 @@ import { createCommentHistory } from '@/mocks/sales-plan/plan-detail-vending/com
 import { usePlanCommentLog } from '@/features/sales-plan/shared/plan-detail/usePlanCommentLog';
 import {
   EXPENSE_RECALC_ROW_ORDER,
-  EXPENSE_CROSS_GRID_REF_MAP,
   CLICK_HIGHLIGHT_BORDER,
   REF_HIGHLIGHT_BORDER,
   DEP_HIGHLIGHT_BORDER,
@@ -65,7 +65,6 @@ import {
   DIFF_MODE_TOOLTIP,
 } from './constants';
 import {
-  bfs,
   calcHeaderDiff,
   computeHeaderDependents,
   computeHeaderRefs,
@@ -82,7 +81,12 @@ import {
 } from './utils';
 import { buildSalesPlanColumnDefs } from './utilsSalesPlanColumns';
 import {
+  expenseDependentsFrom,
+  salesDependentsFrom,
+} from './utilsFormulaDependents';
+import {
   buildExpensePlanColumnDefs,
+  EXPENSE_RATE_COL_ID,
   expenseNodeAt,
   expenseRowNo,
   isExpenseUnitRow,
@@ -91,8 +95,10 @@ import { ScreenLinkButton } from '@/components/shared/common/ScreenLinkButton';
 import { FormulaGuideToggle } from '@/components/shared/common/FormulaGuideToggle';
 import { HeaderDivider } from '@/components/shared/common/HeaderDivider';
 import { SegmentToggle } from '@/components/shared/common/SegmentToggle';
-import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { useInputActivity } from '@/components/ui/use-input-activity';
+import { leaveWithDiscardConfirm } from '@/components/shared/common/footerOperation';
 import { CURRENT_USER_NAME } from '@/mocks/common/planBasicInfo';
+import { useBackToList } from '@/components/ui/use-list-search';
 
 // 値の全角「－」（比較対象なし等の目印として値に持つ）は、表示だけ半角「-」にそろえる
 // （画面設計標準 3.11。グレーは defaultColDef の cellClassRules 'cell-empty'）。
@@ -112,10 +118,6 @@ const CELL_CLASS_RULES = {
 // 列構成を変えたら末尾のバージョンを上げる（旧状態だと新列が末尾に回るため）。
 // ※ 初回アクセスの自動列幅調整は「保存済みの列設定が無いこと」を条件に実行するため、
 //   既定の列幅を変えたときもバージョンを上げて旧設定を破棄する。
-// 経費計画の表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部の余白と、カードの見出し・余白）。
-// カードの見出しから表の下端までが画面にちょうど収まる値（UX-203。実測で決めた値）。
-// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
-const EXPENSE_PLAN_GRID_OFFSET_REM = 10;
 // 経費計画の行の数の見積もり（測る前の高さに使う。測った後は表示している行の数で決まる）
 const EXPENSE_PLAN_ROW_COUNT_ESTIMATE = 19;
 const SALES_PLAN_COLUMN_STATE_KEY = 'salesPlanVending.salesPlan.columnState.v8';
@@ -268,9 +270,13 @@ const expenseBaselineData = EXPENSE_BASELINE;
 
 export default function PlanDetailVending() {
   // 画面の切り替え（→ ui/use-app-navigation）
-  const navigate = useAppNavigation();
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
   // 「一覧へ戻る」押下時の確認ダイアログ表示状態
-  const [isBackConfirmShown, setIsBackConfirmShown] = useState(false);
+  // 基本情報の対象年月（YYYY/MM）。販売計画(集計)の対象月にも使う（Figma 計画詳細(自販機) #51・UI/UX UX-255）
+  const [targetYearMonth, setTargetYearMonth] = useState(
+    BASIC_INFO_INITIAL_YEAR_MONTH
+  );
   const [isSalesPlanOpen, setIsSalesPlanOpen] = useState(true);
   const [isExpensePlanOpen, setIsExpensePlanOpen] = useState(true);
 
@@ -331,14 +337,16 @@ export default function PlanDetailVending() {
   // actionType は行った操作、status はその操作の後の計画ステータス。共通部品 CommentHistoryPane で表示する（UI/UX UX-075）。
   const [commentHistory] = useState(createCommentHistory);
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, recordAction: handlePlanAction } = usePlanCommentLog(
-    {
-      userName: CURRENT_USER_NAME,
-      items: commentHistory,
-      commentInput,
-      setCommentInput,
-    }
-  );
+  // 押した後の確認・トースト・遷移は ASD「フッター動線の整理」の計画の表のとおり（申請・承認・差戻しの後は計画一覧へ。第4回 決定7）
+  const { log: commentLog, runAction } = usePlanCommentLog({
+    userName: CURRENT_USER_NAME,
+    items: commentHistory,
+    commentInput,
+    setCommentInput,
+    onToList: () => backToList('plan-list'),
+  });
+  // 入力の有無（「一覧へ戻る」で、入力があるときだけ画面移動の確認を出す。保存で解除）
+  const activity = useInputActivity();
   const isDiffModeRef = useRef(false);
 
   // 値を変えたセルの強調（薄い黄＋オレンジ枠。元の値に戻したら解除 → 02 §7.2）。グリッドごとに1つ。
@@ -386,11 +394,10 @@ export default function PlanDetailVending() {
   // 既定のレイアウトと同じく、値に合わせて自動調整する（見出しは折り返す → skipHeader）
   const salesPlanFit = useFitColumnsToGridWidth({ skipHeader: true });
   const expensePlanFit = useFitColumnsToGridWidth({ skipHeader: true });
-  // 経費計画の表の高さ：行の数に合わせ（全行を出す）、画面に収まらないときは上の入れ物の maxHeight で止める（UX-203）
-  const expensePlanHeight = useFitGridHeightToRows({
+  // 経費計画の表の高さ（画面のいちばん下の表）。行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+  //（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const expensePlanHeight = useDetailGridHeight({
     rowCount: EXPENSE_PLAN_ROW_COUNT_ESTIMATE,
-    maxRows: Number.MAX_SAFE_INTEGER,
-    minRows: 1,
   });
   const salesPlanColumnStateProps = useGridColumnState(
     SALES_PLAN_COLUMN_STATE_KEY,
@@ -730,12 +737,11 @@ export default function PlanDetailVending() {
       return;
     }
 
-    // 率ボックス（オペ条件口率＝参照のみ／帳合料率＝入力可）クリック時：
-    // 通常のセルクリック処理で強調がクリアされないよう、ここで処理して return する。
-    // 率ボックスはグリッドセルではないため、クリック起点（青）はクリアする。
-    if ((params.event?.target as HTMLElement)?.dataset?.rateBox === 'true') {
-      setClickedCell(null);
+    // 経費率の列（オペ条件口率＝参照のみ／帳合料率＝入力可）のセル：起点（青）にし、
+    // 率から算出する計画金額とその先を依存セル（オレンジ）にする（UI/UX UX-260）
+    if (field === EXPENSE_RATE_COL_ID && params.data?.rateField) {
       highlightRateDependents(rowIndex);
+      setClickedCell({ grid: 'expense', cellKey: `${rowIndex}-${field}` });
       return;
     }
 
@@ -876,14 +882,14 @@ export default function PlanDetailVending() {
         }
       });
       // 計画金額の数式が率（exp_col16/exp_col17）を参照する行は、
-      // 項目名右の率ボックスも参照セル（緑）として強調する
+      // 経費率の列のセルも参照セル（緑）として強調する（UI/UX UX-260）
       const rateRowData = params.data;
       if (
         field === 'catPlan' &&
         rateRowData?.rateField &&
         formula.includes(rateRowData.rateField)
       ) {
-        cellIds.push(`${rowIndex}-${rateRowData.rateField}`);
+        cellIds.push(`${rowIndex}-${EXPENSE_RATE_COL_ID}`);
       }
       setExpenseHighlightedCells(cellIds);
       setHighlightedCells(salesRefs);
@@ -893,125 +899,15 @@ export default function PlanDetailVending() {
     }
   };
 
-  // 販売計画の逆依存マップを構築して BFS で依存セルを返す共通関数
-  // 経費計画の逆依存マップを構築するヘルパー
-  const buildExpenseReverseMap = () => {
-    const reverseMap = new Map<string, Set<string>>();
-    expensePlanDataRef.current.forEach((rowData: any, ri: number) => {
-      Object.entries(rowData).forEach(([key, val]) => {
-        if (!key.endsWith('_formula') || !val) return;
-        const targetField = key.slice(0, -'_formula'.length);
-        const refs = parseFormulaReferences(String(val));
-        refs.forEach((ref) => {
-          const cellId = expenseExcelRefToCellId(ref);
-          if (!cellId) return;
-          const srcKey = `${cellId.rowIndex}-${cellId.colId}`;
-          if (!reverseMap.has(srcKey)) reverseMap.set(srcKey, new Set());
-          reverseMap.get(srcKey)!.add(`${ri}-${targetField}`);
-        });
-      });
-    });
-    return reverseMap;
-  };
-
-  // 経費計画内で販売計画のセルを参照している数式セルを収集（クロスグリッド入口）。
-  // affectedSales を渡した場合は、その販売計画セルを参照している入口のみに絞る。
-  const getExpenseCrossGridEntries = (affectedSales?: Set<string>) => {
-    const entries: string[] = [];
-    expensePlanDataRef.current.forEach((rowData: any, ri: number) => {
-      Object.keys(rowData).forEach((key) => {
-        if (!key.endsWith('_formula') || !rowData[key]) return;
-        const formula = String(rowData[key]);
-        const matched = Object.entries(EXPENSE_CROSS_GRID_REF_MAP).some(
-          ([token, salesId]) =>
-            formula.includes(token) &&
-            (!affectedSales || affectedSales.has(salesId))
-        );
-        if (matched) {
-          entries.push(`${ri}-${key.slice(0, -'_formula'.length)}`);
-        }
-      });
-    });
-    return entries;
-  };
-
-  /**
-   * 販売計画の起点セルから依存セルを計算し、経費計画への波及も含めて返す。
-   * returns { sales: 販売計画内依存セル[], expense: 経費計画内依存セル[], salesRefs: 販売計画の参照セル[] }
-   */
-  const computeSalesDependentsFrom = (
-    startKey: string
-  ): { sales: string[]; expense: string[] } => {
-    // 販売計画の逆依存マップ
-    const salesReverseMap = new Map<string, Set<string>>();
-    salesPlanDataRef.current.forEach((rowData: any, ri: number) => {
-      Object.entries(rowData).forEach(([key, val]) => {
-        if (!key.endsWith('_formula') || !val) return;
-        const targetField = key.slice(0, -'_formula'.length);
-        parseFormulaReferences(String(val)).forEach((ref) => {
-          const cellId = excelRefToCellId(ref);
-          if (!cellId) return;
-          const srcKey = `${cellId.rowIndex}-${cellId.colId}`;
-          if (!salesReverseMap.has(srcKey))
-            salesReverseMap.set(srcKey, new Set());
-          salesReverseMap.get(srcKey)!.add(`${ri}-${targetField}`);
-        });
-      });
-    });
-
-    const salesVisited = bfs([startKey], salesReverseMap);
-    salesVisited.delete(startKey); // 起点自身は除く
-
-    // 影響を受けた販売計画セル（起点含む）が、経費計画のクロスグリッド参照
-    //（当月計画=0-col1 / 予算金額=0-col21 / 前年実績金額=0-col2）に該当する場合、
-    // その参照を入口として経費計画への波及を計算する。
-    const affectedSales = new Set<string>(salesVisited);
-    affectedSales.add(startKey);
-    let expenseVisited = new Set<string>();
-    const expenseReverseMap = buildExpenseReverseMap();
-    const crossEntries = getExpenseCrossGridEntries(affectedSales);
-    if (crossEntries.length > 0) {
-      expenseVisited = bfs(crossEntries, expenseReverseMap);
-    }
-
-    return {
-      sales: Array.from(salesVisited),
-      expense: Array.from(expenseVisited),
-    };
-  };
-
-  /**
-   * 経費計画の起点セルから依存セルを計算し、参照している販売計画セルも返す。
-   * returns { expense: 経費計画内依存セル[], salesRefs: 販売計画の参照セル[] }
-   */
-  const computeExpenseDependentsFrom = (
-    startKey: string
-  ): { expense: string[]; salesRefs: string[] } => {
-    const expenseReverseMap = buildExpenseReverseMap();
-    const expenseVisited = bfs([startKey], expenseReverseMap);
-    expenseVisited.delete(startKey);
-
-    // 依存セルの数式が参照している販売計画のセルを収集（緑で表示）
-    const salesRefs = new Set<string>();
-    expensePlanDataRef.current.forEach((rowData: any, ri: number) => {
-      Object.keys(rowData).forEach((key) => {
-        if (!key.endsWith('_formula') || !rowData[key]) return;
-        const targetField = key.slice(0, -'_formula'.length);
-        if (!expenseVisited.has(`${ri}-${targetField}`)) return;
-        const formula = String(rowData[key]);
-        Object.entries(EXPENSE_CROSS_GRID_REF_MAP).forEach(
-          ([token, salesId]) => {
-            if (formula.includes(token)) salesRefs.add(salesId);
-          }
-        );
-      });
-    });
-
-    return {
-      expense: Array.from(expenseVisited),
-      salesRefs: Array.from(salesRefs),
-    };
-  };
+  // 起点セルから依存セル（オレンジ）・参照セル（緑）を求める（数式の逆引き。→ utilsFormulaDependents）
+  const computeSalesDependentsFrom = (startKey: string) =>
+    salesDependentsFrom(
+      salesPlanDataRef.current,
+      expensePlanDataRef.current,
+      startKey
+    );
+  const computeExpenseDependentsFrom = (startKey: string) =>
+    expenseDependentsFrom(expensePlanDataRef.current, startKey);
 
   const onCellClicked = (params: any) => {
     const field = params.colDef?.field;
@@ -1334,6 +1230,8 @@ export default function PlanDetailVending() {
       {
         category: '単位',
         unit: '',
+        // 経費率は値に「%」が付くため単位を出さない（→ UX-079）
+        expenseRate: '',
         catPlan: '円',
         catHonsha: '円',
         catShishaA: '円',
@@ -1379,6 +1277,9 @@ export default function PlanDetailVending() {
     //   オペ金銭口(5)・ロケ運転費(7)・コラム料(16)・販売器具費(18)
     //   ※ロケ運転費(7)は入力可。入力後は数式をクリアして入力値を採用する。
     if (field === 'catPlan' && [5, 7, 16, 18].includes(rowIndex)) return true;
+    // 経費率の列：帳合料率（exp_col17）は入力可。オペ条件口率（exp_col16）は参照のみ（UI/UX UX-260）
+    if (field === EXPENSE_RATE_COL_ID)
+      return rowData?.rateField === 'exp_col17';
     // 拠点列（本社・支社A・支社B共通・支社B開拓）のその他経費入力セル：
     //   オペ協力金(9)・その他一時金(10)・ロケ契約料(11)・前払金：ロケ契約見込(13)
     //   ※前払金(償却)(12)・前払金：ロケ契約中(14) は参照表示のため入力不可。
@@ -2058,7 +1959,7 @@ export default function PlanDetailVending() {
   // 数式ガイドの色分け凡例と切替ボタン。販売計画・経費計画の各カードのタイトル部
   // （既存ボタンの左）へ同じものを置く。状態（showFormulaGuide）を共有しているため、
   // どちらのボタンで切り替えても両カードが連動する。
-  // 参照・依存は同じ実線で、色と凡例で区別する（UX-246 → 06 色以外の手がかり）。
+  // 凡例は色相に加え実線/破線でも参照・依存を区別する（→ 06 色以外の手がかり）。
   // 数式ガイドの ON/OFF（共通部品。ON のときは凡例も出す → 02 §6・UX-063）
   const formulaGuideActions = (
     <FormulaGuideToggle
@@ -2072,6 +1973,7 @@ export default function PlanDetailVending() {
       // 画面の外枠を高さいっぱい（min-h-full・縦の flex）にし、本文を flex-1 で伸ばす。カードを全部閉じて中身が
       // 短くなっても、フッターを画面の下端に残す（Figma 計画詳細(自販機) #53・UX-247 → 02 §13.2）
       className="min-w-300 min-h-full flex flex-col"
+      {...activity.captureHandlers}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest('.ag-cell'))
           setFormulaTooltip(null);
@@ -2079,7 +1981,7 @@ export default function PlanDetailVending() {
     >
       {/* 浮遊数式ツールチップ（共通部品。式・実値の各行は折り返さない） */}
       <FloatingFormulaTooltip tooltip={formulaTooltip} />
-      <div className="px-6 pt-3 pb-3 flex-1">
+      <div className="px-3 pt-3 pb-3 flex-1">
         {/* 画面名はヘッダー（システム名の右）に表示する。
             数式ガイドの操作は販売計画・経費計画の各カードへ置く。 */}
         <ScreenTitle title="計画詳細(自販機)" />
@@ -2091,10 +1993,13 @@ export default function PlanDetailVending() {
           headerActions={
             <ScreenLinkButton>計画詳細(管理対象商品)</ScreenLinkButton>
           }
+          targetYearMonth={targetYearMonth}
+          onTargetYearMonthChange={setTargetYearMonth}
         />
 
-        {/* 販売計画(集計)：自販機専用版（a3ec0f8時点の集計コンポーネントを固定） */}
-        <AggregationPane />
+        {/* 販売計画(集計)：自販機専用版（a3ec0f8時点の集計コンポーネントを固定）。
+            対象月は基本情報の対象年月に合わせる（Figma 計画詳細(自販機) #51・UI/UX UX-255） */}
+        <AggregationPane targetYearMonth={targetYearMonth} />
 
         {/* 販売計画と経費計画を配置（カードの間はカードの mb-3 だけ → UX-229） */}
         <div className="flex flex-col">
@@ -2389,30 +2294,17 @@ export default function PlanDetailVending() {
             }
           >
             <div className="p-2">
-              {/* 経費計画グリッド。行数が固定（経費項目＋データ種の区切り行）のため、高さは行の数に合わせ、
-                  カード全体（見出し〜表の下端）が画面に収まらないときだけ画面に収まる高さで止めて、表の中で縦にスクロールする
-                  （useFitGridHeightToRows＋viewportGridHeight。UX-203。JS で決める値のため inline style）。 */}
+              {/* 経費計画グリッド。画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが
+                  画面に収まる高さ（useDetailGridHeight。UI/UX分科会 第4回 決定21・22。JS で決める値のため inline style）。 */}
               {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
               <div
-                ref={expensePlanHeight.containerRef}
                 className="expense-plan-grid w-full"
-                style={{
-                  ...expensePlanHeight.containerStyle,
-                  maxHeight: viewportGridHeight(EXPENSE_PLAN_GRID_OFFSET_REM),
-                }}
+                {...expensePlanHeight.containerProps}
               >
                 <style>{`
                   ${gridOverrideStyles('expense-plan-grid')}
                   /* 経費項目の字下げは列定義の cellStyle（utilsExpensePlanColumns）で、
                      区切り行の配下を1段・その子行を2段にする（→ 02 §7。UX-052） */
-                  /* レート行(オペ条件口=3/帳合料=4 等)の率テキストボックスをセル右端へ
-                     寄せるため、category 列の cell-wrapper / cell-value を幅いっぱいに広げる
-                     （既定では内容幅に縮むため ml-auto が効かない） */
-                  .expense-plan-grid .ag-cell[col-id="category"] .ag-cell-wrapper,
-                  .expense-plan-grid .ag-cell[col-id="category"] .ag-cell-value {
-                    width: 100%;
-                    flex: 1 1 auto;
-                  }
                   /* 管理コード別グループの拠点列（本社・支社A・支社B共通・支社B開拓）の
                      ヘッダーを「管理コード／名称」の2段表示にする。
                      headerName の \\n の位置で必ず改行させるため white-space を pre-line にする。
@@ -2510,8 +2402,17 @@ export default function PlanDetailVending() {
         commentInput={commentInput}
         onOpenHistory={() => setIsCommentPanelOpen((v) => !v)}
         isHistoryOpen={isCommentPanelOpen}
-        onBack={() => setIsBackConfirmShown(true)}
-        onAction={handlePlanAction}
+        onBack={() =>
+          void leaveWithDiscardConfirm(activity.isEdited(), () =>
+            backToList('plan-list')
+          )
+        }
+        onAction={(action) =>
+          void runAction(action, () => {
+            // 保存したら入力ありを解除する（一覧へ戻るで確認を出さない）
+            if (action === 'save') activity.reset();
+          })
+        }
       />
 
       {/* コメント履歴右ペイン（共通部品 CommentHistoryPane。手売りの計画詳細・支払詳細と同じ形 → 02 §6） */}
@@ -2526,19 +2427,6 @@ export default function PlanDetailVending() {
           onChange: setCommentInput,
         }}
         log={commentLog}
-      />
-
-      {/* 戻る（画面移動）の確認: 入力中データの破棄を確認する */}
-      <ConfirmDialog
-        open={isBackConfirmShown}
-        title="画面移動の確認"
-        confirmLabel="移動"
-        description="入力中のデータが破棄されます。本当によろしいですか？"
-        onConfirm={() => {
-          setIsBackConfirmShown(false);
-          navigate('plan-list');
-        }}
-        onCancel={() => setIsBackConfirmShown(false)}
       />
     </div>
   );

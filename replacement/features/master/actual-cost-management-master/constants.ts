@@ -34,7 +34,6 @@ export const ACTUAL_COST_MANAGEMENT_DEF: MasterScreenDef = {
       required: true,
       options: SUMMARY_PRODUCT_CODE_NAME_NO_DUMMY,
       codeLabel: 'サマリ商品コード',
-      nameLabel: 'サマリ商品名称',
     },
     {
       key: 'actualCost',

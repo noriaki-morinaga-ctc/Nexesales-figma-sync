@@ -26,6 +26,7 @@ import {
   rateOverTextColor,
   useGridColumnState,
   withNegativeMark,
+  useFitGridHeightToRows,
 } from '@/components/grid';
 import {
   PLAN_DETAIL_DIGITS,
@@ -44,8 +45,9 @@ interface SimulationCampaignSummaryTableProps {
   showWholesaleMesh?: boolean;
   // 表示単位（円／千円）。千円時は金額列を floor(v/1000) で表示する。
   displayUnit?: 'yen' | 'thousand';
-  // 集計表（AG Grid）の高さ(px)。呼び出し側でリサイズ制御する場合に渡す。
-  height?: number;
+  // 集計表（AG Grid）の高さの上限(px)。高さは行の数に合わせ、上限で止める
+  //（集計表はつまみで高さを変えない → 02 §7「集計表の幅と高さ」・UI/UX分科会 第4回 決定20）
+  maxHeight?: number;
   // 「反映済を除く」「不採用を除く」。詳細／グラフを切り替えても保持するため親で持つ。
   shouldExcludeReflected: boolean;
   shouldExcludeRejected: boolean;
@@ -136,12 +138,15 @@ function CampaignCellRenderer(params: ICellRendererParams) {
   );
 }
 
+// 表の高さを行の数に合わせる設定（測る前は下限の行の数。見せる行の数に上限を設けず、高さの上限で止める）
+const FIT_ALL_ROWS = { rowCount: 0, maxRows: Number.POSITIVE_INFINITY };
+
 export function SimulationCampaignSummaryTable({
   columnStateKey,
   data,
   showWholesaleMesh = false,
   displayUnit = 'yen',
-  height = 400,
+  maxHeight = 400,
   shouldExcludeReflected,
   shouldExcludeRejected,
   onExcludeReflectedChange,
@@ -325,6 +330,8 @@ export function SimulationCampaignSummaryTable({
     []
   );
 
+  // 表の高さ：行の数に合わせ、上限（maxHeight）で止める
+  const tableHeight = useFitGridHeightToRows({ ...FIT_ALL_ROWS, maxHeight });
   // 企画でドリルダウン表示するためのツリー行を生成。
   // 企画行（level 0／数値は確度行の合計）＋確度行（level 1）。
   const treeRows = useMemo(() => {
@@ -439,9 +446,7 @@ export function SimulationCampaignSummaryTable({
   return (
     <div className="campaign-summary-table" style={{ width: '100%' }}>
       <style>{`
-        .campaign-summary-table .ag-cell-right {
-          text-align: right;
-        }
+        .campaign-summary-table .ag-cell-right { text-align: right; }
         /* 罫線・ヘッダ背景は共通テーマ（GRID_THEME＝支払申請一覧参照と同一）に統一 */
       `}</style>
 
@@ -467,9 +472,10 @@ export function SimulationCampaignSummaryTable({
         </label>
       </div>
 
-      <div style={{ height, width: '100%' }}>
+      <div className="w-full" {...tableHeight.containerProps}>
         <AgGridReact
           {...GRID_BASE_PROPS}
+          {...tableHeight.gridProps}
           rowData={treeRows}
           getRowId={getRowId}
           columnDefs={columnDefs}

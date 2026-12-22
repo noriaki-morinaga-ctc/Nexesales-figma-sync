@@ -59,6 +59,7 @@ import type { BillingRow, BillingStatus } from '@/types/billing';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { SearchCardTitle } from '@/components/ui/search-card-title';
+import { listSearchFieldOf } from '@/components/ui/use-list-search';
 
 // 選択条件の未選択（＝絞り込まない）を表す値。未選択は「指定なし」と表示し、
 // 「全て」の選択肢は持たない（→ 02 §9）。
@@ -100,9 +101,12 @@ const formatAmount = (value: unknown): string =>
 // 行IDは入力単位の id（BILLING_LIST で一意。→ 画面設計標準 4.7）
 const getRowId = (params: GetRowIdParams<BillingRow>) => params.data.id;
 
+// 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
+const useSearchField = listSearchFieldOf('billing-list');
+
 export default function BillingList() {
   const navigate = useAppNavigation();
-  const [criteria, setCriteria] = useState(INITIAL_CRITERIA);
+  const [criteria, setCriteria] = useSearchField('criteria', INITIAL_CRITERIA);
   // 削除の確認ダイアログの対象（AIC入力の入力単位のみ。決定25）
   const [deleteTarget, setDeleteTarget] = useState<BillingRow | null>(null);
 
@@ -337,7 +341,7 @@ export default function BillingList() {
         ),
       },
       {
-        headerName: '提供企業名',
+        headerName: '提供企業',
         field: 'providerName',
         cellClass: 'cell-left',
         width: 160,
@@ -357,7 +361,7 @@ export default function BillingList() {
         ),
       },
       {
-        headerName: '請求元企業名',
+        headerName: '請求元企業',
         field: 'billCompanyName',
         cellClass: 'cell-left',
         width: 160,
@@ -375,7 +379,7 @@ export default function BillingList() {
         ),
       },
       {
-        headerName: '請求元企業事業所名',
+        headerName: '請求元企業事業所',
         field: 'billOfficeName',
         cellClass: 'cell-left',
         width: 144,
@@ -424,7 +428,7 @@ export default function BillingList() {
       {
         // 支払処理の確定（検印）まで進んだ明細だけを集計した支払金額（税抜）。
         // 明細の支払金額合計とは名称で区別する（→ 同 決定事項20）。
-        headerName: '確定(検印)済 支払金額合計',
+        headerName: '確定（検印）済 支払金額合計',
         field: 'sealedPayAmount',
         headerTooltip: '支払処理検印済の明細の支払金額合計（税抜）',
         valueFormatter: withNegativeMark(
@@ -502,7 +506,7 @@ export default function BillingList() {
     // 横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="請求一覧" />
 
@@ -647,8 +651,6 @@ export default function BillingList() {
               getRowId={getRowId}
               columnDefs={columnDefsWithTooltip}
               defaultColDef={GRID_DEFAULT_COL_DEF}
-              // 見出しの計算式（請求金額合計 − 支払金額合計 等）をツールチップで見せるため、省略されていなくても出す
-              tooltipShowMode="standard"
               getContextMenuItems={gridFilterContextMenuItems}
               domLayout="normal"
               animateRows={true}

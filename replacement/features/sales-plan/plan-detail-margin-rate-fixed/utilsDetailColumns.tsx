@@ -72,7 +72,7 @@ import {
   withEdiPriceDiffFill,
 } from './utilsEdiColumns';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
-import { EdiBreakdownSummaryCell } from './utilsEdiBreakdown';
+import { EdiBreakdownSummaryCell } from './EdiBreakdownSummaryCell';
 
 // 明細表から受け取る状態・処理
 interface DetailColumnDeps {

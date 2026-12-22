@@ -1,19 +1,27 @@
 // 計画詳細(自販機)：経費計画グリッドの列の定義（転置：行＝経費項目、列＝拠点／区分の2段の見出し）。画面の状態・処理は引数で受け取る。
 // 画面は最初の描画で1回だけ作る（列の定義を作り直さない。値は ref から読む）。
 import type { MutableRefObject, Dispatch, SetStateAction } from 'react';
-import type { CellClassParams, GridApi, IRowNode } from 'ag-grid-community';
+import type {
+  CellClassParams,
+  EditableCallbackParams,
+  GridApi,
+  IRowNode,
+  NewValueParams,
+  ValueFormatterParams,
+  ValueGetterParams,
+  ValueSetterParams,
+} from 'ag-grid-community';
 import type {
   createExpensePlanInitialRows,
   EXPENSE_BASELINE,
 } from '@/mocks/sales-plan/plan-detail-vending/expense';
-import { Input } from '@/components/ui/input';
 import {
   GRID_COLORS,
+  GRID_EMPTY_TEXT,
   totalCellStyle,
   sectionRowCellStyle,
   withNegativeMark,
 } from '@/components/grid';
-import { TEXT_INPUT_CLASS } from '@/styles/commonStyles';
 import { REF_HIGHLIGHT_BORDER } from './constants';
 import { formatDecimal1, formatExpenseNumber } from './utils';
 
@@ -25,6 +33,9 @@ type ExpensePlanRow = ReturnType<typeof createExpensePlanInitialRows>[number];
 // 計算・色・入力の可否・数式ガイドは expensePlanData の何行目か（行の番号）で決めているため、
 // AG Grid の行の位置（rowIndex）ではなく、下の expenseRowNo／expenseNodeAt で読み替える。
 const EXPENSE_UNIT_ROW_CATEGORY = '単位';
+
+// 経費率の列（オペ条件口率・帳合料率。値は行の rateField の項目に持つ → UI/UX UX-260）
+export const EXPENSE_RATE_COL_ID = 'expenseRate';
 
 // 単位の行（固定の段の1行目）か
 export const isExpenseUnitRow = (node: IRowNode | null | undefined) =>
@@ -232,152 +243,86 @@ export const buildExpensePlanColumnDefs = ({
         if (rowData?.isGroupHeaderRow) return sectionRowCellStyle(base);
         return { ...base, backgroundColor: GRID_COLORS.readonly };
       },
-      cellRenderer: (params: any) => {
-        const label = params.value != null ? String(params.value) : '';
-        if (isExpenseUnitRow(params.node)) return label;
-        const data = params.data;
-        // レート行（オペ条件口=exp_col16 等）は項目名の右に、項目名「率」と
-        // 参照用のレート（オペ条件口率）を編集可能なテキストボックスで表示（UX-175）
-        if (data?.rateField) {
-          const rate = data[data.rateField] ?? '';
-          const rowIndex = expenseRowNo(params.node);
-          // レート(オペ条件口率・帳合料率)を小数第1位まで % 付きで表示。
-          // "－"・空・非数値は素通し。
-          const formatRate = (v: any): string => {
-            if (v == null || v === '' || v === '－') return v ?? '';
-            const n = parseFloat(String(v).replace(/[%,]/g, ''));
-            return isNaN(n) ? String(v) : formatDecimal1(n) + '%';
-          };
-          const rateDisplay = formatRate(rate);
-
-          // 差分表示モード: レート（現在値 − 基準値）を表示する。
-          // 基準値は expenseBaselineData[rowIndex][rateField] に持つ。
-          if (isDiffModeRef.current) {
-            const parseRate = (v: any) =>
-              parseFloat(
-                String(v ?? '')
-                  .replace(/[%,+]/g, '')
-                  .replace(/▲/g, '-')
-              );
-            const baseRaw = expenseBaselineData[rowIndex]?.[data.rateField];
-            const cur = parseRate(rate);
-            const base = parseRate(baseRaw);
-            // 現在値／基準値が数値でない場合は項目名のみ表示
-            if (baseRaw === undefined || isNaN(cur) || isNaN(base)) {
-              return <span>{label}</span>;
-            }
-            // 小数第1位まで表示（小数第2位を四捨五入）
-            const diff = Math.round((cur - base) * 10) / 10;
-            const diffText =
-              diff === 0
-                ? '±0.0%'
-                : diff > 0
-                  ? `+${formatDecimal1(diff)}%`
-                  : `▲${formatDecimal1(Math.abs(diff))}%`;
-            const diffColor =
-              diff > 0
-                ? GRID_COLORS.increaseText
-                : diff < 0
-                  ? GRID_COLORS.decreaseText
-                  : '#374151';
-            return (
-              // セル幅いっぱいに広げ、差分表示を ml-auto でセル右端へ寄せる
-              // （category 列の cell-wrapper/value は下部 style で幅100%に拡張）。
-              // 文字色は増減で変わる動的値のため style で渡す。
-              <span className="flex w-full items-center">
-                <span>{label}</span>
-                {/* 何の値か分かるよう、項目名「率」を添える（正式名は title。Figma 計画詳細(自販機) #34・UI/UX UX-175） */}
-                <span
-                  className="ml-auto mr-1 text-xs text-gray-600"
-                  title={data.rateLabel}
-                >
-                  率
-                </span>
-                <span
-                  className="text-xs font-medium"
-                  style={{ color: diffColor }}
-                >
-                  {diffText}
-                </span>
-              </span>
-            );
-          }
-
-          const rateKey = `${rowIndex}-${data.rateField}`;
-          // 緑＝参照セル（その行の計画金額数式から参照される）
-          const isRefHi = expenseHighlightedCellsRef.current.includes(rateKey);
-          // 帳合料率(exp_col17) は入力可。他のレート（オペ条件口率 等）は参照のみ。
-          const isRateEditable = data.rateField === 'exp_col17';
-          // 入力確定（フォーカスアウト）時に値を反映して再計算する。
-          const commitRate = (v: string) => {
-            // 表示整形（小数第1位）による見かけの差異は無視し、
-            // 数値として変化があるときだけ確定・再計算する。
-            const nv = parseFloat(String(v).replace(/[%,]/g, ''));
-            const cur = parseFloat(String(rate).replace(/[%,]/g, ''));
-            if (isNaN(nv) ? v === rate : nv === cur) return;
-            const newData = expensePlanDataRef.current.map((row, idx) =>
-              idx === rowIndex ? { ...row, [data.rateField]: v } : row
-            );
-            setExpensePlanData(newData);
-            recalculateExpensePlan();
-          };
-          return (
-            // セル幅いっぱいに広げ、入力ボックスを ml-auto でセル右端へ寄せる
-            // （category 列の cell-wrapper/value は下部 style で幅100%に拡張）。
-            <span className="flex w-full items-center">
-              <span>{label}</span>
-              {/* 何の値か分かるよう、入力欄の左に項目名「率」を添える（正式名〔オペ条件口率・帳合料率〕は title と
-                  読み上げ名。列幅に収めるため短く出す。Figma 計画詳細(自販機) #34・UI/UX UX-175） */}
-              <span
-                className="ml-auto mr-1 text-xs text-gray-600"
-                title={data.rateLabel}
-                aria-hidden="true"
-              >
-                率
-              </span>
-              <Input
-                type="text"
-                // 入力中の再レンダリングでフォーカスが外れないよう非制御入力にし、
-                // 外部値が変わったら key で再初期化する（key は spread せず直接渡す）
-                key={isRateEditable ? rateDisplay : 'readonly'}
-                {...(isRateEditable
-                  ? {
-                      // 確定は onBlur で行う
-                      defaultValue: rateDisplay,
-                      // 参照のみの率ボックスと同様に、クリック時は AG Grid の
-                      // セルクリック（onExpenseCellClicked）で依存先（オレンジ）を
-                      // 強調する。そのため data-rate-box を付け、クリックは
-                      // 伝播させる（伝播を止めると強調されない）。
-                      // 強調処理は編集を開始しないため、入力・フォーカスは妨げない。
-                      'data-rate-box': 'true',
-                      onMouseDown: (e: any) => e.stopPropagation(),
-                      onBlur: (e: any) => commitRate(e.target.value),
-                    }
-                  : {
-                      value: rateDisplay,
-                      readOnly: true,
-                      tabIndex: -1,
-                      'data-rate-box': 'true',
-                    })}
-                title={data.rateLabel}
-                aria-label={data.rateLabel}
-                // 入力欄はほかの入力欄と同じ標準の見た目（TEXT_INPUT_CLASS → 02 §10.2）
-                className={`${TEXT_INPUT_CLASS} w-20 min-w-0 text-right text-blue-600 ${
-                  isRateEditable ? 'cursor-text' : 'cursor-pointer'
-                }`}
-                style={{
-                  border: isRefHi
-                    ? REF_HIGHLIGHT_BORDER
-                    : `1px solid ${GRID_COLORS.existingFuncBorder}`,
-                  backgroundColor: isRateEditable
-                    ? GRID_COLORS.editable
-                    : GRID_COLORS.readonly,
-                }}
-              />
-            </span>
+    },
+    {
+      // 経費率（オペ条件口率・帳合料率）。経費項目のセルの中に置いていた率を、列として独立させる
+      // （Figma 計画詳細(自販機) #34・UI/UX UX-260。率の無い行はグレーの「-」）。
+      // 帳合料率は入力できる（isExpenseCellEditable）、オペ条件口率は参照のみ。値は行の rateField の項目に持つ
+      headerName: '経費率',
+      colId: EXPENSE_RATE_COL_ID,
+      field: EXPENSE_RATE_COL_ID,
+      width: 72,
+      editable: (params: EditableCallbackParams) =>
+        isExpenseCellEditable(expenseRowNo(params.node), EXPENSE_RATE_COL_ID),
+      valueGetter: (params: ValueGetterParams) => {
+        const row = params.data as Record<string, unknown> | undefined;
+        // 固定上段（単位行）は生値をそのまま表示
+        if (isExpenseUnitRow(params.node)) return row?.[EXPENSE_RATE_COL_ID];
+        const rateField = row?.rateField as string | undefined;
+        if (!row || !rateField) return '';
+        const rate = row[rateField] ?? '';
+        if (!isDiffModeRef.current) return rate;
+        // 差分表示：率（今の値 − 基準値）。基準値は expenseBaselineData[行の番号][rateField] に持つ
+        const base = (
+          expenseBaselineData[expenseRowNo(params.node)] as
+            | Record<string, unknown>
+            | undefined
+        )?.[rateField];
+        const parseRate = (v: unknown) =>
+          parseFloat(
+            String(v ?? '')
+              .replace(/[%,+]/g, '')
+              .replace(/▲/g, '-')
           );
+        const cur = parseRate(rate);
+        const baseNum = parseRate(base);
+        if (base === undefined || isNaN(cur) || isNaN(baseNum)) return '';
+        // 小数第1位まで（小数第2位を四捨五入）
+        return Math.round((cur - baseNum) * 10) / 10;
+      },
+      valueSetter: (params: ValueSetterParams) => {
+        const row = params.data as Record<string, unknown> | undefined;
+        const rateField = row?.rateField as string | undefined;
+        if (!row || !rateField) return false;
+        row[rateField] = params.newValue;
+        return true;
+      },
+      valueFormatter: withNegativeMark((params: ValueFormatterParams) => {
+        if (isExpenseUnitRow(params.node)) return String(params.value ?? '');
+        const v = params.value;
+        // 率の無い行は値が無いセルの印（グレーの「-」→ 02 §7 空欄）
+        if (v == null || v === '' || v === '－') return GRID_EMPTY_TEXT;
+        // 差分表示は ±0.0%／+1.0%／▲1.0%（数値で受け取る）
+        if (typeof v === 'number')
+          return v === 0
+            ? '±0.0%'
+            : v > 0
+              ? `+${formatDecimal1(v)}%`
+              : `▲${formatDecimal1(Math.abs(v))}%`;
+        const n = parseFloat(String(v).replace(/[%,]/g, ''));
+        return isNaN(n) ? String(v) : formatDecimal1(n) + '%';
+      }),
+      cellStyle: (params: CellClassParams) => {
+        // 背景（入力できる行は白）と数式ガイドの強調の枠は、ほかの列と同じく「行の番号-列」で決まる
+        const style = getExpenseCellStyle(params);
+        if (isDiffModeRef.current && typeof params.value === 'number') {
+          // 差分の文字色は増減で変わる動的値のため style で渡す
+          const color =
+            params.value > 0
+              ? GRID_COLORS.increaseText
+              : params.value < 0
+                ? GRID_COLORS.decreaseText
+                : undefined;
+          return color ? { ...style, color } : style;
         }
-        return label;
+        return style;
+      },
+      onCellValueChanged: (params: NewValueParams) => {
+        const newData = expensePlanDataRef.current.map((row, idx) =>
+          idx === expenseRowNo(params.node) ? { ...row, ...params.data } : row
+        );
+        setExpensePlanData(newData);
+        recalculateExpensePlan();
       },
     },
     {

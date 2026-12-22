@@ -22,6 +22,7 @@ export const SALES_AREA_DEF: MasterScreenDef = {
       key: 'areaName',
       label: '担当エリア名称',
       kind: 'text',
+      headerLabel: '担当エリア',
       required: true,
       placeholder: '全角20文字以内',
     },

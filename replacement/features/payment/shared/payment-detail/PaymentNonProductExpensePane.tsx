@@ -1,4 +1,4 @@
-import { Plus, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -27,7 +27,7 @@ import {
   GRID_COLORS,
   totalCellStyle,
   changedCellStyle,
-  viewportGridHeight,
+  useDetailGridHeight,
   gridFilterContextMenuItems,
   useGridColumnState,
   useRevealNewRows,
@@ -47,6 +47,7 @@ import {
   redrawSplitRows,
   withRequiredColumns,
   codeNameColumns,
+  formulaTooltipProps,
 } from '@/components/grid';
 import {
   markCopySource,
@@ -199,6 +200,7 @@ import {
   MOVED_FROM_ENTRY_LABEL,
   movedNoColumnProps,
 } from '@/features/payment/shared/payment-detail/MovedRowNoCell';
+import { AddExpenseButton } from './AddExpenseButton';
 
 interface PaymentNonProductExpensePaneProps {
   // 画面差分（既定は支払詳細(追加口請求書有)）。
@@ -223,6 +225,9 @@ interface PaymentNonProductExpensePaneProps {
   onRevertToAddition?: (data: ExpenseRow, branches: ExpenseRow[]) => void;
   // タイトル右の「明細追加」ボタン押下
   onOpenAddExpense?: () => void;
+  // 「明細追加」で行数を入れてまとめて足す（渡すと、ボタンを押したときに右ペインではなく行数の窓を出す。
+  // 入力ペインを持たない画面だけ。UI/UX分科会 第4回 決定1。UX-273）
+  onAddExpenseRows?: (count: number) => void;
   // 追加口一覧から連動する「未承認NET拡売費」データ（O列合計・商品名別O列・手入力の商品・支払回数）
   netUnapproved?: NetUnapprovedLink;
   // 表示中の支払回数。別の支払回数の連動データ（切替の直後に届く前の回の値）を当てないために使う。
@@ -237,15 +242,7 @@ interface PaymentNonProductExpensePaneProps {
   // 既定は付けない（従来どおり）。支払詳細(追加口請求書有)・(追加口請求書無)で指定する
   //（→ 販売計画側の表現を踏襲。02 §10.1 コピー由来カラーバー）。
   showCopySourceBand?: boolean;
-  // 表の高さで画面の縦幅から引く分（rem）。省略時は PAYMENT_EXPENSE_GRID_OFFSET_REM。
-  // カードの見出しの行・合計表などの高さが違う画面は、その画面で実測した値を渡す。
-  gridOffsetRem?: number;
 }
-
-// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列・カードの見出し・
-// 合計表〔閉じた状態〕と明細追加の行・余白）。カードの見出しから表の横スクロールバーまでが
-// 画面にちょうど収まる値（UI/UX分科会 第3回 決定1・UX-201・UX-203。明細追加を合計の行へ上げた UX-209。実測で決めた値）。
-const PAYMENT_EXPENSE_GRID_OFFSET_REM = 15.25;
 
 // チェックボックス列（計画選択）の幅（px）。見出しの「全選択」「全解除」のボタンが収まる最小限（UX-159）。
 const PLAN_TARGET_COLUMN_WIDTH = 72;
@@ -277,6 +274,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     onOpenTransfer,
     onRevertToAddition,
     onOpenAddExpense,
+    onAddExpenseRows,
     netUnapproved,
     round,
     basicInfo = EMPTY_BASIC_INFO,
@@ -284,7 +282,6 @@ export const PaymentNonProductExpensePane = forwardRef<
     onEdited,
     onBreakdownChange,
     showCopySourceBand = false,
-    gridOffsetRem = PAYMENT_EXPENSE_GRID_OFFSET_REM,
   }: PaymentNonProductExpensePaneProps,
   ref
 ) {
@@ -322,6 +319,16 @@ export const PaymentNonProductExpensePane = forwardRef<
   const [rows, setRows] = useState<ExpenseRow[]>(
     () => initialRows ?? createEmptyExpenseRows()
   );
+  // 表の高さ（画面のいちばん下の表。行の数に合わせ、未承認NET／その他の行の多い方に合わせる → grid/useDetailGridHeight）
+  const countRowsOf = (group: 'net' | 'other') =>
+    rows.filter(
+      (r) =>
+        !r.isGroup && !r.isTotal && !isBranchData(r) && listKeyOf(r) === group
+    ).length;
+  const gridHeight = useDetailGridHeight({
+    rowCount: countRowsOf(activeExpenseGroup),
+    atLeastRows: Math.max(countRowsOf('net'), countRowsOf('other')),
+  });
   // 列定義（useMemo で固定）の valueSetter から最新の行一覧を参照するための ref。
   // 分割元行の支払金額と分割先行（枝番行）の分割金額の整合チェックに使う。
   const rowsRef = useRef<ExpenseRow[]>(rows);
@@ -398,24 +405,35 @@ export const PaymentNonProductExpensePane = forwardRef<
     // 「明細追加」ペインの入力値から、その他拡売費の明細を1行足す。
     // No. はその他一覧の続きから採番し、支払金額の未入力は請求金額で埋める
     //（グリッドの数式 applyExpenseFormulas と同じ扱い）。
-    addManualRow: (values) => {
+    addManualRow: (values, count = 1) => {
       setRows((prev) => {
-        const baseRow = createManualExpenseRow(
-          values,
-          nextDetailLineNo(prev, 'other')
-        );
-        // 明細追加した行は左端の帯（新規追加）で示す（帯を付ける画面のみ）。
-        // 一覧の最下行に表示する（最大 No.＋1 のため。並びは sortRowsForDisplay → 02 §8・UX-112）。
-        const newRow = markCopySource(
-          { ...baseRow, _addedSeq: nextAddedRowSeq() },
-          'new',
-          showCopySourceBand
-        );
+        // count 行を足す（No. は1行ずつ続きから採番する）
+        const next = [...prev];
+        const newRows: ExpenseRow[] = [];
+        for (let i = 0; i < count; i++) {
+          const baseRow = createManualExpenseRow(
+            values,
+            nextDetailLineNo(next, 'other')
+          );
+          // 明細追加した行は左端の帯（新規追加）で示す（帯を付ける画面のみ）。
+          // 一覧の最下行に表示する（最大 No.＋1 のため。並びは sortRowsForDisplay → 02 §8・UX-112）。
+          const newRow = markCopySource(
+            { ...baseRow, _addedSeq: nextAddedRowSeq() },
+            'new',
+            showCopySourceBand
+          );
+          next.push(newRow);
+          newRows.push(newRow);
+        }
         // 追加した明細は行全体をフラッシュして、どこに増えたかが分かるようにする。
-        reveal.markRows([newRow]);
-        return [...prev, newRow];
+        reveal.markRows(newRows);
+        return next;
       });
-      toast.success('拡売費明細を追加しました。');
+      toast.success(
+        count > 1
+          ? `拡売費明細を${count}件追加しました。`
+          : '拡売費明細を追加しました。'
+      );
     },
     removeBySource: (sourceLineNo) => {
       setRows((prev) => prev.filter((r) => r.sourceLineNo !== sourceLineNo));
@@ -1345,7 +1363,7 @@ export const PaymentNonProductExpensePane = forwardRef<
           // 左端の列にコピー・明細追加の帯を重ねる（_copySource を持たない行は何も付かない）。
           // 横寄せは共通クラスで指定する（→ 02 §6 セルの寄せ）
           cellClass: 'cell-left',
-          // 分割のまとまり：左端の帯（親＝濃い青・枝番＝薄い青）と、枝番の「└」の字下げ（UX-168）
+          // 分割のまとまり：左端の帯は付けず（分割した行は字下げと上下の線で分かる。UI/UX分科会 第4回 決定6）、枝番の「└」の字下げ（UX-168）
           cellClassRules: SPLIT_NO_CELL_CLASS_RULES,
           cellStyle: (p: any) => ({
             ...groupStyle(p),
@@ -1937,15 +1955,15 @@ export const PaymentNonProductExpensePane = forwardRef<
       // 合計行・グループ行の文字列が数値型と推論されるのを防ぐ
       cellDataType: false,
       // 計算式セルは計算式テキストを、それ以外は従来どおりセル値をツールチップ表示する。
-      tooltipValueGetter: (params) => {
+      // 計算式は濃いグレー地・白文字（UI/UX分科会 第4回 決定23）
+      ...formulaTooltipProps((params) => {
         // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
         const field = (params.colDef as ColDef).field;
         const row = params.data as ExpenseRow | undefined;
-        if (field && row && isFormulaCell(field, row)) {
-          return FORMULA_DEFS[field].tooltip(row);
-        }
-        return params.value ?? '';
-      },
+        return field && row && isFormulaCell(field, row)
+          ? FORMULA_DEFS[field].tooltip(row)
+          : null;
+      }),
       // マウスオーバー中の計算式セルの参照元セル（`field::rowId`）に枠線を付ける。
       // 共通の決まり（値が無いセルを灰色の「-」にする cell-empty など）を引き継ぐ（→ UI/UX UX-080）。
       cellClassRules: {
@@ -1977,8 +1995,10 @@ export const PaymentNonProductExpensePane = forwardRef<
   };
 
   // 操作メニュー「削除」：当該行を一覧から削除する（明細行・分割の枝番行のいずれも）。
+  // 確認は出さず、トーストで知らせる（UI/UX分科会 第4回 決定16・02 §5）。
   const handleDeleteRow = (data: ExpenseRow) => {
     setRows((prev) => prev.filter((r) => r !== data));
+    toast.success('明細を削除しました。');
   };
 
   // 操作メニュー「コピー」：当該行を複製して直下に挿入する。
@@ -2053,13 +2073,14 @@ export const PaymentNonProductExpensePane = forwardRef<
   // 分割の枝番行の直後へ挿入する。
   // 一次店〜摘要2（社外用）は親行の値を初期値とする
   //（商流・組織は親行が画面の基本情報を表示するため、その値を引き継ぐ）。
-  const handleAddSplitBranch = (data: ExpenseRow) => {
+  // count：まとめて足す分割先の行数（分割の行数の窓 → UI/UX分科会 第4回 決定1。UX-273）
+  const handleAddSplitBranch = (data: ExpenseRow, count = 1) => {
     const parentKey = String(data.lineNo);
     setRows((prev) => {
       const idx = prev.findIndex((r) => r === data);
       if (idx < 0) return prev;
-      const branchNo = nextSplitBranchNo(prev, parentKey, listKeyOf(data));
-      const newRow: ExpenseRow = {
+      const firstBranchNo = nextSplitBranchNo(prev, parentKey, listKeyOf(data));
+      const newRowOf = (branchNo: number): ExpenseRow => ({
         ...BLANK,
         ...inheritedFromParent(data),
         lineNo: `${parentKey}-${branchNo}`,
@@ -2078,9 +2099,12 @@ export const PaymentNonProductExpensePane = forwardRef<
         measureCode: data.measureCode,
         summary1: data.summary1,
         summary2: data.summary2,
-      };
+      });
+      const newRows = Array.from({ length: count }, (_, i) =>
+        newRowOf(firstBranchNo + i)
+      );
       // 足した枝番行へ、コピーと同じく左端へ戻して送り光らせる（Figma 支払詳細(追加口請求書有) #68・UI/UX UX-221）
-      reveal.markRows([newRow]);
+      reveal.markRows(newRows);
       let insertAt = idx + 1;
       while (
         insertAt < prev.length &&
@@ -2090,7 +2114,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         insertAt += 1;
       }
       const next = [...prev];
-      next.splice(insertAt, 0, newRow);
+      next.splice(insertAt, 0, ...newRows);
       return next;
     });
     // 追加した枝番行がすぐ確認できるよう、当該親行の折りたたみを開く。
@@ -2186,7 +2210,8 @@ export const PaymentNonProductExpensePane = forwardRef<
     isAllPlanTargetsSelected,
     onToggleAllPlanTargets: handleToggleAllPlanTargets,
     // 操作メニュー「分割」押下：当該親行に分割の枝番行を1行追加する。
-    onSplitCost: (data: ExpenseRow) => handleAddSplitBranch(data),
+    onSplitCost: (data: ExpenseRow, count?: number) =>
+      handleAddSplitBranch(data, count),
     onRevert: (data: ExpenseRow) => handleRevert(data),
     // 操作メニュー「削除」押下：当該その他明細を一覧から削除する。
     onDeleteRow: (data: ExpenseRow) => handleDeleteRow(data),
@@ -2361,29 +2386,17 @@ export const PaymentNonProductExpensePane = forwardRef<
           <div className="ml-auto flex items-center gap-2">
             <GridLegend items={EXPENSE_GRID_LEGEND} />
             <HeaderDivider />
-            <button
-              onClick={() => onOpenAddExpense?.()}
+            <AddExpenseButton
+              onOpen={onOpenAddExpense}
+              onAddRows={onAddExpenseRows}
               disabled={activeExpenseGroup === 'net'}
-              className="btn-toolbar-outline"
-              aria-label="明細追加"
-            >
-              <Plus className="h-4 w-4" />
-              明細追加
-            </button>
+            />
           </div>
         </div>
 
-        {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。
-            下ペインを開いている間はペインの高さだけ低くなる（viewportGridHeight）。下端のバーで高さは変えない */}
-        <div
-          className="expense-grid"
-          style={{
-            height: viewportGridHeight(gridOffsetRem),
-            minHeight: '25rem',
-            width: '100%',
-          }}
-        >
+        {/* 画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ。
+            未承認NET／その他は行の多い方に合わせ、切り替えても高さを変えない（→ grid/useDetailGridHeight。第4回 決定21・22） */}
+        <div className="expense-grid w-full" {...gridHeight.containerProps}>
           {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。 */}
           <style>{`
           /* 選択チェックボックス列（先頭列・列幅は selectionColumnDef で指定）。
@@ -2423,7 +2436,10 @@ export const PaymentNonProductExpensePane = forwardRef<
               reveal.onRowDataUpdated(e);
             }}
             onCellValueChanged={handleCellValueChanged}
+            onGridSizeChanged={(e) => gridHeight.gridProps.onGridSizeChanged(e)}
             onModelUpdated={(p) => {
+              // 行の数に合わせて表の高さを測り直す（useDetailGridHeight）
+              gridHeight.gridProps.onModelUpdated(p);
               // セル編集中は再集計しない。applyExpenseFormulas 内の
               // refreshCells({ force: true }) が編集中セルのエディタを破棄し、
               // 「ダブルクリックで一瞬だけ編集モードに入りすぐ解除される」事象を招くため。
@@ -2435,8 +2451,6 @@ export const PaymentNonProductExpensePane = forwardRef<
             }}
             onCellMouseOver={handleCellMouseOver}
             onCellMouseOut={handleCellMouseOut}
-            // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-            tooltipShowMode="standard"
             // 折りたたみ機能列の左に選択チェックボックス列を置く。
             // 販売計画選択（下ペイン）の「選択」で項目を設定する対象を、この列で選ぶ。
             // 拡売費計画引用の下ペインが開いている間だけチェックできる（閉じている間は灰色）。

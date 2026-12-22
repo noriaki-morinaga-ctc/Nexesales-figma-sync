@@ -18,6 +18,7 @@ import {
   useGridColumnState,
   useFitColumnsToGridWidth,
   GRID_NUMBER_TEXT_FILTER,
+  formulaTooltipProps,
 } from '@/components/grid';
 import {
   formulaTooltip,
@@ -485,6 +486,16 @@ const buildRowTooltip = (row: RowDefItem): string =>
 //   支払・実績情報／販売計画書／前年実績 … 同じ列の別項目行を参照する行方向の式
 //   差／計画誤差率／前年比               … 同じ行の別列を参照する列方向の式
 // 計算式を持たない項目（実販FACT・支払情報からの取得値）は算出元を示す。
+// セルのツールチップが計算式か（濃いグレー地・白文字で出す。UI/UX分科会 第4回 決定23）
+const hasCellFormula = (
+  row: RowDefItem,
+  colKey: string,
+  cellValue: string
+): boolean =>
+  cellValue !== NOT_APPLICABLE &&
+  (!!COL_FORMULAS[colKey] ||
+    !!(colKey === 'pay' ? row.payFormula : row.planFormula));
+
 const buildCellTooltip = (
   row: RowDefItem,
   colKey: string,
@@ -645,6 +656,10 @@ export function AggregationPane({
       .map((r) => {
         const vals = valueByKey.get(r.key) ?? {};
         const tips: Record<string, string> = {};
+        // ツールチップが計算式の列（_fx）
+        const fx = COLS.filter((c) =>
+          hasCellFormula(r, c.key, vals[c.key] ?? '')
+        ).map((c) => c.key);
         for (const c of COLS) {
           tips[`_tip_${c.key}`] = buildCellTooltip(
             r,
@@ -654,6 +669,7 @@ export function AggregationPane({
           );
         }
         return {
+          _fx: fx,
           rowKey: r.key,
           // 項目名に単位（(千円)・(円)）は付けない（単位は「表示単位」の切替で分かる。→ UI/UX分科会 20261210 追加回 決定事項15・16、UI/UX UX-234）
           label: r.label,
@@ -682,8 +698,12 @@ export function AggregationPane({
     comparator: compareValueCells,
     ...GRID_NUMBER_TEXT_FILTER,
     cellStyle: valueCellStyle,
-    // 各セルの計算式をツールチップで示す（→ ★支払画面集計修正 の計算式列）。
-    tooltipValueGetter: (params) => params.data?.[`_tip_${c.key}`] ?? '',
+    // 各セルの計算式をツールチップで示す（→ ★支払画面集計修正 の計算式列）。計算式は濃いグレー地・白文字
+    ...formulaTooltipProps(
+      (params) =>
+        params.data?._fx?.includes(c.key) ? params.data[`_tip_${c.key}`] : null,
+      (params) => params.data?.[`_tip_${c.key}`] ?? ''
+    ),
   });
 
   const columnDefs: (ColDef | ColGroupDef)[] = useMemo(() => {
@@ -832,8 +852,6 @@ export function AggregationPane({
                 getRowId={getSummaryRowId}
                 columnDefs={columnDefs}
                 defaultColDef={defaultColDef}
-                // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-                tooltipShowMode="standard"
                 getContextMenuItems={gridFilterContextMenuItems}
                 suppressMovableColumns={true}
                 ensureDomOrder={true}

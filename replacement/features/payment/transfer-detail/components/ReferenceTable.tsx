@@ -22,6 +22,8 @@ import {
   GRID_EMPTY_TEXT,
   withNegativeMark,
   codeNameColumns,
+  useDetailGridHeight,
+  viewportGridHeight,
 } from '@/components/grid';
 import { campaignClassCode } from '@/utils/payment/payment-detail/paymentComboFieldOptions';
 import { campaignClassFromCode } from '@/utils/common/expenseRelations';
@@ -927,6 +929,12 @@ export function ReferenceTable({
     officeField.options,
     hideRowsUntilStore,
   ]);
+  // 表の高さ（上限は一覧カードが画面に収まる高さ＝7.5rem 引き〔実測〕。途中の表のため下端につまみ → grid/useDetailGridHeight）
+  const gridHeight = useDetailGridHeight({
+    rowCount: filteredRows.length,
+    maxHeight: viewportGridHeight(7.5),
+    resizeLabel: '検印済み明細の高さを変更',
+  });
 
   // クリア：検索条件をペインを開いた時点の初期値に戻す
   //（基本情報が渡されている場合はその値、無ければ当画面の既定値）。
@@ -1360,14 +1368,15 @@ export function ReferenceTable({
           </CollapsibleCard>
         </CopyableArea>
 
-        {/* 一覧カード（支払一覧の一覧カードと同形式）。
-            画面内に埋め込むため、グリッドは固定の縦幅で行を内部スクロールさせる。
-            縦幅は明細 5 行が表示される高さ＝ヘッダー 1.75rem＋行 2.25rem×5（11.25rem）
-            ＋ステータスバー・横スクロールバー分 約3rem ≒ 16rem。 */}
+        {/* 一覧カード（支払一覧の一覧カードと同形式）。高さは行の数に合わせ、下端のつまみで変えられる（第4回 決定20・22） */}
         <div className={`${CARD_CLASS} p-2`}>
-          <div className="allocate-reference-grid h-64 w-full">
+          <div
+            className="allocate-reference-grid w-full"
+            {...gridHeight.containerProps}
+          >
             <AgGridReact
               rowData={filteredRows}
+              {...gridHeight.gridProps}
               // 行のダブルクリックでも振替処理を行う（ボタン押下と同じ処理）。
               onRowDoubleClicked={(e: RowDoubleClickedEvent<ReferenceRow>) => {
                 if (transferDisabled) return;
@@ -1390,6 +1399,7 @@ export function ReferenceTable({
               {...gridColumnStateProps}
             />
           </div>
+          {gridHeight.resizeHandle}
         </div>
       </>
     </CollapsibleCard>

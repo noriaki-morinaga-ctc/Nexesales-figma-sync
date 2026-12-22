@@ -14,6 +14,7 @@ import {
   isBranchData,
 } from '@/utils/payment/payment-detail/nonProductExpenseRows';
 import { SplitIcon } from '@/components/shared/common/SplitIcon';
+import { RowCountPopover } from '@/components/shared/common/RowCountPopover';
 
 // 選択チェックボックス列のヘッダー。「全選択」「全解除」のボタンを置き、
 // 押下で表示中の一覧の明細を全てチェック／全て解除する
@@ -155,7 +156,17 @@ export const RowMenuCellRenderer = (props: ICellRendererParams) => {
       label: '分割',
       icon: SplitIcon,
       tone: 'blue',
-      onClick: () => onSplitCost?.(props.data),
+      onClick: () => onSplitCost?.(props.data, 1),
+      // 押すと「分割先の行数」の小さい窓を出し、入れた数だけ分割先の行を足す（UI/UX分科会 第4回 決定1。UX-273）
+      popover: (close) => (
+        <RowCountPopover
+          label="分割先の行数"
+          onSubmit={(count) => {
+            close();
+            onSplitCost?.(props.data, count);
+          }}
+        />
+      ),
       disabled: splitDisabled,
     },
     {

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { AgGridReact, type CustomCellRendererProps } from 'ag-grid-react';
 import type {
   GetRowIdParams,
-  IDetailCellRendererParams,
   IsRowMaster,
   ValueFormatterParams,
 } from 'ag-grid-community';
@@ -10,6 +9,8 @@ import {
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_MASTER_DETAIL_ICONS,
+  mirroredDetailCellRendererParams,
+  MIRRORED_DETAIL_GRID_CLASS,
   GRID_STATUS_BAR,
   useGridColumnState,
   withHeaderTooltips,
@@ -113,37 +114,32 @@ const sortCombinations = (rows: PlanListChildRow[]) => {
   });
 };
 
-// 展開行（詳細グリッド）の設定。計画一覧（sales-plan/plan-list）の展開と同じ列定義・同じ指定にする
-// （列は三次店→一次店の 2 列・名称だけ・どちらも左寄せ・幅は自動調整〈公式 autoSizeStrategy。全列を flex で等分しない → 02 §7・UX-225〉、
-// 列のメニューあり、行の高さは既定）
-const DETAIL_CELL_RENDERER_PARAMS: Partial<
-  IDetailCellRendererParams<PlanListRow, PlanListChildRow>
-> = {
-  detailGridOptions: {
-    columnDefs: [
-      {
-        headerName: '三次店',
-        field: 'third',
-        // 先頭列は grid.css で中央寄せが強制されるため、ag-cell-left で左寄せに戻す（一次店の列と同じ左寄せ）
-        cellClass: ['cell-left', 'ag-cell-left'],
-      },
-      {
+// 展開行（詳細グリッド）の設定。計画一覧（sales-plan/plan-list）の展開と同じく、中の表の三次店・一次店の列を
+// 一覧の同じ列の真下（同じ位置・同じ幅）に置く（共通 grid/mirroredDetailGrid → 02 §7「行の展開で親の行と同じ項目を並べるとき」）
+const detailCellRendererParams = mirroredDetailCellRendererParams<
+  PlanListRow,
+  PlanListChildRow
+>({
+  columns: [
+    {
+      masterColId: 'third',
+      colDef: { headerName: '三次店', field: 'third', cellClass: 'cell-left' },
+      group: true,
+    },
+    {
+      masterColId: 'primary',
+      colDef: {
         headerName: '一次店',
         field: 'primary',
         cellClass: 'cell-left',
       },
-    ],
-    autoSizeStrategy: { type: 'fitCellContents' },
-    defaultColDef: {
-      resizable: true,
+      group: true,
     },
-    getRowId: (params: GetRowIdParams<PlanListChildRow>) =>
-      `${params.data.thirdCode}:${params.data.primaryCode}`,
-    domLayout: 'autoHeight',
-  },
-  getDetailRowData: (params) =>
-    params.successCallback(sortCombinations(params.data.children ?? [])),
-};
+  ],
+  rowsOf: (row) => sortCombinations(row.children ?? []),
+  getRowId: (params: GetRowIdParams<PlanListChildRow>) =>
+    `${params.data.thirdCode}:${params.data.primaryCode}`,
+});
 
 // 販売計画一覧の初期ソート。販売店コード → 三次店コード → 一次店コード → 計画書番号 の昇順に並べる
 // （一次店コード・三次店コードは代表の一次店・三次店のコード。5.項目一覧 No.1 の備考）
@@ -180,6 +176,8 @@ export function PlanListGrid() {
 
   return (
     <AgGridReact<PlanListRow>
+      // 中の表の余白・最低の高さを外す（→ styles/grid.css）
+      className={MIRRORED_DETAIL_GRID_CLASS}
       rowData={SORTED_PLAN_LIST_ROWS}
       columnDefs={COLUMN_DEFS}
       defaultColDef={GRID_DEFAULT_COL_DEF}
@@ -188,7 +186,9 @@ export function PlanListGrid() {
       // 行の展開（三次店・一次店の内訳）は公式 Master/Detail で表示する（計画一覧と同じ）
       masterDetail={true}
       isRowMaster={isRowMaster}
-      detailCellRendererParams={DETAIL_CELL_RENDERER_PARAMS}
+      detailCellRendererParams={detailCellRendererParams}
+      // 横スクロールで一覧と一緒に動くよう、展開行を表の中に埋め込む（AG Grid 公式 embedFullWidthRows）
+      embedFullWidthRows={true}
       detailRowAutoHeight={true}
       // 展開の開閉アイコンは計画一覧と同じ共通のアイコン（→ 02 §7 行の展開の開閉アイコン）
       icons={GRID_MASTER_DETAIL_ICONS}

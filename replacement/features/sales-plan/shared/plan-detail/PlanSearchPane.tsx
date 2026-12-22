@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { MonthStripPicker } from '@/components/ui/month-strip-picker';
 import { StoreTierFields } from '@/features/sales-plan/shared/common/StoreTierFields';
-import { BasicInfoCollapsedSummary } from '@/features/sales-plan/shared/common/BasicInfoCollapsedSummary';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import type { PlanBasicInfo } from '@/types/planDetail';
 import { joinCodeName } from '@/utils/common/nameCode';
 import {
@@ -33,9 +33,6 @@ interface PlanSearchPaneProps {
   showTargetYearMonth?: boolean;
   // 取引制度・チャネルの行を表示するか（既定: 表示）。
   showTradingSystemAndChannel?: boolean;
-  // 折り畳んだときに見出しへ主要項目（対象年月・ステータス・販売店）を表示するか（既定: 表示しない）。
-  // 折り畳んでも操作中の計画が分かるようにする（課題0368。計画詳細の手売り2画面で指定）。
-  showSummaryWhenCollapsed?: boolean;
   // 三次店企業・担当エリアを、下段の一次店の右に並べるか（既定: 上段の作成者の並び）。
   // 年間計画作成で指定する（10/20手売りセッション 決定事項12。その他販売店のときにセットで使うため）。
   placeCompanyAndAreaAfterStores?: boolean;
@@ -48,7 +45,6 @@ export function PlanSearchPane({
   basicInfo,
   targetYearMonth: targetYearMonthProp,
   onChangeTargetYearMonth,
-  showSummaryWhenCollapsed = false,
   placeCompanyAndAreaAfterStores = false,
 }: PlanSearchPaneProps) {
   const [isOpen, setIsOpen] = useState(true);
@@ -93,32 +89,40 @@ export function PlanSearchPane({
     </div>
   );
 
-  // 折り畳み時に見出しへ出す主要項目（開いている間は本文に表示されるため出さない）
-  const collapsedSummary =
-    showSummaryWhenCollapsed && !isOpen ? (
-      // 共通部品（自販機の基本情報と同じ表示 → UX-066）
-      <BasicInfoCollapsedSummary
-        items={[
-          ...(showTargetYearMonth
-            ? [{ label: '対象年月', value: targetYearMonth }]
-            : []),
-          ...(showStatus
-            ? [
-                {
-                  label: 'ステータス',
-                  value: (
-                    <StatusLabel
-                      status={basicInfo.status}
-                      config={PLAN_STATUS_ICONS}
-                    />
-                  ),
-                },
-              ]
-            : []),
-          { label: '販売店', value: dealerLabel },
-        ]}
-      />
-    ) : undefined;
+  // 三次店・一次店の代表（開いているときに出ている先頭の組）。畳んだときの見出しにも出す
+  const [representativeTier] = firstThirdList;
+
+  // 折り畳み時に見出しへ出す主要項目（開いている間は本文に表示されるため出さない）。
+  // 計画詳細＝対象年月・販売店・三次店・一次店、年間計画作成（対象年月なし）＝販売店・三次店・一次店。
+  // 三次店・一次店は代表の1件だけで、他の件数は出さない（UI/UX分科会 第4回 決定3・4。UX-270 → 02 §10.3）
+  const collapsedSummary = !isOpen ? (
+    <BasicInfoCollapsedSummary
+      items={[
+        ...(showTargetYearMonth
+          ? [{ label: '対象年月', value: targetYearMonth }]
+          : []),
+        { label: '販売店', value: dealerLabel },
+        {
+          label: '三次店',
+          value:
+            representativeTier &&
+            joinCodeName(
+              representativeTier.third.code,
+              representativeTier.third.name
+            ),
+        },
+        {
+          label: '一次店',
+          value:
+            representativeTier &&
+            joinCodeName(
+              representativeTier.first.code,
+              representativeTier.first.name
+            ),
+        },
+      ]}
+    />
+  ) : undefined;
 
   return (
     <CollapsibleCard

@@ -98,7 +98,6 @@ export const NEW_PRODUCT_ITEM_DEF: MasterScreenDef = {
       kind: 'combo',
       options: BRAND_CODE_NAME,
       codeLabel: '商品ブランドコード',
-      nameLabel: 'ブランド名称',
     },
     {
       key: 'subBrand',
@@ -106,7 +105,6 @@ export const NEW_PRODUCT_ITEM_DEF: MasterScreenDef = {
       kind: 'combo',
       options: SUB_BRAND_CODE_NAME,
       codeLabel: '商品小ブランドコード',
-      nameLabel: '小ブランド名称',
       parentKey: 'brand',
       parentOf: BRAND_CODE_BY_SUB_BRAND_CODE,
     },
@@ -254,7 +252,6 @@ export const NEW_PRODUCT_ITEM_DEF: MasterScreenDef = {
       kind: 'combo',
       options: CONTAINER_CAPACITY_CODE_NAME,
       codeLabel: '商品容器容量コード',
-      nameLabel: '容器容量名称',
     },
     {
       key: 'specialContainerCode',
@@ -268,7 +265,6 @@ export const NEW_PRODUCT_ITEM_DEF: MasterScreenDef = {
       kind: 'combo',
       options: COMPANY_CODE_NAME,
       codeLabel: '商品共通会社コード',
-      nameLabel: '共通会社名称',
       fixedValue: '0093',
     },
     {

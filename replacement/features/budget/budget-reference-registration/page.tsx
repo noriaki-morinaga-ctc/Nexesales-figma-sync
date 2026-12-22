@@ -90,7 +90,7 @@ export default function BudgetReferenceRegistration() {
     // 画面いっぱいのレイアウト（→ 05）：ルートは h-full＋下限 min-h を併用し、
     // 画面が低いときは右ペインのグリッドを潰さず <main> 全体を縦スクロールさせる。
     <div className="min-w-300 h-full min-h-160 flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する。画面の説明文は出さない（→ UI/UX分科会 第3回 決定16・UX-191） */}
         <ScreenTitle title="予算参照登録画面" />
 

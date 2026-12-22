@@ -1,17 +1,8 @@
-// 支払詳細(自販機)：画面の型（確認の種類・遷移先・支払明細の行・支払情報サマリの行・支払回）
+// 支払詳細(自販機)：画面の型（遷移先・支払明細の行・支払情報サマリの行・支払回）
 
-// 支払確認ダイアログで扱うアクション種別
-export type ConfirmAction =
-  | 'apply'
-  | 'withdraw'
-  | 'approve'
-  | 'seal'
-  | 'reject'
-  | null;
-
-// 画面遷移の確認ダイアログの遷移先。「一覧へ戻る」と基本情報の販売計画書No リンクで
-// 同じダイアログを使い回すため、遷移先の画面IDと確認文言をまとめて持つ。
-export type NavigationTarget = 'paymentList' | 'planDetail';
+// 画面遷移の確認ダイアログの遷移先（基本情報の販売計画書No リンク）。遷移先の画面IDと確認文言をまとめて持つ。
+// 「一覧へ戻る」は入力があるときだけ確認する共通の処理（usePaymentDetailGuard の handleBackToList）を使う。
+export type NavigationTarget = 'planDetail';
 
 // 支払情報サマリの表示の切替（詳細｜分割（IN）｜振替（IN）。手売りと同じ → UI/UX UX-185）。
 // 詳細＝管理項目別合計値／分割・振替＝他部門から分割・振替を受けた経費明細

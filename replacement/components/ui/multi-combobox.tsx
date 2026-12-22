@@ -270,8 +270,9 @@ export function MultiCombobox({
         }}
         className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-gray-400 bg-white px-3 py-2 text-left text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:opacity-70"
       >
+        {/* 空欄（UX-192）でも選択中と同じ高さにするため、文字の行の高さ（min-h-5）を保つ */}
         <span
-          className={`truncate ${summary ? "text-gray-900" : "text-gray-500"}`}
+          className={`min-h-5 truncate ${summary ? "text-gray-900" : "text-gray-500"}`}
         >
           {summary || placeholder}
         </span>

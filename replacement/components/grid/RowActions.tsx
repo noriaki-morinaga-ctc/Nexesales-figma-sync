@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
@@ -33,9 +34,9 @@ export interface RowAction {
   /** 理由を出さずに押せなくする */
   disabled?: boolean;
   /**
-   * 押したときに、アイコンのすぐ下に小さい窓（Popover）を出して中身を描く（行数を入れて分割するなど）。
-   * 渡すと onClick は呼ばない（窓の中の操作で close を呼んで閉じる）。「︙」のメニューにまとめたときは onClick を呼ぶ。
-   * ※ UI/UX分科会 検討事項 No.4 の試作（支払詳細(自販機)の分割の行数）
+   * 押したときに、アイコンのすぐ下に小さい窓（Popover）を出して中身を描く（行数を入れて分割するなど → shared/common/RowCountPopover）。
+   * 渡すと onClick は呼ばない（窓の中の操作で close を呼んで閉じる）。「︙」のメニューにまとめたときは、項目を選ぶと「︙」の下に窓を出す。
+   * UI/UX分科会 第4回 決定1・2（UX-273）
    */
   popover?: (close: () => void) => ReactNode;
 }
@@ -80,28 +81,52 @@ interface RowActionsProps {
 }
 
 export function RowActions({ actions, subject }: RowActionsProps) {
+  // 「︙」のメニューで選んだ、小さい窓を出す操作（メニューを閉じた後に「︙」の下へ窓を出す）
+  const [popoverAction, setPopoverAction] = useState<RowAction | null>(null);
   if (actions.length > ROW_ACTIONS_MAX_INLINE) {
     return (
-      <RowActionMenu>
-        {actions.map((a) => {
-          const off = a.disabled || !!a.disabledReason;
-          const Icon = a.icon;
-          return (
-            <DropdownMenuItem
-              key={a.label}
-              onClick={off ? undefined : a.onClick}
-              // 行の操作（コピー・削除など）は値を変えるため「入力あり」にする（→ ui/use-input-activity）
-              data-input-activity-edit={off ? undefined : ''}
-              disabled={off}
-              title={a.disabledReason ?? undefined}
-              className={off ? 'text-gray-400' : MENU_TONE_CLASS[a.tone]}
-            >
-              <Icon className="h-4 w-4" />
-              {a.disabledReason ? `${a.label}（${a.disabledReason}）` : a.label}
-            </DropdownMenuItem>
-          );
-        })}
-      </RowActionMenu>
+      <Popover
+        open={popoverAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPopoverAction(null);
+        }}
+      >
+        <PopoverAnchor asChild>
+          <div className="h-full">
+            <RowActionMenu>
+              {actions.map((a) => {
+                const off = a.disabled || !!a.disabledReason;
+                const Icon = a.icon;
+                return (
+                  <DropdownMenuItem
+                    key={a.label}
+                    onClick={
+                      off
+                        ? undefined
+                        : a.popover
+                          ? () => setPopoverAction(a)
+                          : a.onClick
+                    }
+                    // 行の操作（コピー・削除など）は値を変えるため「入力あり」にする（→ ui/use-input-activity）
+                    data-input-activity-edit={off ? undefined : ''}
+                    disabled={off}
+                    title={a.disabledReason ?? undefined}
+                    className={off ? 'text-gray-400' : MENU_TONE_CLASS[a.tone]}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {a.disabledReason
+                      ? `${a.label}（${a.disabledReason}）`
+                      : a.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </RowActionMenu>
+          </div>
+        </PopoverAnchor>
+        <PopoverContent align="end" className="w-auto p-3">
+          {popoverAction?.popover?.(() => setPopoverAction(null))}
+        </PopoverContent>
+      </Popover>
     );
   }
   return (
@@ -138,14 +163,13 @@ export function RowActions({ actions, subject }: RowActionsProps) {
   );
 }
 
-// 押すと小さい窓を開く操作のアイコン（RowAction.popover）。見た目は並べるアイコンと同じ
-function PopoverActionButton({
-  action,
-  subject,
-}: {
+interface PopoverActionButtonProps {
   action: RowAction;
   subject?: string;
-}) {
+}
+
+// 押すと小さい窓を開く操作のアイコン（RowAction.popover）。見た目は並べるアイコンと同じ
+function PopoverActionButton({ action, subject }: PopoverActionButtonProps) {
   const [open, setOpen] = useState(false);
   const Icon = action.icon;
   return (

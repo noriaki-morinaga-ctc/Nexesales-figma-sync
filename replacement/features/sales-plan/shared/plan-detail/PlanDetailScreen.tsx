@@ -103,10 +103,12 @@ import { productCodeFromValue } from '@/utils/common/comboFieldOptions';
 import { expenseSummaryProductOptionCode } from '@/utils/common/summaryProductSearch';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { leaveWithDiscardConfirm } from '@/components/shared/common/footerOperation';
 import type { NonProductExpenseData } from '@/types/nonProductExpense';
 import type { MarginRate } from '@/types/planDetail';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { FooterCommentButton } from '@/components/shared/common/FooterCommentButton';
+import { useBackToList } from '@/components/ui/use-list-search';
 
 // 未入力の必須項目名を列挙してトースト文言にする。
 const requiredMsg = (fields: string[]): string =>
@@ -139,6 +141,8 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   const { currentUserName } = planData;
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
   const [activeTab, setActiveTab] = useState<string>('sales-detail');
   // 汎用確認ダイアログ（戻る・遷移・右ペイン更新で共通利用。対象年月変更は usePlanTargetMonthGuard）
   const [confirmState, setConfirmState] = useState<{
@@ -159,11 +163,13 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   // フッターのコメント入力（差戻し理由など）
   const [commentInput, setCommentInput] = useState('');
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, handleActionWithToast } = usePlanCommentLog({
+  // 押した後の確認・トースト・遷移は ASD「フッター動線の整理」の表のとおり（申請・承認・差戻しの後は計画一覧へ。第4回 決定7）
+  const { log: commentLog, runAction } = usePlanCommentLog({
     items: planData.commentHistory,
     commentInput,
     setCommentInput,
     userName: currentUserName,
+    onToList: () => backToList('plan-list'),
   });
   const [isFixedMarginPaneShown, setIsFixedMarginPaneShown] = useState(false);
   const [isCommentHistoryPaneShown, setIsCommentHistoryPaneShown] =
@@ -410,9 +416,9 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   };
 
   // 明細追加ペインの追加実行。
-  // continuous=true（連続追加）はペインを開いたままフォームを初期化し、
-  // false（追加）は他ペインと同様にペインを閉じる。
-  const handleAddDetailSubmit = (continuous: boolean) => {
+  // 追加後もペインは閉じず、フォームを初期化して続けて登録できる。不要になったら×で閉じる
+  // （→ 9/24 第25回 共通 決定事項4：連続追加ボタンは廃止）。
+  const handleAddDetailSubmit = () => {
     // 未入力の必須項目（サマリ商品名・販促区分）があれば追加をブロックする
     setIsAddSubmitted(true);
     const addMissing = addPane.missingFields(addForm);
@@ -461,7 +467,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
     }
     setAddForm({ ...emptyDetailForm, category: addForm.category });
     setIsAddSubmitted(false);
-    if (!continuous) setIsAddDetailPaneShown(false);
     toast.success('明細を追加しました。');
   };
 
@@ -497,9 +502,9 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   };
 
   // 拡売費追加ペインの追加実行。
-  // continuous=true（連続追加）はペインを開いたままフォームを初期化し、
-  // false（追加）は他ペインと同様にペインを閉じる。
-  const handleAddExpenseSubmit = (continuous: boolean) => {
+  // 追加後もペインは閉じず、フォームを初期化して続けて登録できる。不要になったら×で閉じる
+  // （→ 9/24 第25回 共通 決定事項4：連続追加ボタンは廃止）。
+  const handleAddExpenseSubmit = () => {
     setIsAddExpenseSubmitted(true);
     const missing = expenseMissingFields(addExpenseForm, {
       metaBrandRequired: true,
@@ -514,7 +519,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
     );
     setAddExpenseForm({ ...EMPTY_EXPENSE_FORM, metaBrand: DEFAULT_META_BRAND });
     setIsAddExpenseSubmitted(false);
-    if (!continuous) setIsAddExpensePaneShown(false);
     toast.success('拡売費を追加しました。');
   };
 
@@ -631,7 +635,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
         {/* スクロール可能エリア */}
         <div className="flex-1 overflow-x-auto overflow-y-auto">
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title={pattern.screenTitle} />
 
@@ -641,8 +645,6 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   検索条件
                 </h2>
                 <PlanSearchPane
-                  // 折り畳んでも対象年月・ステータス・販売店を見出しに表示する
-                  showSummaryWhenCollapsed
                   basicInfo={planData.basicInfo}
                   targetYearMonth={targetYearMonth}
                   onChangeTargetYearMonth={handleTargetYearMonthChange}
@@ -782,15 +784,18 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
             下ペイン表示中もこのバーは画面最下部に表示されたままになる。 */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 flex-shrink-0"
+          className="bg-white border-t border-gray-200 px-3 py-2 flex-shrink-0"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 className="btn-action-base btn-action-outline"
+                // 入力があるときだけ画面移動の確認を出す（フッター動線の整理「編集アリ→ダイアログ」）
                 onClick={() =>
-                  requestDiscardConfirm(() => navigate('plan-list'))
+                  void leaveWithDiscardConfirm(activity.isEdited(), () =>
+                    backToList('plan-list')
+                  )
                 }
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -812,7 +817,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-red"
-                onClick={() => handleActionWithToast('reject')}
+                onClick={() => void runAction('reject')}
               >
                 <Undo2 className="h-4 w-4" />
                 差戻し
@@ -820,7 +825,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => handleActionWithToast('approve')}
+                onClick={() => void runAction('approve')}
               >
                 <Check className="h-4 w-4" />
                 承認
@@ -828,7 +833,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-outline-blue"
-                onClick={() => handleActionWithToast('withdraw')}
+                onClick={() => void runAction('withdraw')}
               >
                 <CornerUpLeft className="h-4 w-4" />
                 取戻し
@@ -836,7 +841,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
               <button
                 type="button"
                 className="btn-action-base btn-action-green"
-                onClick={() => handleActionWithToast('apply')}
+                onClick={() => void runAction('apply')}
               >
                 <Send className="h-4 w-4" />
                 申請
@@ -856,7 +861,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
                   expenseGridRef.current?.clearSavedMarks?.();
                   // 保存したら入力ありを解除する（対象年月の切替で確認を出さない）
                   activity.reset();
-                  handleActionWithToast('save');
+                  void runAction('save');
                   if (saveNotice) toast.warning(saveNotice);
                 }}
               >
@@ -903,16 +908,9 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
             <Button
               type="button"
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddDetailSubmit(true)}
+              onClick={handleAddDetailSubmit}
             >
-              連続追加
-            </Button>
-            <Button
-              type="button"
-              className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddDetailSubmit(false)}
-            >
-              追加
+              確定
             </Button>
           </div>
         }
@@ -1286,16 +1284,9 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
             <Button
               type="button"
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddExpenseSubmit(true)}
+              onClick={handleAddExpenseSubmit}
             >
-              連続追加
-            </Button>
-            <Button
-              type="button"
-              className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleAddExpenseSubmit(false)}
-            >
-              追加
+              確定
             </Button>
           </div>
         }

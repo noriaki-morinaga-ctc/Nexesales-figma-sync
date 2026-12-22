@@ -171,10 +171,10 @@ const PLAN_UNIT_COLUMNS: (
     // 先頭列は中央寄せの共通指定が当たるため、文字の列は左寄せを明示する
     cellClass: 'cell-left ag-cell-left',
   },
-  nameColumn('三次店名称', 'tertiaryWholesalerName', 200),
+  nameColumn('三次店', 'tertiaryWholesalerName', 200),
   readonlyColumn('一次店コード', 'primaryWholesalerCode', 120),
-  nameColumn('一次店名称', 'primaryWholesalerName', 220),
-  nameColumn('営業担当名称', 'salesRepName', 120),
+  nameColumn('一次店', 'primaryWholesalerName', 220),
+  nameColumn('営業担当', 'salesRepName', 120),
   {
     ...readonlyColumn('計画開始月', 'planStartMonth', 110),
     ...GRID_MONTH_TEXT_FILTER,

@@ -25,6 +25,7 @@ import {
   GRID_EMPTY_TEXT,
   asCellStyle,
   withNegativeMark,
+  useDetailGridHeight,
 } from '@/components/grid';
 import { BUTTON_STYLES, BUTTON_BASE } from '@/styles/commonStyles';
 import type {
@@ -264,8 +265,6 @@ interface BillingDetailListProps {
   filterSummary: BillingEdiErrorSummary | null;
   // 絞り込みを解除する
   onClearFilter: () => void;
-  // 表の高さ（画面いっぱいの高さ。画面で viewportGridHeight から求めて渡す）
-  gridHeight: string;
 }
 
 export function BillingDetailList({
@@ -273,7 +272,6 @@ export function BillingDetailList({
   onCorrect,
   filterSummary,
   onClearFilter,
-  gridHeight,
 }: BillingDetailListProps) {
   // エラー行のみに絞り込むトグル。
   // この画面の目的は取込エラーへの対処のため、既定でエラー行のみを表示する。
@@ -295,6 +293,8 @@ export function BillingDetailList({
       ? rowData.filter((d) => d.errors.length > 0)
       : rowData;
   }, [isErrorRowsOnly, filterSummary, rowData]);
+  // 表の高さ（画面のいちばん下の表 → grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const gridHeight = useDetailGridHeight({ rowCount: displayedRows.length });
 
   // セル編集の確定時に、修正差分（原本→修正後）を親へ通知する
   const handleCellValueChanged = useCallback(
@@ -501,7 +501,7 @@ export function BillingDetailList({
             cellClass: 'cell-left',
           },
           {
-            headerName: '事業所名',
+            headerName: '事業所',
             field: 'senderOfficeName',
             width: 144,
             cellClass: 'cell-left',
@@ -528,7 +528,7 @@ export function BillingDetailList({
             cellClass: 'cell-left',
           },
           {
-            headerName: '得意先名',
+            headerName: '得意先',
             field: 'customerName',
             width: 128,
             cellClass: 'cell-left',
@@ -553,7 +553,7 @@ export function BillingDetailList({
             cellStyle: unconvertedStyle,
           },
           {
-            headerName: '販売店名',
+            headerName: '販売店',
             field: 'storeName',
             width: 144,
             cellClass: 'cell-left',
@@ -569,7 +569,7 @@ export function BillingDetailList({
             cellStyle: unconvertedStyle,
           },
           {
-            headerName: '一次店名',
+            headerName: '一次店',
             field: 'primaryStoreName',
             width: 160,
             cellClass: 'cell-left',
@@ -585,7 +585,7 @@ export function BillingDetailList({
             cellStyle: unconvertedStyle,
           },
           {
-            headerName: '三次店名',
+            headerName: '三次店',
             field: 'tertiaryStoreName',
             width: 144,
             cellClass: 'cell-left',
@@ -642,13 +642,13 @@ export function BillingDetailList({
         headerName: '期間・区分（連携値）',
         children: [
           {
-            headerName: '対象期間(開始日)',
+            headerName: '対象期間（開始日）',
             field: 'periodFrom',
             width: 120,
             cellClass: 'cell-left',
           },
           {
-            headerName: '対象期間(終了日)',
+            headerName: '対象期間（終了日）',
             field: 'periodTo',
             width: 120,
             cellClass: 'cell-left',
@@ -687,7 +687,7 @@ export function BillingDetailList({
             cellClass: 'cell-left',
           },
           {
-            headerName: '摘要名',
+            headerName: '摘要',
             field: 'summaryName',
             width: 136,
             cellClass: 'cell-left',
@@ -728,7 +728,7 @@ export function BillingDetailList({
             cellClass: 'cell-left',
           },
           {
-            headerName: '商品コード(変換前)',
+            headerName: '商品コード（変換前）',
             field: 'productCodeOriginal',
             width: 136,
             cellClass: 'cell-left',
@@ -738,7 +738,7 @@ export function BillingDetailList({
             ),
           },
           {
-            headerName: '商品名(変換前)',
+            headerName: '商品名（変換前）',
             field: 'productNameOriginal',
             width: 152,
             cellClass: 'cell-left',
@@ -786,7 +786,7 @@ export function BillingDetailList({
             cellStyle: unconvertedStyle,
           },
           {
-            headerName: 'オンライン商品名',
+            headerName: 'オンライン商品',
             field: 'onlineProductName',
             width: 160,
             cellClass: 'cell-left',
@@ -802,7 +802,7 @@ export function BillingDetailList({
             cellStyle: unconvertedStyle,
           },
           {
-            headerName: 'サマリ商品名',
+            headerName: 'サマリ商品',
             field: 'summaryProductName',
             width: 144,
             cellClass: 'cell-left',
@@ -929,12 +929,9 @@ export function BillingDetailList({
       }
     >
       <div className="p-2">
-        {/* 画面のいちばん下の表は、画面いっぱいの高さにする（UX-099 → 05「画面いっぱいのグリッド」）。
-            カードの見出しから表の横スクロールバーまでが画面（ヘッダーとボタンの列のあいだ）に収まる高さ（UX-203）。下端のバーで高さは変えない */}
-        <div
-          className="flex flex-col"
-          style={{ height: gridHeight, minHeight: '25rem' }}
-        >
+        {/* 画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+            （→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22） */}
+        <div>
           <div className="mb-1 flex shrink-0 items-center gap-3">
             {/* 表示件数は列フィルターでも変わるため、グリッド下部のステータスバーで示す */}
             <span className="text-sm text-gray-700">
@@ -961,10 +958,11 @@ export function BillingDetailList({
               </span>
             )}
           </div>
-          <div className="min-h-0 w-full flex-1">
+          <div className="w-full" {...gridHeight.containerProps}>
             <AgGridReact<BillingEdiDetailRow>
               ref={gridRef}
               rowData={displayedRows}
+              onGridSizeChanged={gridHeight.gridProps.onGridSizeChanged}
               columnDefs={columnDefsWithTooltip}
               defaultColDef={DETAIL_DEFAULT_COL_DEF}
               getContextMenuItems={gridFilterContextMenuItems}
@@ -974,7 +972,11 @@ export function BillingDetailList({
               context={gridContext}
               // 行・列の表示やフォーカスが変わるたびに「n / N 件」を数え直す
               onCellFocused={handleRefreshErrorCellNav}
-              onModelUpdated={handleRefreshErrorCellNav}
+              onModelUpdated={(e) => {
+                // 行の数に合わせて表の高さを測り直す（useDetailGridHeight）
+                gridHeight.gridProps.onModelUpdated(e);
+                handleRefreshErrorCellNav();
+              }}
               onDisplayedColumnsChanged={handleRefreshErrorCellNav}
               stopEditingWhenCellsLoseFocus={true}
               {...GRID_BASE_PROPS}

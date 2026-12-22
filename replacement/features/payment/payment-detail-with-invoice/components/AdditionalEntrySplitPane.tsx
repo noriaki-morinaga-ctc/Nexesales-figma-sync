@@ -402,7 +402,7 @@ export const AdditionalEntrySplitPane = forwardRef<
               : { backgroundColor: GRID_COLORS.readonly },
         },
         {
-          headerName: 'サマリ商品名',
+          headerName: 'サマリ商品',
           field: 'productName',
           width: 176,
           cellStyle: (p) =>

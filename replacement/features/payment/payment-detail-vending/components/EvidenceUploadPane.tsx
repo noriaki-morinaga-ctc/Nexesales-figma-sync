@@ -956,7 +956,7 @@ function KindFileSection({
 type StoredState = '登録済' | '未着' | '未登録';
 
 const STORED_BADGE_CLASS: Record<StoredState, string> = {
-  登録済: 'bg-green-100 text-green-700',
+  登録済: 'bg-green-100 text-green-800',
   未着: 'bg-orange-100 text-orange-700',
   未登録: 'bg-red-100 text-red-700',
 };
@@ -2111,6 +2111,7 @@ export const EvidenceUploadPane = forwardRef<
               className="-mr-2 ml-auto shrink-0 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
               onClick={handleCloseRequest}
               aria-label="閉じる"
+              title="閉じる"
             >
               <X className="size-6" aria-hidden="true" />
             </button>

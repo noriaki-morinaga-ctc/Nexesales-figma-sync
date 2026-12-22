@@ -197,6 +197,21 @@ interface AnnualTotalTabProps {
   hideLegend?: boolean;
 }
 
+// 差率（予算比/前年比）行と率項目（管理利益率・量経追加口率・売上連動拡売費率）の集計列。
+// 月次%を合計しても期間の率にならないため（例：1〜7月で 98.04% × 7 ≒ 686%）、生値の期間合計から
+// Σ分子 ÷ Σ分母 × 100 で再計算する（管理利益率(年間)＝管理利益額(年間) ÷ 売上高(年間) × 100）。
+// 分母0は計算できないため NaN（「-」と表示する。月次の率・予算比・前年比と揃える）。
+const aggRatioOfSums = (
+  num: Record<string, number>,
+  den: Record<string, number>,
+  fields: readonly string[]
+): number => {
+  const sum = (rec: Record<string, number>) =>
+    fields.reduce((s, f) => s + (rec[f] ?? 0), 0);
+  const d = sum(den);
+  return d ? (sum(num) / d) * 100 : NaN;
+};
+
 export function AnnualTotalTab({
   columnStateKey,
   isWholesaleContext = false,
@@ -209,14 +224,6 @@ export function AnnualTotalTab({
 }: AnnualTotalTabProps) {
   const [internalMonth, setSelectedMonth] = useState('7');
   const selectedMonth = targetMonth ?? internalMonth;
-  // 補助項目（△）の表示トグル（資料「各項目_折りたたみ表示」準拠・年間ビュー）。
-  // 既定は非表示。＋ボタンで量経追加口/率・売上連動拡売費/率を表示する。
-  const [isOptionalShown, setIsOptionalShown] = useState(false);
-  // 表の左上の「全展開」「折り畳み」へ渡す補助項目の表示（UI/UX UX-148）
-  const expandHeaderStore = useExpandCollapseHeaderStore({
-    isExpanded: isOptionalShown,
-    onToggle: () => setIsOptionalShown((v) => !v),
-  });
   const [columnVisibility, setColumnVisibility] = useState({
     cumulative: true,
     annual: true,
@@ -324,7 +331,7 @@ export function AnnualTotalTab({
       ratioType?: 'full' | 'previous-only';
       level: number;
       parent?: string;
-      optional?: boolean; // △（補助項目を表示でのみ表示）
+      optional?: boolean; // △（補助項目。行は常に作り、親の項目のトグルで開閉する）
       unitExempt?: boolean; // 表示単位切替（円/千円）の対象外（数量項目）
       // 経費の項目（量経追加口・拡売費とその配下）。予算比・前年比の 100%超過を赤で示す（それ以外は青。UX-096）
       isExpense?: boolean;
@@ -518,7 +525,7 @@ export function AnnualTotalTab({
 
     // 資料「各項目_折りたたみ表示」（年間ビュー）の項目階層で表示する。
     //   売上高→売上高単価、拡売費→売上連動拡売費→売上連動拡売費率、
-    //   管理利益額→管理利益率、量経追加口→量経追加口率（△は補助項目を表示で表示）。
+    //   管理利益額→管理利益率、量経追加口→量経追加口率（△は補助項目）。
     // 社外売上高は優先度が上がったため、折りたたまずに常に表示し、函数の次（売上高より上）に置く
     //（第1回手売りセッション 決定事項18）。
     const ITEMS: ItemDef[] = [
@@ -601,16 +608,53 @@ export function AnnualTotalTab({
           ]
         : []),
     ];
-    // △は補助項目を表示のときのみ対象にする
-    const visibleItems = ITEMS.filter((it) => !it.optional || isOptionalShown);
+    // △（補助項目）も常に行を作り、親の項目のトグルで開閉する（10/27 第4回手売り 決定事項13。UI/UX UX-252）
     const childCount = (name: string) =>
-      visibleItems.filter((it) => it.parent === name).length;
-    return visibleItems.flatMap((it) => {
+      ITEMS.filter((it) => it.parent === name).length;
+    return ITEMS.flatMap((it) => {
       const cc = childCount(it.name);
       return buildGroup(it, cc > 0, cc);
     });
     // 差（金額）は表示単位で整数化してから引くため displayUnit に依存する
-  }, [source, isWholesaleContext, aggFilter, isOptionalShown, displayUnit]);
+  }, [source, isWholesaleContext, aggFilter, displayUnit]);
+
+  // 表の中のトグル（項目の開閉と、予算・前年実績の予算比・前年比の開閉）の一覧。「全展開」で全部開く
+  const allExpandableItems = useMemo(
+    () =>
+      new Set(
+        rowData
+          .filter((r) => r.itemHasChildren && r.groupName)
+          .map((r) => r.groupName as string)
+      ),
+    [rowData]
+  );
+  const allExpandableRows = useMemo(
+    () =>
+      new Set(
+        rowData
+          .filter((r) => r.childOf && r.groupName)
+          .map((r) => `${r.groupName}::${r.childOf}`)
+      ),
+    [rowData]
+  );
+  const isAllExpanded =
+    allExpandableItems.size + allExpandableRows.size > 0 &&
+    [...allExpandableItems].every((k) => expandedItems.has(k)) &&
+    [...allExpandableRows].every((k) => expandedRows.has(k));
+  // 表の左上の「全展開」「折り畳み」：表の中のトグルをすべて開く／すべて閉じる
+  //（10/27 第4回手売り 決定事項13。Figma 支払詳細(追加口請求書有) #5・UI/UX UX-252）
+  const expandHeaderStore = useExpandCollapseHeaderStore({
+    isExpanded: isAllExpanded,
+    onToggle: () => {
+      if (isAllExpanded) {
+        setExpandedItems(new Set());
+        setExpandedRows(new Set());
+      } else {
+        setExpandedItems(new Set(allExpandableItems));
+        setExpandedRows(new Set(allExpandableRows));
+      }
+    },
+  });
 
   // ドリルダウン展開状態に応じた表示行。折りたたみ中の子行（予算比/前年比）を除外し、
   // グループ先頭フラグと rowSpan（可視行数）を再計算する。
@@ -744,21 +788,6 @@ export function AnnualTotalTab({
     const sum = (rec?: Record<string, number>) =>
       fields.reduce((s, f) => s + (rec?.[f] ?? 0), 0);
     return roundBy(sum(data.diffPlanRaw)) - roundBy(sum(data.diffOtherRaw));
-  };
-
-  // 差率（予算比/前年比）行と率項目（管理利益率・量経追加口率・売上連動拡売費率）の集計列。
-  // 月次%を合計しても期間の率にならないため（例：1〜7月で 98.04% × 7 ≒ 686%）、生値の期間合計から
-  // Σ分子 ÷ Σ分母 × 100 で再計算する（管理利益率(年間)＝管理利益額(年間) ÷ 売上高(年間) × 100）。
-  // 分母0は計算できないため NaN（「-」と表示する。月次の率・予算比・前年比と揃える）。
-  const aggRatioOfSums = (
-    num: Record<string, number>,
-    den: Record<string, number>,
-    fields: readonly string[]
-  ): number => {
-    const sum = (rec: Record<string, number>) =>
-      fields.reduce((s, f) => s + (rec[f] ?? 0), 0);
-    const d = sum(den);
-    return d ? (sum(num) / d) * 100 : NaN;
   };
 
   // 集計列（累計・年間・上期・下期・四半期・年計）共通の値算出。
@@ -1303,77 +1332,55 @@ export function AnnualTotalTab({
         onCellClicked: makeCellClickHandler('secondHalf'),
         cellStyle: (params) => getDataCellStyle(params, false, 'secondHalf'),
       },
+      // ── 四半期別（第１〜第４Q計）：月別と同じく AG Grid 列グループの開閉トグルで表示/非表示する ──
+      // （Figma 計画詳細(NET) #73・UI/UX UX-254。最初は開いた状態）
       {
-        headerName: '第１Q計',
-        width: 80,
-        hide: !columnVisibility.q1,
-        colId: 'q1',
-        valueGetter: (params) => {
-          const data = params.data;
-          if (!data) return 0;
-          const fields = ['jan', 'feb', 'mar'];
-          return aggColumnValue(data, fields);
-        },
-        valueFormatter: withNegativeMark(formatCell),
-        onCellClicked: makeCellClickHandler('q1'),
-        cellStyle: (params) => ({
-          ...getDataCellStyle(params, false, 'q1'),
-          borderRight: `1px solid ${GRID_COLORS.strongDivider}`,
-        }),
-      },
-      {
-        headerName: '第２Q計',
-        width: 80,
-        hide: !columnVisibility.q2,
-        colId: 'q2',
-        valueGetter: (params) => {
-          const data = params.data;
-          if (!data) return 0;
-          const fields = ['apr', 'may', 'jun'];
-          return aggColumnValue(data, fields);
-        },
-        valueFormatter: withNegativeMark(formatCell),
-        onCellClicked: makeCellClickHandler('q2'),
-        cellStyle: (params) => ({
-          ...getDataCellStyle(params, false, 'q2'),
-          borderRight: `1px solid ${GRID_COLORS.strongDivider}`,
-        }),
-      },
-      {
-        headerName: '第３Q計',
-        width: 80,
-        hide: !columnVisibility.q3,
-        colId: 'q3',
-        valueGetter: (params) => {
-          const data = params.data;
-          if (!data) return 0;
-          const fields = ['jul', 'aug', 'sep'];
-          return aggColumnValue(data, fields);
-        },
-        valueFormatter: withNegativeMark(formatCell),
-        onCellClicked: makeCellClickHandler('q3'),
-        cellStyle: (params) => ({
-          ...getDataCellStyle(params, false, 'q3'),
-          borderRight: `1px solid ${GRID_COLORS.strongDivider}`,
-        }),
-      },
-      {
-        headerName: '第４Q計',
-        width: 80,
-        hide: !columnVisibility.q4,
-        colId: 'q4',
-        valueGetter: (params) => {
-          const data = params.data;
-          if (!data) return 0;
-          const fields = ['oct', 'nov', 'dec'];
-          return aggColumnValue(data, fields);
-        },
-        valueFormatter: withNegativeMark(formatCell),
-        onCellClicked: makeCellClickHandler('q4'),
-        cellStyle: (params) => ({
-          ...getDataCellStyle(params, false, 'q4'),
-          borderRight: `1px solid ${GRID_COLORS.strongDivider}`,
-        }),
+        headerName: '四半期別（第１〜第４Q）',
+        groupId: 'quartersGroup',
+        openByDefault: true,
+        marryChildren: true,
+        children: [
+          // 折りたたみ時に表示する空欄列（月別と同じ。columnGroupShow:'closed' の子列が無いと開閉トグルが出ないため）
+          {
+            headerName: '',
+            // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
+            suppressColumnsToolPanel: true,
+            colId: 'quartersTotal',
+            width: 88,
+            columnGroupShow: 'closed',
+            valueGetter: () => null,
+            valueFormatter: withNegativeMark(() => ''),
+            cellStyle: (params) => getDataCellStyle(params, true, 'yearTotal'),
+          } as ColDef,
+          ...(
+            [
+              ['第１Q計', 'q1', ['jan', 'feb', 'mar']],
+              ['第２Q計', 'q2', ['apr', 'may', 'jun']],
+              ['第３Q計', 'q3', ['jul', 'aug', 'sep']],
+              ['第４Q計', 'q4', ['oct', 'nov', 'dec']],
+            ] as const
+          ).map(
+            ([hn, id, fields]): ColDef => ({
+              headerName: hn,
+              width: 80,
+              hide: !columnVisibility[id],
+              colId: id,
+              // グループ展開時のみ表示（折りたたみ時は隠す）
+              columnGroupShow: 'open',
+              valueGetter: (params) => {
+                const data = params.data;
+                if (!data) return 0;
+                return aggColumnValue(data, [...fields]);
+              },
+              valueFormatter: withNegativeMark(formatCell),
+              onCellClicked: makeCellClickHandler(id),
+              cellStyle: (params) => ({
+                ...getDataCellStyle(params, false, id),
+                borderRight: `1px solid ${GRID_COLORS.strongDivider}`,
+              }),
+            })
+          ),
+        ],
       },
       // ── 月別（1〜12月）：AG Grid 列グループの開閉トグルで表示/非表示する ──
       // グループヘッダの「<（折りたたみ）/ >（展開）」で月別列をまとめて表示/非表示できる。
@@ -1429,7 +1436,7 @@ export function AnnualTotalTab({
         ],
       },
     ];
-    // 表の左上（項目の見出し）に補助項目の「全展開」「折り畳み」を置く（UI/UX UX-148）
+    // 表の左上（項目の見出し）に「全展開」「折り畳み」を置く（UI/UX UX-148・UX-252）
     const [itemGroup, ...rest] = defs;
     return [withExpandCollapseHeader(itemGroup, expandHeaderStore), ...rest];
     // 開閉状態（expandedItems / expandedRows）は依存に含めない。項目列・サブ項目列の

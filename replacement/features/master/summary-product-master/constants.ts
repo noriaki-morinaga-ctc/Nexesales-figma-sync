@@ -51,6 +51,7 @@ export const SUMMARY_PRODUCT_DEF: MasterScreenDef = {
       key: 'summaryName',
       label: 'サマリ商品名称',
       kind: 'text',
+      headerLabel: 'サマリ商品',
       required: true,
       maxLength: 40,
     },
@@ -114,7 +115,6 @@ export const SUMMARY_PRODUCT_DEF: MasterScreenDef = {
         { code: '88888888', name: '三ツ矢サイダーＰＥＴ１．５Ｌ' },
       ],
       codeLabel: '代表商品コード',
-      nameLabel: '代表商品名称',
     },
     {
       key: 'metaBrand',

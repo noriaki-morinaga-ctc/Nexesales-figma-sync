@@ -20,7 +20,7 @@ import {
 import { toast } from 'sonner';
 
 import {
-  viewportGridHeight,
+  useDetailGridHeight,
   GRID_DEFAULT_COL_DEF,
   GRID_WRAP_HEADER_COL_DEF,
   GRID_STATUS_BAR,
@@ -685,7 +685,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         ...defaultColDef,
         menuTabs: ['generalMenuTab', 'columnsMenuTab'],
         // 計算式セルは計算式テキスト、それ以外は従来どおりセル値を表示する
-        tooltipValueGetter: formulaHL.tooltipValueGetter,
+        // 計算式のセルのツールチップだけ濃いグレー地・白文字（GridTooltip。UI/UX分科会 第4回 決定23）
+        ...formulaHL.tooltipProps,
         // 算出元セルの枠線ハイライト（計算式セルのクリック中のみ付与）
         cellClassRules: {
           // 共通の既定列設定のルール（値が無いセルの「-」をグレー等）を引き継ぐ
@@ -700,7 +701,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             p.colDef.colId !== 'actions',
         },
       }),
-      [defaultColDef, formulaHL.cellClassRules, formulaHL.tooltipValueGetter]
+      [defaultColDef, formulaHL.cellClassRules, formulaHL.tooltipProps]
     );
 
     // ヘッダー tooltip 付与済みの列定義。参照を安定させ Undo 履歴クリアを防ぐ（同上）。
@@ -739,6 +740,11 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
 
     // タブフィルターを適用したデータを生成
     // （商品区分を変更して保留中の行は、別タブへ切り替えるまで表示中のタブに残す）
+    // 表の高さ（いちばん下の表 → grid/useDetailGridHeight）。行の多い「全て」タブに合わせ、タブを切り替えても変えない
+    const gridHeight = useDetailGridHeight({
+      rowCount: allData.filter(isRowInActiveTab).length,
+      atLeastRows: allData.length,
+    });
     const rowData = useMemo(() => {
       const byTab = allData.filter(isRowInActiveTab);
       // 明細追加・コピーで採番した行（_addedSeq あり）を、商品区分によらず並べ直す。
@@ -880,13 +886,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             </div>
           </div>
 
-          {/* AG Grid Table（1920x1080 のPCで画面いっぱいに表示）
-            減算値 16rem = アプリのヘッダー・フッター・カードの見出しと表の上の行・余白の高さ。
-            カードの見出しから表の横スクロールバーまでが画面にちょうど収まる値（実測。→ 05「画面いっぱいのグリッド」・UX-203）。 */}
-          <div
-            className="sales-detail-grid"
-            style={{ height: viewportGridHeight(16), minHeight: '25rem' }}
-          >
+          {/* AG Grid Table。画面のいちばん下の表（→ 05「画面いっぱいのグリッド」・UI/UX分科会 第4回 決定21・22） */}
+          <div className="sales-detail-grid" {...gridHeight.containerProps}>
             <style>{`
                     .sales-detail-grid .ag-cell-right {
                       text-align: right;
@@ -928,6 +929,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                   `}</style>
             <AgGridReact
               rowData={rowData}
+              {...gridHeight.gridProps}
               columnDefs={gridColumnDefs}
               // ギフトの3行1セルをセル結合（rowSpan）するために必須
               suppressRowTransform={true}
@@ -941,8 +943,6 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               getRowStyle={getRowStyle}
               onCellMouseOver={formulaHL.onCellMouseOver}
               onCellMouseOut={formulaHL.onCellMouseOut}
-              // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-              tooltipShowMode="standard"
               tooltipShowDelay={300}
               tooltipHideDelay={5000}
               onCellValueChanged={(params: any) => {

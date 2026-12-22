@@ -16,7 +16,7 @@ import type {
   ValueFormatterParams,
   CellValueChangedEvent,
 } from 'ag-grid-community';
-import { Trash2, AlertTriangle, Copy } from 'lucide-react';
+import { Trash2, AlertTriangle, Copy, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { joinCodeName } from '@/utils/common/nameCode';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
@@ -87,8 +87,6 @@ import {
   CARD_HEADER_CLASS,
   CARD_TITLE_CLASS,
   FORM_LABEL_CLASS,
-  BUTTON_STYLES,
-  BUTTON_BASE,
   CARD_CLASS,
 } from '@/styles/commonStyles';
 import { valueOrEmpty } from '@/components/ui/empty-value';
@@ -1124,10 +1122,10 @@ export const AllocationPane = forwardRef<
         <button
           type="button"
           onClick={handleAddDestRow}
-          className={`${BUTTON_STYLES.outline} ${BUTTON_BASE} mx-3 mt-2 shrink-0 self-end px-3 py-1 text-sm whitespace-nowrap`}
-          aria-label="振替先追加"
+          className="btn-toolbar-outline mx-3 mt-2 shrink-0 self-end"
         >
-          ＋振替先追加
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          振替先追加
         </button>
         <div className="min-h-0 w-full flex-1 px-3 pt-2 pb-3">
           <AgGridReact

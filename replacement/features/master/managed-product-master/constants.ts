@@ -62,7 +62,6 @@ export const MANAGED_PRODUCT_DEF: MasterScreenDef = {
       required: true,
       options: TARGET_AREA_CODE_NAME,
       codeLabel: '管理対象エリアコード',
-      nameLabel: '管理対象エリア名称',
       multiCreate: true,
       radio: {
         choices: [TARGET_AREA_NATIONWIDE_CODE],

@@ -14,7 +14,6 @@ import { type SingleComboboxOption } from '@/components/ui/single-combobox';
 import { SingleComboboxCellEditor } from '@/components/ui/single-combobox-cell-editor';
 import { DateMonthYearCellEditor } from '@/components/ui/date-month-year-cell-editor';
 import type {
-  ConfirmAction,
   ExpenseItemData,
   NavigationTarget,
 } from './paymentDetailVending.types';
@@ -39,64 +38,10 @@ import {
 } from './components/SplitCollapseCells';
 import { COMBO_CELL_EDITOR_POPUP } from '@/components/ui/combo-cell-editor-col-def';
 
-// 支払確認ダイアログのメッセージ（不変のためモジュール定数として保持・レンダー毎の再生成を避ける）
-export const CONFIRM_MESSAGE_MAP: Record<
-  Exclude<ConfirmAction, null>,
-  {
-    title: string;
-    description: string;
-    toast: string;
-    button: string;
-    buttonClass: string;
-  }
-> = {
-  apply: {
-    title: '申請の確認',
-    description: '支払データを申請します。よろしいですか？',
-    toast: '申請が完了しました。',
-    button: '申請',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  withdraw: {
-    title: '取戻しの確認',
-    description: '支払データを取戻しします。よろしいですか？',
-    toast: '取戻しが完了しました。',
-    button: '取戻し',
-    buttonClass:
-      'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
-  },
-  approve: {
-    title: '承認の確認',
-    description: '支払データを承認します。よろしいですか？',
-    toast: '承認が完了しました。',
-    button: '承認',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  seal: {
-    title: '検印の確認',
-    description: '支払データに検印します。よろしいですか？',
-    toast: '検印が完了しました。',
-    button: '検印',
-    buttonClass: 'bg-green-500 hover:bg-green-600',
-  },
-  reject: {
-    title: '差戻しの確認',
-    description: '支払データを差戻しします。よろしいですか？',
-    toast: '差戻しが完了しました。',
-    button: '差戻し',
-    buttonClass: 'bg-red-500 hover:bg-red-600',
-  },
-};
-
 export const NAVIGATION_CONFIRM_MAP: Record<
   NavigationTarget,
   { menuId: string; description: string }
 > = {
-  paymentList: {
-    menuId: 'payment-list',
-    description:
-      '支払申請一覧参照画面へ戻ります。編集中の内容は保存されません。よろしいですか？',
-  },
   planDetail: {
     menuId: 'plan-detail-vending',
     description:
@@ -480,12 +425,6 @@ export const SUMMARY_AGGREGATION_ACCOUNTS: Record<string, string[]> =
     { XKA: [PREPAID_AMORTIZATION_ACCOUNT] } as Record<string, string[]>
   );
 
-// 支払明細情報（画面のいちばん下の表）の高さで画面の縦幅から引く分（rem。アプリのヘッダー・
-// 画面下部のボタンの列・カードの下の余白）。カードの見出しから表の横スクロールバーまでが画面に
-// ちょうど収まる値（viewportGridHeight に渡す。UX-203・UX-208〔明細追加を合計金額の行へ上げた分〕。実測で決めた値）。
-// 画面の下に重なるボタンの帯（フッター）に表の横スクロールバーが隠れないよう、帯の高さも引く（UX-208）。
-export const DETAIL_GRID_OFFSET_REM = 13.5;
-
 export const SALES_STORE_COMBO_OPTIONS =
   SALES_STORE_OPTIONS.map(toStoreComboOption);
 
@@ -563,7 +502,7 @@ export const ID_COLUMN_DEF: ColDef = {
   minWidth: 56,
   suppressAutoSize: true,
   cellRenderer: IdCellRenderer,
-  // 分割のまとまり：左端の帯（分割元＝濃い青・分割先＝薄い青）と、分割先の「└」の字下げ（UX-168）
+  // 分割のまとまり：左端の帯は付けず（分割した行は字下げと上下の線で分かる。UI/UX分科会 第4回 決定6）、分割先の「└」の字下げ（UX-168）
   cellClassRules: splitNoCellClassRules<ExpenseItemData>(
     (d) => d?.splitRole === 'source',
     (d) => d?.splitRole === 'dest'

@@ -10,11 +10,12 @@ import type {
   ValueParserParams,
   NewValueParams,
 } from 'ag-grid-community';
-import { Save, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useInputActivity } from '@/components/ui/use-input-activity';
+import { leaveWithDiscardConfirm } from '@/components/shared/common/footerOperation';
+import { ManagedPlanDetailFooter } from './components/ManagedPlanDetailFooter';
 import { CARD_CLASS, FIT_LABEL_CLASS } from '@/styles/commonStyles';
 import {
   PlanBasicInfoField,
@@ -25,19 +26,20 @@ import {
 import { MonthStripPicker } from '@/components/ui/month-strip-picker';
 import {
   BASIC_INFO_CREATOR,
-  BASIC_INFO_DEALER,
+  BASIC_INFO_DEALER_LABEL,
+  basicInfoSummaryItemsOf,
   BASIC_INFO_DEPARTMENT,
   BASIC_INFO_OFFICE,
   PLAN_NO_DATA_MONTHS,
 } from '@/mocks/common/planBasicInfo';
 import {
-  STORE_TIER_LIST,
-  firstStoreCode,
-  thirdStoreCode,
+  BASIC_INFO_FIRST_STORE_LABEL,
+  BASIC_INFO_THIRD_STORE_LABEL,
 } from '@/mocks/common/storeTier';
 import { joinCodeName } from '@/utils/common/nameCode';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import {
-  viewportGridHeight,
+  useDetailGridHeight,
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
   GRID_EMPTY_TEXT,
@@ -54,7 +56,7 @@ import {
 } from '@/components/grid';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { ScreenLinkButton } from '@/components/shared/common/ScreenLinkButton';
-import { useAppNavigation } from '@/components/ui/use-app-navigation';
+import { useBackToList } from '@/components/ui/use-list-search';
 
 // データ型定義
 // 社外売上高・1本あたり単価・当月進捗率は他項目から算出する項目のため行データには持たず、
@@ -81,10 +83,6 @@ interface ProductSalesPlanData {
 
 // 計画函数の最大桁数
 const PLANNED_CASES_MAX_DIGITS = 5;
-
-// 基本情報に表示する三次店/一次店。本画面では販売店・三次店・一次店がいずれも一意（1件）の
-// ため、計画詳細(マージン率固定・NET入力)と同じ参照元（src/mocks/common/storeTier）の先頭を使う。
-const BASIC_INFO_STORE_TIER = STORE_TIER_LIST[0];
 
 // 一次店の列幅。取引先名（例「T1001:三菱食品株式会社（イオン）」）が既定の1列幅
 // （5列等幅）に収まらないため2列分を占有させる。三次店は1列幅に収まるので既定のまま。
@@ -197,15 +195,20 @@ const parsePlannedCases = (raw: unknown): number | null => {
 
 export default function ManagedProductPlanDetail() {
   // 画面の切り替え（→ ui/use-app-navigation）
-  const navigate = useAppNavigation();
+  // 一覧へ戻る（一覧は前回の検索条件で開く → ui/use-list-search。UI/UX分科会 第4回 決定9）
+  const backToList = useBackToList();
   // 行データ
   const [rowData, setRowData] = useState<ProductSalesPlanData[]>(INITIAL_DATA);
+  // 表の高さ（画面のいちばん下の表）。行の数に合わせ、上限は列名の行から横スクロールバーまでが画面に収まる高さ
+  //（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定21・22）
+  const gridHeight = useDetailGridHeight({ rowCount: rowData.length });
 
   // ヘッダー情報カードの開閉状態（既定: 開）
   const [isHeaderOpen, setIsHeaderOpen] = useState(true);
 
   // 「一覧へ戻る」の確認ダイアログ表示状態
-  const [isBackConfirmOpen, setIsBackConfirmOpen] = useState(false);
+  // 入力の有無（「一覧へ戻る」で、入力があるときだけ画面移動の確認を出す。登録で解除）
+  const activity = useInputActivity();
 
   // 基本情報の対象年月（月ストリップ）。基準画面 計画詳細(マージン率固定・NET入力)と同様、
   // 画面内で保持する（本画面では表示専用でグリッドへは連動しない）。
@@ -260,7 +263,7 @@ export default function ManagedProductPlanDetail() {
         cellClass: 'cell-left',
       },
       {
-        headerName: 'サマリ商品名称',
+        headerName: 'サマリ商品',
         field: 'summaryProduct',
         // 商品名は残りの幅に広げる（管理対象商品一覧のサマリ商品・参考商品と同じ。→ 02 §7「列状態の永続化」）
         flex: 1,
@@ -362,7 +365,7 @@ export default function ManagedProductPlanDetail() {
         cellClass: 'cell-left',
       },
       {
-        headerName: '参考商品名称',
+        headerName: '参考商品',
         field: 'referenceProduct',
         // 商品名は残りの幅に広げる（管理対象商品一覧のサマリ商品・参考商品と同じ。→ 02 §7「列状態の永続化」）
         flex: 1,
@@ -448,29 +451,20 @@ export default function ManagedProductPlanDetail() {
     'ManagedProductPlanDetail.grid.columnState.v4'
   );
 
-  // 一覧へ戻る：計画詳細(マージン率固定・NET入力)と同様、入力中データの破棄を確認してから
-  // 計画一覧(管理対象商品)へ遷移する。
-  const handleBack = useCallback(() => {
-    setIsBackConfirmOpen(true);
-  }, []);
-
-  // 戻る確定 → 計画一覧(管理対象商品)へ遷移
-  const handleBackConfirm = useCallback(() => {
-    setIsBackConfirmOpen(false);
-    navigate('managed-product-plan-list');
-  }, [navigate]);
-
   return (
     // 他の計画詳細（計画詳細(マージン率固定・NET入力)等）と同じ構成。
     // 縦方向 flex で「スクロール領域(伸縮) → フッタ」とし、フッタをスクロール領域の外へ
     // 置くことで、内容量に関わらず画面下部へ追従させる。
-    <div className="flex h-full w-full overflow-hidden">
+    <div
+      className="flex h-full w-full overflow-hidden"
+      {...activity.captureHandlers}
+    >
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
         <div className="flex-1 overflow-x-auto overflow-y-auto">
           <div className="min-w-300">
             {/* ヘッダ部（タイトル + 情報カード） */}
-            <div className="px-6 pt-3">
+            <div className="px-3 pt-3">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="計画詳細(管理対象商品)" />
 
@@ -480,7 +474,18 @@ export default function ManagedProductPlanDetail() {
                 title="基本情報"
                 open={isHeaderOpen}
                 onOpenChange={setIsHeaderOpen}
-                headerActions={<ScreenLinkButton>計画詳細</ScreenLinkButton>}
+                // 閉じている間は、計画詳細ボタンの左に主な項目（対象年月・販売店・三次店・一次店）を出す
+                //（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+                headerActions={
+                  <>
+                    {!isHeaderOpen && (
+                      <BasicInfoCollapsedSummary
+                        items={basicInfoSummaryItemsOf(targetYearMonth)}
+                      />
+                    )}
+                    <ScreenLinkButton>計画詳細</ScreenLinkButton>
+                  </>
+                }
               >
                 {/* 項目・行構成・表示体裁を計画詳細(マージン率固定・NET入力)へ統一する。
               等幅5列グリッド（PlanBasicInfoRow）で各行の項目を縦に揃え、コードを持つ項目は
@@ -559,24 +564,15 @@ export default function ManagedProductPlanDetail() {
                   <PlanBasicInfoRow divider={false}>
                     <PlanBasicInfoField
                       label="販売店"
-                      value={joinCodeName(
-                        BASIC_INFO_DEALER.code,
-                        BASIC_INFO_DEALER.name
-                      )}
+                      value={BASIC_INFO_DEALER_LABEL}
                     />
                     <PlanBasicInfoField
                       label="三次店"
-                      value={joinCodeName(
-                        thirdStoreCode(BASIC_INFO_STORE_TIER.third),
-                        BASIC_INFO_STORE_TIER.third
-                      )}
+                      value={BASIC_INFO_THIRD_STORE_LABEL}
                     />
                     <PlanBasicInfoField
                       label="一次店"
-                      value={joinCodeName(
-                        firstStoreCode(BASIC_INFO_STORE_TIER.first),
-                        BASIC_INFO_STORE_TIER.first
-                      )}
+                      value={BASIC_INFO_FIRST_STORE_LABEL}
                       colSpanClass={BASIC_INFO_FIRST_STORE_COL_SPAN}
                     />
                   </PlanBasicInfoRow>
@@ -585,34 +581,33 @@ export default function ManagedProductPlanDetail() {
             </div>
 
             {/* グリッド部（基本情報との間は基本情報のカードの mb-3 だけ → UX-229） */}
-            <div className="px-6 pb-2">
+            <div className="px-3 pb-2">
               <div>
                 <div className={`${CARD_CLASS} overflow-hidden`}>
-                  {/* グリッド本体（1920x1080 のPCで画面いっぱいに表示）。減算値 7.5rem は
-                ヘッダーメニュー・フッタ・グリッド部の余白の固定高。
-                基本情報カードはスクロールアウトしてよい。 */}
-                  <div
-                    className="grid-unified w-full p-2"
-                    style={{
-                      height: viewportGridHeight(7.5),
-                      minHeight: '25rem',
-                    }}
-                  >
-                    <AgGridReact
-                      rowData={rowData}
-                      context={productPlanGridContext}
-                      onCellValueChanged={handleProductPlanCellValueChanged}
-                      columnDefs={columnDefsWithTooltip}
-                      defaultColDef={defaultColDef}
-                      statusBar={GRID_STATUS_BAR}
-                      getContextMenuItems={gridFilterContextMenuItems}
-                      domLayout="normal"
-                      ensureDomOrder={true}
-                      stopEditingWhenCellsLoseFocus={true}
-                      getRowId={getRowId}
-                      {...GRID_BASE_PROPS}
-                      {...gridColumnStateProps}
-                    />
+                  {/* グリッド本体。画面のいちばん下の表：高さは行の数に合わせ、上限は列名の行から横スクロールバーまでが
+                画面に収まる高さ。基本情報カードはスクロールアウトしてよい（UI/UX分科会 第4回 決定21・22）。 */}
+                  <div className="p-2">
+                    <div
+                      className="grid-unified w-full"
+                      {...gridHeight.containerProps}
+                    >
+                      <AgGridReact
+                        rowData={rowData}
+                        {...gridHeight.gridProps}
+                        context={productPlanGridContext}
+                        onCellValueChanged={handleProductPlanCellValueChanged}
+                        columnDefs={columnDefsWithTooltip}
+                        defaultColDef={defaultColDef}
+                        statusBar={GRID_STATUS_BAR}
+                        getContextMenuItems={gridFilterContextMenuItems}
+                        domLayout="normal"
+                        ensureDomOrder={true}
+                        stopEditingWhenCellsLoseFocus={true}
+                        getRowId={getRowId}
+                        {...GRID_BASE_PROPS}
+                        {...gridColumnStateProps}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -621,37 +616,19 @@ export default function ManagedProductPlanDetail() {
         </div>
 
         {/* フッタ：スクロール領域の外に置き、画面下部へ追従させる */}
-        <div className="bg-white border-t border-gray-200 px-6 py-2 shrink-0">
-          <div className="flex justify-between items-center">
-            <div>
-              <button
-                type="button"
-                className="btn-action-base btn-action-outline"
-                onClick={handleBack}
-              >
-                <ArrowLeft className="h-4 w-4" />
-                一覧へ戻る
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <button type="button" className="btn-action-base btn-action-blue">
-                <Save className="h-4 w-4" />
-                登録
-              </button>
-            </div>
-          </div>
-        </div>
+        <ManagedPlanDetailFooter
+          onBack={() =>
+            void leaveWithDiscardConfirm(activity.isEdited(), () =>
+              backToList('managed-product-plan-list')
+            )
+          }
+          onRegister={() => {
+            // TODO: 計画の登録（API連携・未実装）
+            activity.reset();
+            toast.success('販売計画を登録しました。');
+          }}
+        />
       </div>
-
-      {/* 「一覧へ戻る」の確認ダイアログ（計画詳細(マージン率固定・NET入力)と同一文言） */}
-      <ConfirmDialog
-        open={isBackConfirmOpen}
-        title="画面移動の確認"
-        confirmLabel="移動"
-        description="入力中のデータが破棄されます。本当によろしいですか？"
-        onConfirm={handleBackConfirm}
-        onCancel={() => setIsBackConfirmOpen(false)}
-      />
     </div>
   );
 }

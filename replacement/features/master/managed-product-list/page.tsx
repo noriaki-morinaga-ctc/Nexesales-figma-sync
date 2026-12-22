@@ -465,7 +465,7 @@ export default function ManagedProductList() {
           横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
           画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけこの領域がスクロールする。 */}
       <div className="overflow-x-auto overflow-y-auto h-full flex flex-col">
-        <div className="px-6 pt-3 pb-3 min-w-300 flex-1 min-h-0 flex flex-col">
+        <div className="px-3 pt-3 pb-3 min-w-300 flex-1 min-h-0 flex flex-col">
           {/* 画面名はヘッダー（システム名の右）に表示する */}
           <ScreenTitle title="管理対象商品一覧" />
 
@@ -543,12 +543,12 @@ export default function ManagedProductList() {
                       className="min-w-0 flex-1"
                       options={[
                         { value: '全国', label: '全国' },
+                        { value: '北海道支社', label: '北海道支社' },
+                        { value: '東北支社', label: '東北支社' },
                         { value: '首都圏本部', label: '首都圏本部' },
                         { value: '関東本部', label: '関東本部' },
                         { value: '中部北陸本部', label: '中部北陸本部' },
                         { value: '近畿圏本部', label: '近畿圏本部' },
-                        { value: '北海道支社', label: '北海道支社' },
-                        { value: '東北支社', label: '東北支社' },
                         { value: '中四国支社', label: '四国支社' },
                         { value: '九州支社', label: '九州支社' },
                       ]}

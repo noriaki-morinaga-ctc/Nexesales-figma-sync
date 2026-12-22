@@ -27,7 +27,6 @@ export const DISPLAY_MANAGEMENT_DEF: MasterScreenDef = {
       required: true,
       options: PROFIT_ORG_CODE_NAME,
       codeLabel: '採算組織コード',
-      nameLabel: '採算組織名称',
     },
     {
       key: 'displayOrder',

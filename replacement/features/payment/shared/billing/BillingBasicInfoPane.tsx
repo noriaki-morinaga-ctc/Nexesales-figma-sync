@@ -12,6 +12,7 @@
 // 体裁は支払詳細(追加口請求書有)の基本情報カード（SearchPane）に準拠する。
 import { useState, type ReactNode } from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import { EmptyValue, valueOrEmpty } from '@/components/ui/empty-value';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/components/ui/utils';
@@ -81,6 +82,19 @@ export function BillingBasicInfoPane({
       open={isBasicInfoOpen}
       onOpenChange={setIsBasicInfoOpen}
       className="shrink-0"
+      // 閉じている間は、見出しの行に主な項目（提供企業名・請求元企業名・請求元企業事業所名）を出す
+      //（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+      headerActions={
+        !isBasicInfoOpen && (
+          <BasicInfoCollapsedSummary
+            items={[
+              { label: '提供企業名', value: entry.providerName },
+              { label: '請求元企業名', value: entry.billCompanyName },
+              { label: '請求元企業事業所名', value: entry.billOfficeName },
+            ]}
+          />
+        )
+      }
     >
       <div className={BASIC_INFO_BODY_CLASS}>
         {/* 1行目：データ種別 / 受付日時 / 入力状況（単独の項目）

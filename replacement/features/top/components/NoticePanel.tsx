@@ -87,7 +87,7 @@ export function NoticePanel({
     <div className="h-full flex flex-col min-h-0">
       {/* 並び替え: 重要度順／掲載日時順 */}
       <div className="flex items-center justify-end gap-2 pb-2 shrink-0">
-        <span className="text-xs text-gray-500">並び替え</span>
+        <span className="text-xs text-gray-600">並び替え</span>
         <ToggleGroup
           type="single"
           variant="outline"

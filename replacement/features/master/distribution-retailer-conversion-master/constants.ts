@@ -35,6 +35,7 @@ export const DISTRIBUTION_RETAILER_CONVERSION_DEF: MasterScreenDef = {
       key: 'billingCompanyName',
       label: '請求元企業名',
       kind: 'text',
+      headerLabel: '請求元企業',
     },
     {
       key: 'billingOfficeCode',
@@ -50,6 +51,7 @@ export const DISTRIBUTION_RETAILER_CONVERSION_DEF: MasterScreenDef = {
       key: 'billingOfficeName',
       label: '請求元企業事業所名',
       kind: 'text',
+      headerLabel: '請求元企業事業所',
     },
     {
       key: 'customerCode',
@@ -65,6 +67,7 @@ export const DISTRIBUTION_RETAILER_CONVERSION_DEF: MasterScreenDef = {
       key: 'customerName',
       label: '得意先名',
       kind: 'text',
+      headerLabel: '得意先',
     },
     {
       key: 'startDate',

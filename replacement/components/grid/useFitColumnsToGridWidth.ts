@@ -144,6 +144,9 @@ export function useFitColumnsToGridWidth(
         lastColumnIds = ids;
         schedule(true);
       });
+      // 列の定義を渡し直したとき（期間・表示単位などで列定義を作り直す表）：列の ID が同じでも幅は
+      // 列定義の幅に戻るため、自動調整からやり直す（UI/UX UX-259。Figma 計画詳細(自販機) #29）
+      api.addEventListener('newColumnsLoaded', () => schedule(true));
       // 画面が自分で自動調整したとき（列設定のリセットなど）：調整した列の幅を広げる前の幅として覚え、配り直す。
       // 配り直し（sizeColumnsToFit）自身の列幅の変更では呼ばない
       api.addEventListener('columnResized', (e: ColumnResizedEvent) => {

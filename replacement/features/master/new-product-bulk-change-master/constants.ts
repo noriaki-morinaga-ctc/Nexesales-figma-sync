@@ -21,7 +21,6 @@ export const NEW_PRODUCT_BULK_CHANGE_DEF: MasterScreenDef = {
       required: true,
       options: SUMMARY_PRODUCT_CODE_NAME_DUMMY,
       codeLabel: 'ダミーサマリ商品コード',
-      nameLabel: 'ダミーサマリ商品名称',
     },
     {
       key: 'newCode',
@@ -31,7 +30,6 @@ export const NEW_PRODUCT_BULK_CHANGE_DEF: MasterScreenDef = {
       required: true,
       options: SUMMARY_PRODUCT_CODE_NAME_NO_DUMMY,
       codeLabel: '新サマリ商品コード',
-      nameLabel: '新サマリ商品名称',
     },
     {
       key: 'processFlag',

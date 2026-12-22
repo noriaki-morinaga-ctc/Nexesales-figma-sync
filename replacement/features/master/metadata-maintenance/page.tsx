@@ -754,7 +754,7 @@ export default function MetadataMaintenance() {
   // グリッド高さは従来どおり flex-fill で残り画面に追従するため、検索カードの折返しで chrome 高が変わっても破綻しない。
   return (
     <div className="min-w-300 h-full min-h-180 flex flex-col">
-      <div className="px-6 py-3 flex flex-col flex-1 min-h-0">
+      <div className="px-3 py-3 flex flex-col flex-1 min-h-0">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="メタデータメンテナンス" />
 

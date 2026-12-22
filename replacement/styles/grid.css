@@ -682,30 +682,10 @@
 
 /* ============================================
    分割のまとまり（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
-   No. 列の左端の帯（親＝濃い青・枝番＝薄い青）、枝番の No. は「└」で字下げ、
+   枝番の No. は「└」で字下げ（No. 列の左端の帯は付けない。左端の青い帯は拡売費計画引用の行だけ → UI/UX分科会 第4回 決定6）、
    開いている分割の親行の上と最後の枝番行の下に 0.125rem の線（splitNoCellClassRules・splitGroupRowClassRules）。
    セルの影（box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
    ============================================ */
-/* 帯は背景の画像で描く（セルの背景色〈cellStyle〉・セルの影〈box-shadow〉とぶつからない） */
-.ag-cell.cell-split-parent,
-.ag-cell.cell-split-branch {
-  background-repeat: no-repeat;
-  padding-left: 0.75rem;
-}
-.ag-cell.cell-split-parent {
-  background-image: linear-gradient(
-    to right,
-    var(--grid-split-parent-band) 0.25rem,
-    transparent 0.25rem
-  );
-}
-.ag-cell.cell-split-branch {
-  background-image: linear-gradient(
-    to right,
-    var(--grid-split-branch-band) 0.25rem,
-    transparent 0.25rem
-  );
-}
 /* 枝番の「└」は文字を使わず左と下の線で描く（content に記号を書くと Figma Make で文字化けする → 08 css-content-ascii） */
 .ag-cell.cell-split-branch::before {
   content: '';
@@ -772,4 +752,13 @@
 .grid-summary-table .ag-header-group-cell {
   background-color: transparent !important;
   color: var(--ag-header-text-color) !important;
+}
+
+/* 行を開いた中の表の列を一覧の列の真下にそろえる（→ grid/mirroredDetailGrid）。
+   詳細行の余白を無くし、中の表は行の数だけの高さにする（自動の高さ〔autoHeight〕の最低の高さ 150px を外す。AG Grid 公式の説明どおりの指定） */
+.grid-mirrored-detail .ag-details-row {
+  padding: 0;
+}
+.grid-mirrored-detail .ag-details-grid .ag-center-cols-viewport {
+  min-height: unset !important;
 }

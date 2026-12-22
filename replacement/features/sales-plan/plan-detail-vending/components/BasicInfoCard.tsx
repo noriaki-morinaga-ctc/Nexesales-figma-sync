@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
-import { BasicInfoCollapsedSummary } from '@/features/sales-plan/shared/common/BasicInfoCollapsedSummary';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
 import { MonthStripPicker } from '@/components/ui/month-strip-picker';
 import {
   PlanBasicInfoField,
@@ -15,16 +15,16 @@ import {
 } from '@/styles/commonStyles';
 import {
   BASIC_INFO_CREATOR,
-  BASIC_INFO_DEALER,
+  BASIC_INFO_DEALER_LABEL,
+  basicInfoSummaryItemsOf,
   BASIC_INFO_DEPARTMENT,
   BASIC_INFO_OFFICE,
   BASIC_INFO_STATUS,
   PLAN_NO_DATA_MONTHS,
 } from '@/mocks/common/planBasicInfo';
 import {
-  STORE_TIER_LIST,
-  firstStoreCode,
-  thirdStoreCode,
+  BASIC_INFO_FIRST_STORE_LABEL,
+  BASIC_INFO_THIRD_STORE_LABEL,
 } from '@/mocks/common/storeTier';
 import { joinCodeName } from '@/utils/common/nameCode';
 import { BASIC_INFO_SALES_PLAN_NO } from '@/mocks/sales-plan/plan-detail-vending/basicInfo';
@@ -33,61 +33,45 @@ import {
   PLAN_STATUS_ICONS,
 } from '@/components/shared/common/StatusLabel';
 
-// 基本情報に表示する三次店/一次店。本画面では販売店・三次店・一次店がいずれも一意（1件）の
-// ため、計画詳細(マージン率固定・NET入力)と同じ参照元（src/mocks/common/storeTier）の先頭を使う。
-const BASIC_INFO_STORE_TIER = STORE_TIER_LIST[0];
+// 基本情報に表示する販売店・三次店・一次店。本画面ではいずれも一意（1件）のため、
+// 計画詳細(マージン率固定・NET入力)と同じ参照元（src/mocks/common）の値を使う（本文と、閉じたときの見出しの要約で共用）。
 
 // 一次店の列幅。取引先名（例「T1001:三菱食品株式会社（イオン）」）が既定の1列幅
 // （5列等幅）に収まらないため2列分を占有させる。三次店は1列幅に収まるので既定のまま。
 const BASIC_INFO_FIRST_STORE_COL_SPAN = 'col-span-2';
 
 // 基本情報の対象年月の初期値（旧表示「対象年度=2026年／対象月=7月」に対応）。
-const BASIC_INFO_INITIAL_YEAR_MONTH = '2026/07';
+export const BASIC_INFO_INITIAL_YEAR_MONTH = '2026/07';
 
 interface BasicInfoCardProps {
   // 見出しの行の右端（開閉の左）に置くもの。別の画面へ移るボタン（ScreenLinkButton）など
   //（専用の行を作らず見出しの行に置く → 02 §6・UX-060）
   headerActions?: ReactNode;
+  // 対象年月（YYYY/MM）と、変えたとき。販売計画(集計)の対象月にも使うため画面で持つ（Figma 計画詳細(自販機) #51・UI/UX UX-255）
+  targetYearMonth: string;
+  onTargetYearMonthChange: (yearMonth: string) => void;
 }
 
-export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
+export function BasicInfoCard({
+  headerActions,
+  targetYearMonth,
+  onTargetYearMonthChange,
+}: BasicInfoCardProps) {
   // カードの開閉（既定は展開）
   const [isOpen, setIsOpen] = useState(true);
-  // 基本情報の対象年月（月ストリップ）。基準画面 計画詳細(マージン率固定・NET入力)と同様、
-  // 画面内で保持する（本画面では表示専用でグリッドへは連動しない）。
-  const [targetYearMonth, setTargetYearMonth] = useState(
-    BASIC_INFO_INITIAL_YEAR_MONTH
-  );
 
   return (
     <CollapsibleCard
       title="基本情報"
       open={isOpen}
       onOpenChange={setIsOpen}
-      // 閉じている間は、見出しの行に主な項目（対象年月・ステータス・販売店）を出す（手売りと同じ → UX-066）
+      // 閉じている間は、見出しの行に主な項目（対象年月・販売店・三次店・一次店）を出す
+      //（手売りと同じ。UI/UX分科会 第4回 決定3。UX-066・UX-270 → 02 §10.3）
       headerActions={
         <>
           {!isOpen && (
             <BasicInfoCollapsedSummary
-              items={[
-                { label: '対象年月', value: targetYearMonth },
-                {
-                  label: 'ステータス',
-                  value: (
-                    <StatusLabel
-                      status={BASIC_INFO_STATUS}
-                      config={PLAN_STATUS_ICONS}
-                    />
-                  ),
-                },
-                {
-                  label: '販売店',
-                  value: joinCodeName(
-                    BASIC_INFO_DEALER.code,
-                    BASIC_INFO_DEALER.name
-                  ),
-                },
-              ]}
+              items={basicInfoSummaryItemsOf(targetYearMonth)}
             />
           )}
           {headerActions}
@@ -111,7 +95,7 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
               <MonthStripPicker
                 disabledMonths={PLAN_NO_DATA_MONTHS}
                 value={targetYearMonth}
-                onChange={setTargetYearMonth}
+                onChange={onTargetYearMonthChange}
               />
             </div>
           </div>
@@ -171,23 +155,14 @@ export function BasicInfoCard({ headerActions }: BasicInfoCardProps) {
             いずれも一意（1件）のため参照専用値として左から順に詰めて並べる。
             一次店のみ取引先名が1列幅に収まらないため2列分を占有させる。 */}
         <PlanBasicInfoRow divider={false}>
-          <PlanBasicInfoField
-            label="販売店"
-            value={joinCodeName(BASIC_INFO_DEALER.code, BASIC_INFO_DEALER.name)}
-          />
+          <PlanBasicInfoField label="販売店" value={BASIC_INFO_DEALER_LABEL} />
           <PlanBasicInfoField
             label="三次店"
-            value={joinCodeName(
-              thirdStoreCode(BASIC_INFO_STORE_TIER.third),
-              BASIC_INFO_STORE_TIER.third
-            )}
+            value={BASIC_INFO_THIRD_STORE_LABEL}
           />
           <PlanBasicInfoField
             label="一次店"
-            value={joinCodeName(
-              firstStoreCode(BASIC_INFO_STORE_TIER.first),
-              BASIC_INFO_STORE_TIER.first
-            )}
+            value={BASIC_INFO_FIRST_STORE_LABEL}
             colSpanClass={BASIC_INFO_FIRST_STORE_COL_SPAN}
           />
         </PlanBasicInfoRow>

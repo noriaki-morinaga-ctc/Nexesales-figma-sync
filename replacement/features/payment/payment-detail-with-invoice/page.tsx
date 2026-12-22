@@ -97,6 +97,7 @@ import {
   createWithInvoiceBilledCenterFeeRows,
   createWithInvoiceEntryRows,
   createWithInvoiceExpenseRows,
+  WITH_INVOICE_UNARRIVED_ROUNDS,
 } from '@/mocks/payment/payment-detail-with-invoice/paymentDetail';
 import { PaymentNonProductExpensePane } from '@/features/payment/shared/payment-detail/PaymentNonProductExpensePane';
 import {
@@ -718,6 +719,13 @@ export default function PaymentDetailWithInvoice() {
   const [expenseBreakdown, setExpenseBreakdown] = useState<AmountBreakdown>(
     createEmptyAmountBreakdown
   );
+  // 各カードが通知した合計表が、どの支払回のものか。回を切り替えた直後は前の回の通知が残っているため、
+  // 回が合わないあいだは、その回の明細から求めた値を使う（タブの金額・請求方法と支払情報の合計表が、
+  // 一度前の回の値になってから切り替わる〈ちらつく〉のを防ぐ。支払詳細(商流販売店紐づけなし)と同じ持ち方）
+  const [entryNoticeRound, setEntryNoticeRound] = useState<string | null>(null);
+  const [expenseNoticeRound, setExpenseNoticeRound] = useState<string | null>(
+    null
+  );
   // 支払情報サマリの「センターフィ額」（支払・実績情報）へ渡す、支払回ごとのセンターフィ額。
   // サマリは支払回数をまたいで加算するため回ごとに持ち、表示中の回は追加口カードの通知で更新する。
   const [centerFeeByRound, setCenterFeeByRound] = useState<
@@ -742,6 +750,7 @@ export default function PaymentDetailWithInvoice() {
   const handleEntryBreakdownChange = useCallback(
     (breakdowns: EntryBreakdowns) => {
       setEntryBreakdowns(breakdowns);
+      setEntryNoticeRound(invoiceCount);
       setCenterFeeByRound((prev) => ({
         ...prev,
         [invoiceCount]: breakdowns.centerFeeAmount,
@@ -760,14 +769,31 @@ export default function PaymentDetailWithInvoice() {
   // 未承認NET分は追加口計と拡売費計の両方に含まれるが、別軸の支払のため二重計上としない
   //（追加口金額＝販売数に対する支払、拡売費金額＝広告宣伝に対する支払）。
   // 支払情報エリアの下に税率ごとの合計金額（税抜）を出す（→ 20260710_第16回 決定事項12）。
+  // 表示中の回の追加口計・拡売費計。カードの通知がその回のものになるまでは、その回の明細から求める
+  const activeEntryRows = activeRound?.entryRows;
+  const activeEntryBreakdown = useMemo(
+    () =>
+      entryNoticeRound === invoiceCount
+        ? entryBreakdowns.entry
+        : computeEntryBreakdown(activeEntryRows ?? []),
+    [entryNoticeRound, invoiceCount, entryBreakdowns, activeEntryRows]
+  );
+  const activeRoundExpenseRows = activeRound?.expenseRows;
+  const activeExpenseBreakdown = useMemo(
+    () =>
+      expenseNoticeRound === invoiceCount
+        ? expenseBreakdown
+        : computeExpenseBreakdown(activeRoundExpenseRows ?? []),
+    [expenseNoticeRound, invoiceCount, expenseBreakdown, activeRoundExpenseRows]
+  );
   const paymentBreakdownItems = useMemo(
     () =>
       buildWithInvoicePaymentItems({
-        entry: entryBreakdowns.entry,
+        entry: activeEntryBreakdown,
         centerFee: centerFeeBreakdown,
-        expense: expenseBreakdown,
+        expense: activeExpenseBreakdown,
       }),
-    [entryBreakdowns, centerFeeBreakdown, expenseBreakdown]
+    [activeEntryBreakdown, centerFeeBreakdown, activeExpenseBreakdown]
   );
 
   // 追加口分割の状態（支払回数ごと）。［設定］で当該回の値を更新する（→ Step 6）。
@@ -789,17 +815,18 @@ export default function PaymentDetailWithInvoice() {
     )
   );
   const activeHasSplit = !!activeSplit && hasAnySplit(activeSplit.allocations);
+  // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
+  const activeStatus = isNoPayment
+    ? '支払無し'
+    : (activeRound?.paymentInfo.status ?? '');
   // フッターのボタンの活性（常に表示し、ステータスで活性を決める → 要件 55・52 のフッター）。
-  // 支払無しを押した回は、ステータスを「支払無し」として扱う。
-  const footerActions = paymentFooterActionStateOf(
-    isNoPayment ? '支払無し' : (activeRound?.paymentInfo.status ?? '')
-  );
+  const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
-  const { log: commentLog, recordAction } = usePaymentCommentLog({
+  const { log: commentLog, runAction } = usePaymentCommentLog({
     userName: CURRENT_USER_NAME,
     commentInput,
     setCommentInput,
-    status: isNoPayment ? '支払無し' : (activeRound?.paymentInfo.status ?? ''),
+    status: activeStatus,
   });
   // 表示中の支払回で分割を編集できるか（申請前・差戻しのみ。→ 第33回 決定事項16）。
   const isActiveSplitEditable = isSplitEditable(
@@ -875,7 +902,7 @@ export default function PaymentDetailWithInvoice() {
   // 明細系右ペインの状態管理。
   // 明細追加ペインは追加口・拡売費で項目が異なるため、どちらを開いているかを持つ。
   const [addDetailTarget, setAddDetailTarget] = useState<AddDetailTarget>(null);
-  // 明細追加ペイン操作用（ペイン下部の「追加」ボタンから呼ぶ）。
+  // 明細追加ペイン操作用（ペイン下部の「確定」ボタンから呼ぶ）。
   const addEntryPaneRef = useRef<AddEntryPaneHandle>(null);
   const addExpensePaneRef = useRef<AddExpensePaneHandle>(null);
 
@@ -895,6 +922,7 @@ export default function PaymentDetailWithInvoice() {
   const handleExpenseBreakdownChange = useCallback(
     (breakdown: AmountBreakdown) => {
       setExpenseBreakdown(breakdown);
+      setExpenseNoticeRound(invoiceCount);
       const rows = expenseTableRef.current?.getRows();
       if (rows) setActiveExpenseRows({ round: invoiceCount, rows: [...rows] });
     },
@@ -915,19 +943,25 @@ export default function PaymentDetailWithInvoice() {
   );
   // 支払回数のタブに出す回ごとの要約（ステータス・請求方法・支払金額。UI/UX UX-168）。
   // 表示中の回は各カードが通知した合計表、他の回は回ごとのデータセットから求める。
+  // 未着の請求書がある回は、タブと根拠資料のボタンに「未着」のバッジを出す（UI/UX UX-233・UX-261）
   const roundSummaries = Object.fromEntries(
     Object.entries(roundDataSets).map(([round, dataSet]) => [
       round,
-      round === invoiceCount
-        ? paymentRoundSummaryOf(
-            isNoPayment ? '支払無し' : dataSet.paymentInfo.status,
-            [entryBreakdowns.entry, centerFeeBreakdown, expenseBreakdown]
-          )
-        : paymentRoundSummaryOf(dataSet.paymentInfo.status, [
-            computeEntryBreakdown(dataSet.entryRows),
-            computeBilledCenterFeeBreakdown(dataSet.billedCenterFeeRows ?? []),
-            computeExpenseBreakdown(dataSet.expenseRows),
-          ]),
+      {
+        ...(round === invoiceCount
+          ? paymentRoundSummaryOf(
+              isNoPayment ? '支払無し' : dataSet.paymentInfo.status,
+              [activeEntryBreakdown, centerFeeBreakdown, activeExpenseBreakdown]
+            )
+          : paymentRoundSummaryOf(dataSet.paymentInfo.status, [
+              computeEntryBreakdown(dataSet.entryRows),
+              computeBilledCenterFeeBreakdown(
+                dataSet.billedCenterFeeRows ?? []
+              ),
+              computeExpenseBreakdown(dataSet.expenseRows),
+            ])),
+        hasUnarrivedInvoice: WITH_INVOICE_UNARRIVED_ROUNDS.includes(round),
+      },
     ])
   );
   // フッタの「保存」「申請」押下：拡売費一覧の明細を管理区分に応じた一覧へ移動する。
@@ -962,11 +996,13 @@ export default function PaymentDetailWithInvoice() {
   };
 
   // 支払回数追加（引用）の「引用」押下：
-  //   1. 現在の最大回数＋1 の支払回数を選択肢に追加して表示する（確認は挟まない）。
+  //   1. 確認のうえ、現在の最大回数＋1 の支払回数を選択肢に追加して表示する。
   //   2. 追加した回のデータセットを引用した明細で上書きする
   //      （支払情報は引用用の初期値、追加口は明細0件、拡売費は引用した明細）。
   //   3. 支払回数追加（引用）ペインを閉じる。
-  const handleQuoteApply = (quotedRows: ExpenseRow[]) => {
+  // 回を足す前に確認を出し、引用したらトーストで知らせる（入力中の内容が消えるため。UI/UX分科会 第4回 決定16）
+  const handleQuoteApply = async (quotedRows: ExpenseRow[]) => {
+    if (!(await rounds.confirmQuoteRound())) return;
     const nextRound = rounds.addRoundNow();
     setRoundDataSets((prev) => ({
       ...prev,
@@ -1142,7 +1178,7 @@ export default function PaymentDetailWithInvoice() {
   };
 
   // 明細追加ペインのフッタ（追加口・拡売費で共通）。
-  // ボタンは「追加」のみ（追加後もペインは開いたまま。×で閉じる）。
+  // ボタンは「確定」のみ（追加後もペインは開いたまま。×で閉じる）。
   const addDetailFooter = (
     <div className="flex items-center justify-end gap-3">
       <Button
@@ -1150,7 +1186,7 @@ export default function PaymentDetailWithInvoice() {
         className="bg-blue-600 hover:bg-blue-700"
         onClick={handleAddDetailSubmit}
       >
-        追加
+        確定
       </Button>
     </div>
   );
@@ -1226,8 +1262,9 @@ export default function PaymentDetailWithInvoice() {
   // 列幅・並び順・ソートの永続化（グリッドごとに一意の storageKey）。
   // v2→v3：拡売費No列を削除した。
   // v3→v4：分割（IN）の追加口一覧を追加口の明細項目＋分割元の列構成に作り直した。
+  // v5→v6：分割元グループを請求書番号の右へ移した。
   const splitAddColumnStateProps = useGridColumnState(
-    '支払詳細C.他部門分割明細.追加口.columnState.v5'
+    '支払詳細C.他部門分割明細.追加口.columnState.v6'
   );
   // 列構成の変更（操作列・計画紐づけ・計画なし・計画漏れの削除）に伴い、
   // 保存済み列状態を破棄するため版数を上げる。
@@ -1330,9 +1367,12 @@ export default function PaymentDetailWithInvoice() {
       {/* 左ペイン：メインコンテンツ */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* スクロール可能エリア */}
-        <div className="flex-1 overflow-x-auto overflow-y-auto">
+        {/* 「次の伝票へ」で開いたときは本文を薄い状態から出し直し、伝票が変わったことを見せる（第4回 決定11） */}
+        <div
+          className={`flex-1 overflow-x-auto overflow-y-auto ${rounds.slipBodyClassName}`}
+        >
           <div className="min-w-300">
-            <div className="px-6 pt-3 pb-2">
+            <div className="px-3 pt-3 pb-2">
               {/* 画面名はヘッダー（システム名の右）に表示する */}
               <ScreenTitle title="支払詳細(追加口請求書有)" />
 
@@ -1341,7 +1381,7 @@ export default function PaymentDetailWithInvoice() {
                 <h2 id="search-heading" className="sr-only">
                   検索条件
                 </h2>
-                <AdditionalPaymentBasicInfoPane />
+                <AdditionalPaymentBasicInfoPane status={activeStatus} />
               </section>
 
               {/* 支払情報サマリエリア */}
@@ -1412,6 +1452,9 @@ export default function PaymentDetailWithInvoice() {
                       key={`payment-detail-${invoiceCount}`}
                       initialValues={activeRound?.paymentInfo}
                       breakdownItems={paymentBreakdownItems}
+                      hasUnarrivedInvoice={WITH_INVOICE_UNARRIVED_ROUNDS.includes(
+                        invoiceCount
+                      )}
                     />
                   </section>
 
@@ -1760,7 +1803,7 @@ export default function PaymentDetailWithInvoice() {
                 }))
               );
               // 支払回数を1つ増やし、引用した明細を持つ新しい回を開く。
-              handleQuoteApply(rows);
+              void handleQuoteApply(rows);
             }}
           />
         </BottomPane>
@@ -1799,20 +1842,24 @@ export default function PaymentDetailWithInvoice() {
         {/* フッターエリア（固定） */}
         <div
           data-screen-footer
-          className="bg-white border-t border-gray-200 px-6 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
+          className="bg-white border-t border-gray-200 px-3 py-2 sticky bottom-0 z-10 mt-4 min-w-300"
         >
           <div className="flex flex-wrap gap-3 justify-between">
             <div className="flex flex-wrap gap-3">
               <button
                 className="btn-action-base btn-action-outline"
                 aria-label="一覧へ戻る"
+                onClick={rounds.handleBackToList}
               >
                 <ArrowLeft className="h-4 w-4" />
                 一覧へ戻る
               </button>
-              {/* 次の伝票へ：一覧の次の支払伝票へ送るためのボタン（支払詳細の各画面で共通）。
-                  入力があれば画面移動の確認を出す（UI/UX分科会 第2回 決定5）。 */}
-              <NextSlipButton onClick={rounds.handleNextSlip} />
+              {/* 次の伝票へ：支払一覧に見えていた順で次の伝票へ移る。最後の伝票・支払一覧以外から開いたときは非活性
+                  （→ shared/payment-detail/nextSlip.ts。UI/UX分科会 第4回 決定10〜12）。入力があれば画面移動の確認を出す（第2回 決定5）。 */}
+              <NextSlipButton
+                onClick={rounds.handleNextSlip}
+                disabled={!rounds.hasNextSlip}
+              />
               {/* コメント：入力欄と履歴の右ペインを開く（UI/UX UX-167） */}
               <FooterCommentButton
                 hasDraft={commentInput.trim() !== ''}
@@ -1832,15 +1879,18 @@ export default function PaymentDetailWithInvoice() {
               <NoPaymentButton
                 isNoPayment={isNoPayment}
                 onToggle={() => {
-                  recordAction('noPayment');
-                  setIsNoPayment((prev) => !prev);
+                  // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
+                  void runAction('noPayment', () => {
+                    handleSaveOrApply();
+                    setIsNoPayment((prev) => !prev);
+                  });
                 }}
                 disabled={!footerActions.noPayment}
               />
               <button
                 className="btn-action-base btn-action-red"
                 aria-label="差戻し"
-                onClick={() => recordAction('reject')}
+                onClick={() => void runAction('reject')}
                 disabled={!footerActions.sendBack}
               >
                 <Undo2 className="h-4 w-4" />
@@ -1849,7 +1899,7 @@ export default function PaymentDetailWithInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="承認"
-                onClick={() => recordAction('approve')}
+                onClick={() => void runAction('approve')}
                 disabled={!footerActions.approve}
               >
                 <Check className="h-4 w-4" />
@@ -1858,7 +1908,7 @@ export default function PaymentDetailWithInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="検印"
-                onClick={() => recordAction('seal')}
+                onClick={() => void runAction('seal')}
                 disabled={!footerActions.seal}
               >
                 <Stamp className="h-4 w-4" />
@@ -1867,7 +1917,7 @@ export default function PaymentDetailWithInvoice() {
               <button
                 className="btn-action-base btn-action-outline-blue"
                 aria-label="取戻し"
-                onClick={() => recordAction('withdraw')}
+                onClick={() => void runAction('withdraw')}
                 disabled={!footerActions.retrieve}
               >
                 <CornerUpLeft className="h-4 w-4" />
@@ -1876,10 +1926,7 @@ export default function PaymentDetailWithInvoice() {
               <button
                 className="btn-action-base btn-action-green"
                 aria-label="申請"
-                onClick={() => {
-                  handleSaveOrApply();
-                  recordAction('apply');
-                }}
+                onClick={() => void runAction('apply', handleSaveOrApply)}
                 disabled={!footerActions.apply}
               >
                 <Send className="h-4 w-4" />
@@ -1888,10 +1935,7 @@ export default function PaymentDetailWithInvoice() {
               <button
                 className="btn-action-base btn-action-blue"
                 aria-label="保存"
-                onClick={() => {
-                  handleSaveOrApply();
-                  recordAction('save');
-                }}
+                onClick={() => void runAction('save', handleSaveOrApply)}
                 disabled={!footerActions.save}
               >
                 <Save className="h-4 w-4" />
@@ -1921,7 +1965,7 @@ export default function PaymentDetailWithInvoice() {
       />
 
       {/* 右ペイン：明細追加（追加口）。項目・活性/非活性は追加口一覧の列にそろえる。 */}
-      {/* フッタは追加口・拡売費で共通（「追加」のみ。追加後も開いたまま、×で閉じる）。 */}
+      {/* フッタは追加口・拡売費で共通（「確定」のみ。追加後も開いたまま、×で閉じる）。 */}
       <RightPane
         open={addDetailTarget === 'entry'}
         onClose={() => setAddDetailTarget(null)}

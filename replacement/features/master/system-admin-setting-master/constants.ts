@@ -24,7 +24,6 @@ export const SYSTEM_ADMIN_SETTING_DEF: MasterScreenDef = {
       kind: 'combo',
       options: OFFICE_CODE_NAME,
       codeLabel: '事業場コード',
-      nameLabel: '事業場名称',
     },
     {
       key: 'dept',
@@ -32,7 +31,6 @@ export const SYSTEM_ADMIN_SETTING_DEF: MasterScreenDef = {
       kind: 'combo',
       options: PROFIT_ORG_DEPT_CODE_NAME,
       codeLabel: '部署コード',
-      nameLabel: '部署名称',
       parentKey: 'office',
       parentOf: OFFICE_CODE_BY_DEPT_CODE,
     },
@@ -44,7 +42,6 @@ export const SYSTEM_ADMIN_SETTING_DEF: MasterScreenDef = {
       required: true,
       options: STAFF_CODE_NAME,
       codeLabel: '社員コード',
-      nameLabel: '社員名称',
       parentKey: 'dept',
       parentOf: DEPT_CODE_BY_STAFF_CODE,
     },

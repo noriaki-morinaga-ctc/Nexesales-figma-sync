@@ -51,6 +51,8 @@ import {
   withNegativeMark,
   withRequiredHeader,
   viewportGridHeight,
+  formulaTooltipProps,
+  useDetailGridHeight,
 } from '@/components/grid';
 import type { CellColorLegendItem } from '@/components/grid';
 import {
@@ -91,7 +93,7 @@ export interface DetailTableHandle {
   // 追加口から移した明細（拡売費処理）ではなく、拡売費一覧で作られた明細が対象。
   // 追加した行の No. を返す（親が元の拡売費の行を控え、拡売費処理で戻すときに使う）。
   addFromExpense: (item: ExpenseToEntryItem) => number | undefined;
-  // 「明細追加」ペインの「追加」から呼ばれ、入力値をもとに明細を1行足す。
+  // 「明細追加」ペインの「確定」から呼ばれ、入力値をもとに明細を1行足す。
   addManualRow: (values: EntryFormValues) => void;
 }
 
@@ -129,9 +131,7 @@ interface DetailTableProps {
 // 行全体は薄い赤、担当者が直す・確かめる列だけセルの内側の赤い枠で強調する（UI/UX UX-149・UX-214）。
 const OVER_BILLED_ROW_BG = GRID_COLORS.entryAlertRowBg;
 
-// 表の高さで画面の縦幅から引く分（rem。アプリのヘッダー・画面下部のボタンの列と、
-// カードの見出し・合計表（閉じた状態）・明細追加の行・余白）。カードの見出しから
-// 表の横スクロールバーまでが画面にちょうど収まる値（UI/UX分科会 第3回 決定1。実測で決めた値）。
+// 表の高さの上限で画面の縦幅から引く分（rem。ヘッダー・ボタンの列・カードの見出し・合計表・明細追加の行・余白。実測。第3回 決定1・第4回 決定22）
 const ENTRY_CARD_GRID_OFFSET_REM = 18.25;
 // 赤表示の行で赤い枠で囲む列（濃い赤で塗るのは大げさなため枠にした → Figma 支払詳細(追加口請求書有) #2・UI/UX UX-214）：支払NET（追加口分）・支払NET（全体）・拡売費バラ単価（NET未承認）・照合支払区分。
 // 適用1・2は強調しなくても書き漏れない想定のため強調しない（Figma 支払詳細(追加口請求書有) コメントの結論）。
@@ -423,6 +423,13 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       () => initialRows ?? createEntryRows(),
       [initialRows]
     );
+    // 表の高さ：行の数に合わせ、上限はカード全体が画面に収まる高さ。画面の途中の表のため下端につまみ
+    //（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定20・22）
+    const entryFit = useDetailGridHeight({
+      rowCount: entryRows.length,
+      maxHeight: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
+      resizeLabel: '追加口明細の高さを変更',
+    });
 
     // カードの開閉。追加口の明細が無い（拡売費だけの）支払回は閉じて開く（カードは回ごとに作り直す。UI/UX UX-181）
     const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
@@ -786,7 +793,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
           cellStyle: totalStyle,
         },
         {
-          headerName: 'サマリ商品名',
+          headerName: 'サマリ商品',
           field: 'productName',
           width: 192,
           cellStyle: totalStyle,
@@ -1131,18 +1138,20 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         // 合計行の文字列（"合計"等）が数値型と推論され "Invalid Number" 表示になるのを防ぐ
         cellDataType: false,
         // 計算式セルは計算式テキストを、それ以外は従来どおりセル値をツールチップ表示する。
-        tooltipValueGetter: (params) => {
-          // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
-          const field = (params.colDef as ColDef).field;
-          const row = params.data as AdditionalEntryData | undefined;
-          if (field && row && isFormulaCell(field, row)) {
-            return FORMULA_DEFS[field].tooltip(row);
-          }
-          if (field === 'planNet' && row && !row.isTotal) {
-            return planNetTooltipOf(row);
-          }
-          return params.value ?? '';
-        },
+        // 計算式は濃いグレー地・白文字（UI/UX分科会 第4回 決定23）。計画NETの説明は標準の見た目
+        ...formulaTooltipProps<AdditionalEntryData>(
+          ({ colDef, data }) => {
+            // セルのツールチップでは colDef は列（ColDef）。列グループ（ColGroupDef）は来ない
+            const field = (colDef as ColDef).field;
+            return field && data && isFormulaCell(field, data)
+              ? FORMULA_DEFS[field].tooltip(data)
+              : null;
+          },
+          ({ colDef, data, value }) =>
+            (colDef as ColDef).field === 'planNet' && data && !data.isTotal
+              ? planNetTooltipOf(data)
+              : (value ?? '')
+        ),
         // マウスオーバー中の計算式セルの参照元セル（`field::rowId`）に枠線を付ける。
         cellClassRules: {
           // 共通の決まり（値が無いセルを灰色の「-」にする cell-empty など）を引き継ぐ（→ UI/UX UX-080）
@@ -1223,17 +1232,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
               </button>
             </div>
 
-            {/* AG Grid。カード全体（見出し〜表の横スクロールバー）が画面に収まる高さにし、
-                行が少なくても縮めない。ブラウザの倍率を下げると見える行が増える
-                （UI/UX分科会 第3回 決定1・8・宿題2。JS で決める値のため inline style 許容） */}
-            <div
-              className="additional-entry-grid"
-              style={{
-                height: viewportGridHeight(ENTRY_CARD_GRID_OFFSET_REM),
-                minHeight: '25rem',
-                width: '100%',
-              }}
-            >
+            <div className="additional-entry-grid" {...entryFit.containerProps}>
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）に委譲。 */}
               <style>{`
           /* 計算式セルにホバー中、計算に使われる参照元セルの枠線ハイライト */
@@ -1248,11 +1247,10 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         `}</style>
               <AgGridReact
                 rowData={entryRows}
+                {...entryFit.gridProps}
                 getRowId={getEntryRowId}
                 columnDefs={columnDefs}
                 defaultColDef={defaultColDef}
-                // 計算式をツールチップで見せるため、省略されていないセルでも出す（グローバルは whenTruncated）
-                tooltipShowMode="standard"
                 // 操作メニュー（三点リーダー）のセルレンダラーへハンドラを渡す。
                 context={gridContext}
                 getContextMenuItems={gridFilterContextMenuItems}
@@ -1270,6 +1268,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
                 {...gridColumnStateProps}
               />
             </div>
+            {entryFit.resizeHandle}
           </div>
         </>
       </CollapsibleCard>

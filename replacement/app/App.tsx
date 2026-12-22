@@ -1,7 +1,8 @@
-import { useState, useRef, useCallback } from 'react';
+import { Fragment, useState, useRef, useCallback, useEffect } from 'react';
 import { LicenseManager } from 'ag-grid-enterprise';
 
 import { useInitialFocus } from '@/components/ui/use-initial-focus';
+import { RESTORE_SEARCH_PARAM } from '@/components/ui/use-list-search';
 import { AppProviders } from '@/components/layout/AppProviders';
 
 import { Header } from '@/components/layout/Header';
@@ -119,17 +120,45 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<string>('top');
   // 今の画面へ遷移したときに受け取ったパラメータ（メニューから開いたときは空）
   const [routeParams, setRouteParams] = useState<RouteParams>({});
+  // 画面を開いた回数。遷移のたびに増やし、同じ画面へ移ったときも画面を開き直す
+  //（「次の伝票へ」で同じ詳細画面の別の伝票へ移るとき・メニューから同じ画面を開き直したときに、前の入力や表示を残さない）
+  const [screenKey, setScreenKey] = useState(0);
 
   // 画面の切り替え。画面・ヘッダーへは AppProviders（AppNavigationProvider）で渡す（→ ui/use-app-navigation）。
-  // パラメータは遷移のたびに作り直す（同じ画面をメニューから開き直したときも、画面が開き直しを知れるように）。
+  // パラメータは遷移のたびに作り直し、同じ画面へ移ったときも画面を開き直す（screenKey）。
   // state の更新関数だけを使うため、描画のたびに作り直さない
+  // 切り替えるたびにブラウザの履歴に積み、ブラウザの「戻る」「進む」で前の画面へ戻れるようにする
+  //（行き来するボタンが無い遷移はブラウザの「戻る」で戻る。UI/UX分科会 第4回 決定9。UX-271）
   const handleMenuChange = useCallback(
     (routeId: string, params?: RouteParams) => {
-      setRouteParams({ ...params });
+      const nextParams = { ...params };
+      window.history.pushState({ routeId, params: nextParams }, '');
+      setRouteParams(nextParams);
       setCurrentPage(routeId);
+      setScreenKey((key) => key + 1);
     },
     []
   );
+
+  // ブラウザの「戻る」「進む」：履歴に積んだ画面とパラメータへ切り替える。
+  // 一覧は前回の検索条件で開く（RESTORE_SEARCH_PARAM → ui/use-list-search）
+  useEffect(() => {
+    // 最初の画面も履歴に入れておく（戻ったときにこの画面を出せるように）
+    window.history.replaceState({ routeId: currentPage, params: {} }, '');
+    const handlePopState = (event: PopStateEvent) => {
+      const entry = event.state as {
+        routeId?: string;
+        params?: RouteParams;
+      } | null;
+      if (!entry?.routeId) return;
+      setRouteParams({ ...entry.params, [RESTORE_SEARCH_PARAM]: '1' });
+      setCurrentPage(entry.routeId);
+      setScreenKey((key) => key + 1);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いたときの画面だけを履歴に入れるため
+  }, []);
 
   // 未知のルート ID を受け取った場合は既定画面へフォールバックする
   const route = ROUTES[currentPage] ?? ROUTES[DEFAULT_ROUTE];
@@ -157,7 +186,7 @@ export default function App() {
             ref={mainRef}
             className="flex-1 overflow-x-auto overflow-y-auto bg-app-background"
           >
-            {route.render()}
+            <Fragment key={screenKey}>{route.render()}</Fragment>
           </main>
         </div>
       </BillingEdiProvider>

@@ -20,12 +20,12 @@ export const SALES_PERSON_OPTIONS: SelectionOption[] = [
   { value: '高橋 健太', label: '高橋 健太', code: 'EMP005' },
 ];
 
-// 事業所
+// 事業所（並びはマスタの表示順：北から）
 export const OFFICE_OPTIONS: SelectionOption[] = [
-  { value: '首都圏本部', label: '首都圏本部', code: 'OFC001' },
-  { value: '関西本部', label: '関西本部', code: 'OFC002' },
-  { value: '中部本部', label: '中部本部', code: 'OFC003' },
   { value: '北海道支社', label: '北海道支社', code: 'OFC004' },
+  { value: '首都圏本部', label: '首都圏本部', code: 'OFC001' },
+  { value: '中部本部', label: '中部本部', code: 'OFC003' },
+  { value: '関西本部', label: '関西本部', code: 'OFC002' },
   { value: '九州支社', label: '九州支社', code: 'OFC005' },
 ];
 

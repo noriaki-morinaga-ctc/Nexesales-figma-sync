@@ -27,7 +27,9 @@ const splitUnit = (text: string): { num: string; unit: string } => {
 // 販売計画(集計)の KPI カード（→ 02 §10.4）。
 // 見出しの行に指標の名前と値（黒の太字）を並べ、その下に「予算比・予算差」「前年比・前年差」を1行ずつ出す。
 // 値の単位（千円・函など）は数値より小さく、値の見出し（計画値・計画/実績）と同じ大きさにする。背景は白（グラデーションにしない）
-// （UI/UX UX-140。Figma コメント 計画詳細(NET) #53）。
+// （UI/UX UX-140。Figma コメント 計画詳細(NET) #53）。予算比・予算差・前年比・前年差の行も同じく、数値だけを太字にし、
+// 項目名と単位は数値より小さい細字にする（UI/UX UX-253。Figma 計画詳細(NET) #112）。
+// カードの左右の余白は 0.5rem（px-1.5）。「円」表示で 1280 幅に6枚並べても率と差が1行に収まるよう、余白・すき間を詰めている。
 // グラフ（棒）は置かない。率と差は閾値の色（100%以上＝紺／90%以上＝オレンジ／90%未満＝赤。
 // コスト項目は 100%以下＝紺／110%以下＝オレンジ／110%超＝赤）にする。
 export function KpiCard({
@@ -46,8 +48,24 @@ export function KpiCard({
   const previousYearColor = kpiRateColor(previousYearRate, isCost);
   const value = splitUnit(valueText);
 
+  // 率・差の値。見出しの行の値と同じく、数値だけを太字にし、末尾の単位（%・千円・函など）は
+  // 項目名と同じ小さい細字にする（Figma 計画詳細(NET) #112・UI/UX UX-253）
+  const rateValue = (text: string, color: string) => {
+    const { num, unit } = splitUnit(text);
+    return (
+      <span className={`text-sm font-bold ${color}`}>
+        {num}
+        {unit && (
+          <span className="text-xs font-normal text-gray-500">{unit}</span>
+        )}
+      </span>
+    );
+  };
+
   // 率と差の1行。折り返さず、常に1段目＝予算比・予算差、2段目＝前年比・前年差にする。
-  // 狭いカードでも1行に収まるよう、項目名は text-xs、値は text-sm（1536px 未満の画面では text-xs）にする
+  // 項目名と単位は text-xs、数値は text-sm の太字にし、数値より一回り小さくする（#112・UX-253）。
+  // 狭いカードでも1行に収まるよう、率と差の間のすき間は付けず（justify-between で左右に寄せる）、
+  // 項目名と数値の間は gap-px、数値と単位の間は空けない
   const rateRow = (
     rateLabel: string,
     rateText: string,
@@ -55,24 +73,20 @@ export function KpiCard({
     diffText: string,
     color: string
   ) => (
-    <div className="flex items-baseline justify-between gap-1 whitespace-nowrap">
-      <span className="flex min-w-0 items-baseline gap-0.5">
+    <div className="flex items-baseline justify-between whitespace-nowrap">
+      <span className="flex min-w-0 items-baseline gap-px">
         <span className="text-xs text-gray-600">{rateLabel}</span>
-        <span className={`text-xs font-bold 2xl:text-sm ${color}`}>
-          {rateText}
-        </span>
+        {rateValue(rateText, color)}
       </span>
-      <span className="flex min-w-0 items-baseline gap-0.5">
+      <span className="flex min-w-0 items-baseline gap-px">
         <span className="text-xs text-gray-500">{diffLabel}</span>
-        <span className={`text-xs font-bold 2xl:text-sm ${color}`}>
-          {diffText}
-        </span>
+        {rateValue(diffText, color)}
       </span>
     </div>
   );
 
   return (
-    <div className="min-w-0 rounded-lg border border-gray-300 bg-white px-2 pt-2 pb-3">
+    <div className="min-w-0 rounded-lg border border-gray-300 bg-white px-1.5 pt-2 pb-3">
       <div className="mb-2 flex items-baseline justify-between gap-2 border-b border-blue-100 pb-1.5">
         <span
           className="min-w-0 truncate text-sm font-bold text-gray-700"

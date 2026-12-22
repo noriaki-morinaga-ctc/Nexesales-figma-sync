@@ -8,6 +8,11 @@ import { joinCodeName } from '@/utils/common/nameCode';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { valueOrEmpty } from '@/components/ui/empty-value';
+import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoCollapsedSummary';
+import {
+  StatusLabel,
+  PAYMENT_STATUS_ICONS,
+} from '@/components/shared/common/StatusLabel';
 import {
   BASIC_INFO_BODY_CLASS,
   BASIC_INFO_WIDE_CELL_CLASS,
@@ -16,6 +21,7 @@ import {
   SEARCH_GRID_CLASS,
   SEARCH_LABEL_CLASS,
 } from '@/styles/commonStyles';
+import { useSlipVoucherNo } from './nextSlip';
 
 // 基本情報の項目値（モック）。費用分割の分割元情報など、他画面から参照するため export する。
 // コード付き項目は joinCodeName で「コード:名称」に揃える（支払詳細(自販機)と同じ表記）。
@@ -50,9 +56,18 @@ export const BASIC_INFO = {
 // その計画詳細へ遷移する。
 const PLAN_DETAIL_MENU_ID = 'plan-detail-margin-rate-fixed';
 
-export function AdditionalPaymentBasicInfoPane() {
+interface AdditionalPaymentBasicInfoPaneProps {
+  // 表示している支払回のステータス（支払無しの回は「支払無し」）。閉じたときの見出しの要約に出す
+  status: string;
+}
+
+export function AdditionalPaymentBasicInfoPane({
+  status,
+}: AdditionalPaymentBasicInfoPaneProps) {
   // 画面の切り替え（→ ui/use-app-navigation）
   const navigate = useAppNavigation();
+  // 表示している伝票の支払No（支払一覧から開いたときはその伝票の番号 → nextSlip.ts）
+  const paymentNo = useSlipVoucherNo(BASIC_INFO.paymentStatementNo);
   // 基本情報の折り畳み状態（既定は展開）
   const [isBasicInfoOpen, setIsBasicInfoOpen] = useState(true);
   // 販売計画書No リンク押下後の画面遷移の確認ダイアログの表示状態。
@@ -97,6 +112,29 @@ export function AdditionalPaymentBasicInfoPane() {
         title="基本情報"
         open={isBasicInfoOpen}
         onOpenChange={setIsBasicInfoOpen}
+        // 閉じている間は、見出しの行に主な項目（対象年月・ステータス・販売店・三次店・一次店）を出す。
+        // ステータスは支払回ごとの項目のため、表示している回のもの（UI/UX分科会 第4回 決定3。UX-270 → 02 §10.3）
+        headerActions={
+          !isBasicInfoOpen && (
+            <BasicInfoCollapsedSummary
+              items={[
+                { label: '対象年月', value: BASIC_INFO.targetMonth },
+                {
+                  label: 'ステータス',
+                  value: (
+                    <StatusLabel
+                      status={status}
+                      config={PAYMENT_STATUS_ICONS}
+                    />
+                  ),
+                },
+                { label: '販売店', value: BASIC_INFO.store },
+                { label: '三次店', value: BASIC_INFO.tertiaryStore },
+                { label: '一次店', value: BASIC_INFO.primaryStore },
+              ]}
+            />
+          )
+        }
       >
         <div className={BASIC_INFO_BODY_CLASS}>
           {/* 1行目: 対象年月 / 販売計画書No / 支払No / 分割・振替有無 */}
@@ -120,7 +158,7 @@ export function AdditionalPaymentBasicInfoPane() {
                 {planNoList[0]}
               </Button>
             )}
-            {renderLabelField('支払No', BASIC_INFO.paymentStatementNo)}
+            {renderLabelField('支払No', paymentNo)}
             {renderLabelField(
               '分割・振替有無',
               <SplitTransferMarks

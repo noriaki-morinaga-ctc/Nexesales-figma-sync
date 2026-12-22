@@ -2,6 +2,7 @@
 // 式・実値の各行は折り返さずに1行で見せる（幅は中身に合わせる）。画面の幅を超えるときだけ折り返し、
 // 右端からはみ出す位置では左へずらして画面の中に収める。
 import { useLayoutEffect, useRef } from 'react';
+import { FORMULA_TOOLTIP_BOX_CLASS } from './GridTooltip';
 
 export interface FloatingFormulaTooltipValue {
   text: string;
@@ -35,7 +36,7 @@ export function FloatingFormulaTooltip({
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed z-70 w-max max-w-[calc(100vw-2rem)] rounded-md bg-gray-800 px-2.5 py-1.5 text-xs leading-normal whitespace-pre-wrap text-gray-50 shadow-lg"
+      className={`pointer-events-none fixed z-70 ${FORMULA_TOOLTIP_BOX_CLASS}`}
       // 表示位置のみ動的値のため inline（他は Tailwind）
       style={{
         left: tooltip.x,

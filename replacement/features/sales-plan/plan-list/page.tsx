@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/multi-combobox';
 import {
   useOrgCascadeSearch,
+  orgCascadeStateOf,
   toOrgComboOptions,
 } from '@/components/ui/use-org-cascade-search';
 import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
@@ -40,6 +41,7 @@ import {
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
   GRID_MASTER_DETAIL_ICONS,
+  MIRRORED_DETAIL_GRID_CLASS,
   GRID_BASE_PROPS,
   withHeaderTooltips,
 } from '@/components/grid';
@@ -53,6 +55,7 @@ import { storeDetailCellRendererParams } from './storeDetailGrid';
 import { usePlanListGridExtras } from './usePlanListGridExtras';
 import { buildPlanListColumnDefs } from './utilsColumns';
 import { SearchCardTitle } from '@/components/ui/search-card-title';
+import { listSearchFieldOf } from '@/components/ui/use-list-search';
 
 // 検索条件のステータス・チャネルの選択肢（未選択＝条件なし。「全て」は持たない）
 const STATUS_OPTIONS: MultiComboboxOption[] = [
@@ -72,6 +75,17 @@ const CHANNEL_OPTIONS: MultiComboboxOption[] = [
   { value: 'other', label: 'その他販売店' },
 ];
 // 組織項目の連動フィルタリング（事業場→部署→末端組織→作成者）
+// 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
+const useSearchField = listSearchFieldOf('plan-list');
+
+// 組織項目の初期値（ログインユーザーの所属・本人）
+const INITIAL_ORG = {
+  office: ['hokkaido'],
+  department: ['hokkaido-sales-1'],
+  terminalOrg: ['sapporo-1'],
+  salesRep: ['yamada-taro'],
+};
+
 const ORG_CASCADE_CONFIG: OrgCascadeConfig = {
   levels: ['office', 'department', 'terminalOrg', 'salesRep'],
   labels: {
@@ -154,20 +168,22 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
     }
   );
 
-  // 検索条件の状態管理
-  const [targetYearMonthStart, setTargetYearMonthStart] = useState('2026/01');
-  const [targetYearMonthEnd, setTargetYearMonthEnd] = useState('2026/12');
+  // 検索条件の状態管理。詳細画面から戻ったときは前回の条件で開く（ui/use-list-search。UX-271）
+  const [targetYearMonthStart, setTargetYearMonthStart] = useSearchField(
+    'targetYearMonthStart',
+    '2026/01'
+  );
+  const [targetYearMonthEnd, setTargetYearMonthEnd] = useSearchField(
+    'targetYearMonthEnd',
+    '2026/12'
+  );
   // ステータス・チャネルは複数選択（未選択＝条件なし）
-  const [status, setStatus] = useState<string[]>([]);
-  const [channel, setChannel] = useState<string[]>([]);
+  const [status, setStatus] = useSearchField<string[]>('status', []);
+  const [channel, setChannel] = useSearchField<string[]>('channel', []);
   // 組織項目（事業場→部署→末端組織→作成者）は連動フィルタリングする（→ utils/common/orgCascade.ts）。
   // 末端組織＝採算組織第6階層。初期値はログインユーザーの所属・本人
-  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, {
-    office: ['hokkaido'],
-    department: ['hokkaido-sales-1'],
-    terminalOrg: ['sapporo-1'],
-    salesRep: ['yamada-taro'],
-  });
+  const orgState = useSearchField('org', orgCascadeStateOf(INITIAL_ORG));
+  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, INITIAL_ORG, orgState);
 
   // 検索条件の複数選択の項目（ラベル＋マルチコンボボックス）
   const renderMultiField = (
@@ -313,7 +329,7 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
     // 横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title={jihanki ? '実績一覧' : '計画一覧'} />
 
@@ -452,14 +468,6 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
             .sales-plan-list-grid .ag-details-row {
               background-color: var(--grid-detail-row-bg);
             }
-            /* 開いた中の表の列を一覧の列と同じ位置にそろえるため、詳細行の余白を無くす（→ ./storeDetailGrid） */
-            .sales-plan-list-grid .ag-details-row {
-              padding: 0;
-            }
-            /* 中の表は行の数だけの高さにする（自動の高さ〔autoHeight〕の最低の高さ 150px を外す。AG Grid 公式の説明どおりの指定） */
-            .sales-plan-list-grid .ag-details-grid .ag-center-cols-viewport {
-              min-height: unset !important;
-            }
             /* headerClass="header-wrap-pre-line" を付けた列のヘッダーを、
                headerName の \\n の位置で改行して表示する
                （既定の white-space: nowrap では \\n が空白として扱われ改行されない）。
@@ -470,7 +478,9 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
             }
           `}</style>
           {/* グリッドはカード内の残り高さを埋める（min-h-0 が無いと flex 子要素が縮まない） */}
-          <div className="sales-plan-list-grid flex-1 min-h-0 w-full">
+          <div
+            className={`sales-plan-list-grid ${MIRRORED_DETAIL_GRID_CLASS} flex-1 min-h-0 w-full`}
+          >
             <AgGridReact<SalesPlanData>
               ref={gridRef}
               rowData={rowData}
@@ -541,6 +551,8 @@ export default function PlanList({ jihanki = false }: PlanListProps) {
           </>
         }
         confirmLabel="一括承認"
+        // 実行ボタンは「一括承認」ボタンと同じ緑
+        confirmClassName={BUTTON_STYLES.approve}
         onConfirm={handleConfirmBulkApproval}
       />
     </div>

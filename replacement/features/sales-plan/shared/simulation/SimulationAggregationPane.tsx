@@ -16,10 +16,6 @@ import {
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import { RightPane } from '@/components/ui/right-pane';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
-import {
-  useResizableHeight,
-  ResizeHandle,
-} from '@/components/ui/resizable-panel';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import {
   AggregationFilter,
@@ -100,6 +96,9 @@ interface SimulationAggregationPaneProps {
   // タブの中身の下に余白（pb-4）を取るか
   hasContentBottomPadding?: boolean;
 }
+
+// パターン①／②の集計表の高さの上限（px）。高さは行の数に合わせ、上限で止めて表の中でスクロールする
+const PATTERN_TABLE_MAX_HEIGHT_PX = 360;
 
 // 販売計画シミュレーション（NET固定・マージン率固定）の集計表のペイン。画面ごとの違いは Props で渡す
 // （開閉の保存キー・一般卸メッシュの列・タブの中身の下の余白）。
@@ -207,10 +206,6 @@ export function SimulationAggregationPane({
   const [activeTab, setActiveTab] = useState<
     'annual' | 'expense' | 'detail' | 'graph'
   >('graph'); // タブ管理
-  // 集計表の高さ（ドラッグで拡縮）。パターン①／②・企画単位集計をそれぞれ独立にリサイズする。
-  const pattern1Resize = useResizableHeight({ defaultHeight: 360 });
-  const pattern2Resize = useResizableHeight({ defaultHeight: 360 });
-  const campaignResize = useResizableHeight({ defaultHeight: 400 });
   // パターン①の集計確度選択（デフォルト：確定・A・B・Cをチェック、反映済は未チェック）
   const [isP1Fixed, setIsP1Fixed] = useState(true);
   const [isP1A, setIsP1A] = useState(true);
@@ -1778,9 +1773,6 @@ export function SimulationAggregationPane({
     _gridClass?: string,
     _colDefs?: (ColDef | ColGroupDef)[]
   ) => {
-    // パターン①／②で独立した高さ・リサイズハンドルを使う
-    const resize =
-      patternLabel === 'パターン②' ? pattern2Resize : pattern1Resize;
     // 集計確度選択（確定/A/B/C）で販売計画(詳細)の明細を絞り込み、パターンごとに実集計する。
     // → パターン①/②で対象行が変わるため集計値も変わる。
     const patternValueFor = makeSimulationTreeValueFor(
@@ -1800,16 +1792,13 @@ export function SimulationAggregationPane({
         <AggregationItemTreeTable
           view="simulation"
           valueFor={patternValueFor}
-          height={resize.height}
+          // 高さは行の数に合わせ、上限で止める（集計表はつまみで高さを変えない → 02 §7・UI/UX分科会 第4回 決定20）
+          maxHeight={PATTERN_TABLE_MAX_HEIGHT_PX}
           // ドリルダウンの開閉状態をパターンごとに保存する
           // （補助項目の表示／非表示それぞれで別に保持される）
           expandStateKey={`${expandStatePrefix}.agg.${patternLabel === 'パターン①' ? 'p1' : 'p2'}`}
           columnStateKey={`${expandStatePrefix}.agg.${patternLabel === 'パターン①' ? 'p1' : 'p2'}.columnState`}
         />
-        {/* リサイズハンドルはAG Gridの外（表の下端）に配置する */}
-        <div className="relative h-2">
-          <ResizeHandle onMouseDown={resize.handleMouseDown} />
-        </div>
       </div>
     );
   };
@@ -1994,14 +1983,7 @@ export function SimulationAggregationPane({
                     showWholesaleMesh={showWholesaleMesh}
                     data={campaignData}
                     displayUnit={displayUnit}
-                    height={campaignResize.height}
                   />
-                  {/* リサイズハンドルはAG Gridの外（表の下端）に配置する */}
-                  <div className="relative h-2">
-                    <ResizeHandle
-                      onMouseDown={campaignResize.handleMouseDown}
-                    />
-                  </div>
                 </div>
               </TabsContent>
 
@@ -2232,14 +2214,7 @@ export function SimulationAggregationPane({
                     showWholesaleMesh={showWholesaleMesh}
                     data={campaignData}
                     displayUnit={displayUnit}
-                    height={campaignResize.height}
                   />
-                  {/* リサイズハンドルはAG Gridの外（表の下端）に配置する */}
-                  <div className="relative h-2">
-                    <ResizeHandle
-                      onMouseDown={campaignResize.handleMouseDown}
-                    />
-                  </div>
                 </div>
               </TabsContent>
             </Tabs>

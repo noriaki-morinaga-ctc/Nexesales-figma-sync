@@ -27,6 +27,8 @@ export interface CellColorLegendItem {
   band?: boolean;
   // セルの枠線色。入力変更セルのように背景＋枠で示す配色で指定する。
   borderColor?: string;
+  // true のとき、見本の左上に実績セルの印（青い三角。existingFuncCellStyle）を付ける
+  actualMark?: boolean;
   // 色の意味（見本の右に出す）
   label: string;
 }

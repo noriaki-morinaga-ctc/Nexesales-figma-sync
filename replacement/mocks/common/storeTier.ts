@@ -1,6 +1,7 @@
 // 販売店・一次店・三次店の一覧と選択肢のモック（バックエンドをつないだら消す → 04 §画面ディレクトリ構成「モックデータ」）。
 // 実システムでは販売店マスタ・商流販売店変換マスタから取得する。
 import type { StoreSelectOption, StoreTier } from '@/types/organization';
+import { joinCodeName } from '@/utils/common/nameCode';
 
 // 実名称ベース（販売計画表 NET固定／マージン率固定の販売計画条件）
 export const STORE_TIER_LIST: StoreTier[] = [
@@ -216,3 +217,14 @@ export const THIRD_STORE_OPTION_UNLINKED: StoreSelectOption = {
   label: '【ダミー】三次店',
   code: '999999ZZ',
 };
+
+// 三次店・一次店が一意（1件）の画面（計画詳細(自販機)・計画詳細(管理対象商品)・販売実績詳細）の基本情報に出す値。
+// 先頭の組を「コード:名称」にする（本文と、閉じたときの見出しの要約で共用）
+export const BASIC_INFO_THIRD_STORE_LABEL = joinCodeName(
+  thirdStoreCode(STORE_TIER_LIST[0].third),
+  STORE_TIER_LIST[0].third
+);
+export const BASIC_INFO_FIRST_STORE_LABEL = joinCodeName(
+  firstStoreCode(STORE_TIER_LIST[0].first),
+  STORE_TIER_LIST[0].first
+);

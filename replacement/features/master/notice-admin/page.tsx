@@ -399,7 +399,7 @@ export default function NoticeAdminScreen() {
   if (mode === 'list') {
     return (
       <div className="min-w-300 h-full flex flex-col">
-        <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+        <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
           {/* 画面名はヘッダー（システム名の右）に表示する */}
           <ScreenTitle title="お知らせメンテ" />
 
@@ -506,7 +506,7 @@ export default function NoticeAdminScreen() {
 
   return (
     <div className="min-w-300">
-      <div className="px-6 pt-3 pb-3">
+      <div className="px-3 pt-3 pb-3">
         {/* 画面名はヘッダー（システム名の右）に表示し、本文には現在の状態だけを置く */}
         <ScreenTitle
           title={editingId === null ? 'お知らせ 新規作成' : 'お知らせ 編集'}

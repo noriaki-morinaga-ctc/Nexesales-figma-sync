@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/multi-combobox';
 import {
   useOrgCascadeSearch,
+  orgCascadeStateOf,
   toOrgComboOptions,
 } from '@/components/ui/use-org-cascade-search';
 import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
@@ -41,6 +42,7 @@ import {
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useAppNavigation } from '@/components/ui/use-app-navigation';
 import { SearchCardTitle } from '@/components/ui/search-card-title';
+import { listSearchFieldOf } from '@/components/ui/use-list-search';
 
 interface SalesPlanData {
   id: string;
@@ -151,6 +153,16 @@ const STATUS_CONFIG: Record<
   未登録: { icon: FileText, className: 'text-gray-400' },
 };
 
+// 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
+const useSearchField = listSearchFieldOf('managed-product-plan-list');
+
+// 組織項目の初期値＝ログインユーザーの所属・本人（上位の配下にない値は「コード:名称」で表示できないため階層をそろえる）
+const INITIAL_ORG = {
+  office: ['hokkaido'],
+  department: ['hokkaido-sales-1'],
+  salesRep: ['yamada-taro'],
+};
+
 export default function ManagedProductPlanList({
   onSelectPlan,
 }: ManagedProductPlanListProps) {
@@ -171,17 +183,20 @@ export default function ManagedProductPlanList({
     'productSalesPlanList.columnState.v6'
   );
 
-  const [targetYearMonthStart, setTargetYearMonthStart] = useState('2026/01');
-  const [targetYearMonthEnd, setTargetYearMonthEnd] = useState('2026/12');
+  const [targetYearMonthStart, setTargetYearMonthStart] = useSearchField(
+    'targetYearMonthStart',
+    '2026/01'
+  );
+  const [targetYearMonthEnd, setTargetYearMonthEnd] = useSearchField(
+    'targetYearMonthEnd',
+    '2026/12'
+  );
   // ステータスは複数選択（未選択＝条件なし）
-  const [status, setStatus] = useState<string[]>([]);
+  const [status, setStatus] = useSearchField<string[]>('status', []);
   // 組織項目（事業場→部署→作成者）は連動フィルタリングする（→ utils/common/orgCascade.ts）
-  // 初期値はログインユーザーの所属・本人（上位の配下にない値は「コード:名称」で表示できないため階層をそろえる）
-  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, {
-    office: ['hokkaido'],
-    department: ['hokkaido-sales-1'],
-    salesRep: ['yamada-taro'],
-  });
+  // 初期値はログインユーザーの所属・本人（INITIAL_ORG）
+  const orgState = useSearchField('org', orgCascadeStateOf(INITIAL_ORG));
+  const org = useOrgCascadeSearch(ORG_CASCADE_CONFIG, INITIAL_ORG, orgState);
   // 未選択時も同じ配列を返し、一覧の絞り込み（useMemo）を毎回やり直さないようにする
   const stableValues = (values: string[]) =>
     values.length === 0 ? NO_SELECTION : values;
@@ -453,7 +468,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '販売店名称',
+        headerName: '販売店',
         field: 'retailer',
         cellClass: DATA_CELL_CLASS,
       },
@@ -470,7 +485,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '三次店名称',
+        headerName: '三次店',
         field: 'tertiaryStore',
         cellClass: DATA_CELL_CLASS,
       },
@@ -480,7 +495,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '一次店名称',
+        headerName: '一次店',
         field: 'primaryStore',
         cellClass: DATA_CELL_CLASS,
       },
@@ -490,7 +505,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '事業場名称',
+        headerName: '事業場',
         field: 'office',
         cellClass: DATA_CELL_CLASS,
       },
@@ -500,7 +515,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '部署名称',
+        headerName: '部署',
         field: 'department',
         cellClass: DATA_CELL_CLASS,
       },
@@ -510,7 +525,7 @@ export default function ManagedProductPlanList({
         cellClass: DATA_CELL_CLASS,
       },
       {
-        headerName: '作成者名称',
+        headerName: '作成者',
         field: 'salesRep',
         cellClass: DATA_CELL_CLASS,
       },
@@ -533,7 +548,7 @@ export default function ManagedProductPlanList({
     // 横スクロールバーが画面外へ押し出されないようにする（支払一覧と同じ構成）。
     // 画面が低く下限 23.75rem を割り込む場合は、はみ出した分だけメイン領域側がスクロールする。
     <div className="min-w-300 h-full flex flex-col">
-      <div className="px-6 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 pt-3 pb-3 flex-1 min-h-0 flex flex-col">
         {/* 画面名はヘッダー（システム名の右）に表示する */}
         <ScreenTitle title="計画一覧(管理対象商品)" />
 

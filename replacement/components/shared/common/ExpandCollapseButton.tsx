@@ -17,7 +17,8 @@ interface ExpandCollapseButtonProps {
 
 // 表の見出しの中に置く小さいボタンの寸法（見出しの高さ 1.75rem に収める）。
 // 見出しに置くほかの文字付きボタン（一括チェックの「全選択」「全解除」など）もこれにそろえる（UX-159）。
-export const HEADER_BUTTON_SIZE_CLASS = 'px-1.5 py-0 leading-tight';
+// 高さは h-5（1.25rem）で決め、行間は個別に指定しない（→ 01 行間）。
+export const HEADER_BUTTON_SIZE_CLASS = 'h-5 px-1.5 py-0';
 export const HEADER_BUTTON_ICON_CLASS = 'h-3.5 w-3.5';
 
 // 表の行を一括で開閉する「全展開」「折り畳み」の切り替えボタン（10/27 第4回 決定事項12・13・14。UI/UX UX-148）。
