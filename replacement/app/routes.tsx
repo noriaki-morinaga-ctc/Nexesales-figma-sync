@@ -57,6 +57,8 @@ import NewProductBulkChangeMaster from '@/features/master/new-product-bulk-chang
 import SummaryProductMaster from '@/features/master/summary-product-master/page';
 import ActualCostManagementMaster from '@/features/master/actual-cost-management-master/page';
 import DistributionRetailerConversionMaster from '@/features/master/distribution-retailer-conversion-master/page';
+// 見本（開発用。メニューには出さない）
+import ErrorSample from '@/features/sample/error-sample/page';
 
 // 画面へは props で状態を渡さない。遷移先へ引き継ぐ値は遷移のパラメータ（useRouteParams）、
 // 画面をまたいで共有する業務のデータは業務の Provider（App.tsx で囲む）から受け取る（→ ui/use-app-navigation）。
@@ -303,6 +305,12 @@ export const ROUTES: Record<string, RouteDef> = {
   'distribution-retailer-conversion-master': {
     dir: 'master/distribution-retailer-conversion-master',
     render: () => <DistributionRetailerConversionMaster />,
+  },
+
+  // ── 見本（開発用。メニューには出さない）──────────────────────
+  'error-sample': {
+    dir: 'sample/error-sample',
+    render: () => <ErrorSample />,
   },
 };
 

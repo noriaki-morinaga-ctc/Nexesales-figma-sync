@@ -101,6 +101,8 @@ setupAgGrid();
  *   - `new-product-bulk-change-master` … 新商品一括変更マスタ
  *   - `actual-cost-management-master` … 実原価管理マスタ
  *   - `distribution-retailer-conversion-master` … 商流販売店変換マスタ
+ * - 見本（開発用。メニューには出さない）
+ *   - `error-sample` … エラー表示の見本
  */
 // ログインユーザー（モック。修正履歴の修正者に記録する。実システムでは認証の情報から取る）
 const LOGIN_USER_NAME = 'アサヒ　太郎';
