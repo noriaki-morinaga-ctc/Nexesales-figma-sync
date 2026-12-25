@@ -1840,6 +1840,7 @@ export function PromotionCostTotalTab({
                   表示単位
                 </label>
                 <SegmentToggle
+                  kind="option"
                   ariaLabel="表示単位"
                   options={[
                     { value: '円', label: '円' },

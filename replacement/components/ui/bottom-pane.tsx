@@ -450,7 +450,7 @@ export function BottomPane({
                 {prominentTab ? (
                   <button
                     type="button"
-                    className="pointer-events-auto flex h-6 items-center justify-center gap-1.5 rounded-t-lg border border-b-0 border-blue-600 bg-blue-600 px-4 text-white shadow-lg ring-2 ring-blue-300 transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="pointer-events-auto flex h-6 items-center justify-center gap-1.5 rounded-t-lg border border-b-0 border-brand-blue bg-brand-blue px-4 text-white shadow-lg ring-2 ring-blue-300 transition-colors hover:bg-brand-blue-dark focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     onClick={() => setIsCollapsed(false)}
                     aria-expanded={false}
                     title={collapsedTabLabel || title}
@@ -464,7 +464,7 @@ export function BottomPane({
                 ) : (
                   <button
                     type="button"
-                    className="pointer-events-auto flex h-6 w-16 items-center justify-center rounded-t-lg border border-b-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-600 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="pointer-events-auto flex h-6 w-16 items-center justify-center rounded-t-lg border border-b-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-brand-blue focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     onClick={() => setIsCollapsed(false)}
                     aria-label="ペインを展開"
                     aria-expanded={false}

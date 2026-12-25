@@ -6,6 +6,7 @@ import type {
   ValueFormatterParams,
 } from 'ag-grid-community';
 import {
+  GRID_ACTION_COLUMN,
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_MASTER_DETAIL_ICONS,
@@ -39,7 +40,7 @@ function PlanNoLinkRenderer(
     <button
       type="button"
       onClick={() => p.context?.onOpenPlan(row)}
-      className="cursor-pointer text-blue-600 hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
+      className="cursor-pointer text-brand-blue hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
       aria-label={`計画書番号 ${p.value} の計画を開く`}
     >
       {p.value}
@@ -60,6 +61,7 @@ const COLUMN_DEFS = withHeaderTooltips<PlanListRow>([
     headerName: '計画書番号',
     field: 'planNo',
     width: 120,
+    ...GRID_ACTION_COLUMN,
     cellRenderer: PlanNoLinkRenderer,
     // 先頭列は grid.css で中央寄せが強制されるため、計画一覧と同じく ag-cell-left で左寄せに戻す
     cellClass: ['cell-left', 'ag-cell-left'],
@@ -139,6 +141,8 @@ const detailCellRendererParams = mirroredDetailCellRendererParams<
   rowsOf: (row) => sortCombinations(row.children ?? []),
   getRowId: (params: GetRowIdParams<PlanListChildRow>) =>
     `${params.data.thirdCode}:${params.data.primaryCode}`,
+  title: '商流明細',
+  labelOf: (row) => row.planNo,
 });
 
 // 販売計画一覧の初期ソート。販売店コード → 三次店コード → 一次店コード → 計画書番号 の昇順に並べる

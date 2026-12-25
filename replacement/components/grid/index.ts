@@ -24,6 +24,8 @@ export {
   GRID_WRAP_HEADER_COL_DEF,
   revertNonNumericValueParser,
   gridHeaderStyle,
+  GRID_ACTION_COLUMN,
+  GRID_BLUE_HEADER_CLASS,
   withGridHeaderStyle,
   GRID_STATUS_BAR,
   GRID_MASTER_DETAIL_ICONS,
@@ -108,6 +110,10 @@ export {
   useLinkedCellUndo,
 } from './gridHooks';
 export { useFitColumnsToGridWidth } from './useFitColumnsToGridWidth';
+export {
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
+} from './useCenterGridToColumns';
 export { autoSizeColumnsWithTwoLineHeaders } from './autoSizeTwoLineHeaders';
 export { handleAutoSizeOpenedGroupColumns } from './autoSizeOpenedGroupColumns';
 export { useFitGridHeightToRows } from './useFitGridHeightToRows';

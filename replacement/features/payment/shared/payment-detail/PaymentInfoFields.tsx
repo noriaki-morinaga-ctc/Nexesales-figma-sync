@@ -3,21 +3,22 @@
 // 項目を2行に収める（Figma 支払詳細(追加口請求書有) #80・UI/UX UX-179）。
 // 「拡売費支払予定日」など 5.625rem に収まらない項目名があるため、項目名の列をその列で一番長い
 // 項目名の幅に合わせる並び（FIT_*。→ 05「ラベルが幅に収まらない画面」）にする。
-// 1列目の項目名だけは幅を PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS に固定する。
+// 1列目の値（支払先の「コード:名称」）は長いため、ほかの列の2倍の幅にする（UI/UX UX-281）。
 import type { ReactNode } from 'react';
 import { RequiredBadge } from '@/components/ui/required-badge';
 import { valueOrEmpty } from '@/components/ui/empty-value';
 import {
   DISPLAY_VALUE_CLASS,
   FIT_CELL_CLASS,
-  FIT_GRID_CLASS,
   FIT_LABEL_CLASS,
   FIT_ROW_CLASS,
   FORM_ROW_DIVIDER_CLASS,
 } from '@/styles/commonStyles';
 
-// 1列目の項目名の幅（支払先・請求方法など。支払回ごとに項目が変わっても1列目の幅を変えない）
-const PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS = 'w-28';
+// 5列の並び（FIT_GRID_CLASS と同じ10トラック。1列目の値は2倍、3・4列目の値は「申請部署」「申請末端組織」の
+// コード・名称が基準の画面で折り返さないよう1.25倍・1.15倍の幅）
+const PAYMENT_INFO_GRID_CLASS =
+  'grid grid-cols-[max-content_minmax(0,2fr)_max-content_minmax(0,1fr)_max-content_minmax(0,1.25fr)_max-content_minmax(0,1.15fr)_max-content_minmax(0,1fr)] gap-x-2';
 // 行の残りいっぱいに広げる項目（項目名1トラック＋値9トラック。値には col-span-9 を付ける）
 const FULL_WIDTH_CELL_CLASS =
   'col-span-full grid grid-cols-subgrid items-center';
@@ -47,7 +48,7 @@ export function PaymentInfoFields({
   className = '',
 }: PaymentInfoFieldsProps) {
   return (
-    <div className={`${FIT_GRID_CLASS} ${className}`}>
+    <div className={`${PAYMENT_INFO_GRID_CLASS} ${className}`}>
       {rows.map((row, rowIndex) => (
         <div
           key={row.map((field) => field.label).join('/')}
@@ -56,7 +57,7 @@ export function PaymentInfoFields({
             rowIndex < rows.length - 1 ? ` ${FORM_ROW_DIVIDER_CLASS}` : ''
           }`}
         >
-          {row.map((field, colIndex) => (
+          {row.map((field) => (
             <div
               key={field.label}
               className={
@@ -65,11 +66,7 @@ export function PaymentInfoFields({
             >
               <label
                 htmlFor={field.htmlFor}
-                className={`${FIT_LABEL_CLASS} items-center${
-                  colIndex === 0
-                    ? ` ${PAYMENT_INFO_FIRST_LABEL_WIDTH_CLASS}`
-                    : ''
-                }`}
+                className={`${FIT_LABEL_CLASS} items-center`}
               >
                 {field.required && <RequiredBadge />}
                 {field.label}

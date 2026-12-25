@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import { ColDef, GetRowIdParams, ICellRendererParams } from 'ag-grid-community';
 import {
+  GRID_ACTION_COLUMN,
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
   GRID_STATUS_BAR,
@@ -601,6 +602,7 @@ export function PaymentPlanSelectionPane({
         resizable: false,
         editable: false,
         suppressAutoSize: true,
+        ...GRID_ACTION_COLUMN,
         cellRenderer: SelectPlanCellRenderer,
         cellStyle: READONLY_CELL_STYLE,
       },
@@ -762,7 +764,7 @@ interface PlanQuoteConditionsProps {
   items: { label: string; value: string }[];
 }
 
-// 拡売費計画引用ペインの見出しの帯に出す、計画を一意に特定する情報（初期表示の条件）。
+// 計画引用ペインの見出しの帯に出す、計画を一意に特定する情報（初期表示の条件）。
 // 項目は業務機能要件（拡売費計画引用）の結論に合わせ、画面ごとに次の順で渡す（Figma 支払詳細(追加口請求書有) #65・UI/UX UX-226）。
 //   支払詳細(追加口請求書有)・(追加口請求書無)：対象年月・販売店・部署・担当エリア・三次店企業
 //   支払詳細(商流販売店紐づけなし)：対象年月・一次店・三次店・販売店・部署

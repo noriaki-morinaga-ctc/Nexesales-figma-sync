@@ -22,6 +22,7 @@ import type { OrgCascadeConfig } from '@/utils/common/orgCascade';
 import type { OrgLevel } from '@/types/organization';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
+  GRID_ACTION_COLUMN,
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
@@ -411,6 +412,8 @@ const relationDetailCellRendererParams = mirroredDetailCellRendererParams<
   ],
   rowsOf: (data) => data.splitTransferRelations,
   getRowId: getRelationRowId,
+  title: '分割・振替明細',
+  labelOf: (data) => data.voucherNo,
 });
 
 // 検索条件の項目（詳細画面から戻ったときは前回の条件で開く → ui/use-list-search。UX-271）
@@ -1055,6 +1058,7 @@ export default function PaymentList() {
         suppressColumnsToolPanel: true,
         // 操作列（行のデータを持たない）のため field ではなく colId
         colId: 'detail',
+        ...GRID_ACTION_COLUMN,
         cellRenderer: DetailButtonRenderer,
         sortable: false,
         filter: false,

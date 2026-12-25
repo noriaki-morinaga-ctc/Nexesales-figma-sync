@@ -60,4 +60,6 @@ export const storeDetailCellRendererParams = mirroredDetailCellRendererParams<
     data.storeDetails && data.storeDetails.length > 1 ? data.storeDetails : [],
   getRowId: (params: GetRowIdParams<StoreDetail>) =>
     `${params.data.tertiaryStoreCode}::${params.data.primaryStoreCode}`,
+  title: '商流明細',
+  labelOf: (data) => data.monthlyPlanNo,
 });

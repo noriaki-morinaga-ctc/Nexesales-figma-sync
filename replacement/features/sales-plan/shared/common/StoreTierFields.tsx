@@ -78,10 +78,10 @@ export function StoreTierFields({
               onClick={() => setIsExpanded(!isExpanded)}
               aria-expanded={isExpanded}
               aria-controls={restListId}
-              className="shrink-0 flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded px-1"
+              className="shrink-0 flex items-center gap-1 text-sm text-brand-blue hover:text-brand-blue-dark focus:ring-2 focus:ring-blue-500 focus:outline-none rounded px-1"
             >
               <ChevronDown
-                className={`h-4 w-4 transition-transform ${
+                className={`h-4 w-4 transition-transform duration-500 ease-in-out motion-reduce:transition-none ${
                   isExpanded ? 'rotate-180' : ''
                 }`}
               />

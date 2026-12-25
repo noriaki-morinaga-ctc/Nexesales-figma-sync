@@ -528,7 +528,7 @@ export const PlanNonProductExpensePane = forwardRef<
         ...pendingCopyRow,
         no: nextNoRef.current++,
         isTotal: false,
-        // 'detail' は共有カラーバー凡例の「拡売費コピー」（緑）を指す
+        // 'detail' は共有カラーバー凡例の「コピー」（緑）を指す
         // （COPY_SOURCE_COLORS.detail）。拡売費行のコピーペイン経由の追加を表す。
         _copySource: 'detail' as const,
       };
@@ -940,7 +940,7 @@ export const PlanNonProductExpensePane = forwardRef<
 
   const columnDefs: (ColDef | ColGroupDef)[] = useMemo(
     () => [
-      // 凡例（左端の帯＝拡売費計画(コピー元)・拡売費コピー・新規追加）は帯を描く左端の列の見出しのツールチップで出す
+      // 凡例（左端の帯＝計画引用・コピー・新規）は帯を描く左端の列の見出しのツールチップで出す
       //（UI/UX分科会 第3回 決定15・UX-190）
       withLegendHeader(
         withRequiredHeader({
@@ -974,8 +974,7 @@ export const PlanNonProductExpensePane = forwardRef<
           onCellValueChanged: handleMetaBrandChanged,
         }),
         copySourceLegendItems({
-          referenceLabel: '拡売費計画(コピー元)',
-          detailLabel: '拡売費コピー',
+          referenceLabel: '計画引用',
         })
       ),
       {
@@ -1062,7 +1061,7 @@ export const PlanNonProductExpensePane = forwardRef<
     // 拡売費計画のタブの中身（カードの枠・見出しは親の開閉カード〔CollapsibleCard〕が持つため、ここでは枠を付けない → 05「白カード」・UX-065）
     <div className="mb-4">
       {/* 見出しの行（1行。UI/UX UX-106 → 02 §10.4 PlanDetailHeaderMenus）。
-          左（表示の切替）：販売計画(詳細)｜拡売費計画。右：拡売費計画(コピー元)・拡売費追加（右端）。凡例はメタブランドの列の見出しのツールチップ（UX-190）（→ 02 §6「カードの見出しの行の左右」・UI/UX UX-135）。
+          左（表示の切替）：販売計画(詳細)｜拡売費計画。右：計画引用・拡売費追加（右端）。凡例はメタブランドの列の見出しのツールチップ（UX-190）（→ 02 §6「カードの見出しの行の左右」・UI/UX UX-135）。
           率設定は開閉カード「販売計画」のタイトル行の右に出す（重複させない → PlanDetailCardMenus。UI/UX分科会 第2回 決定3・4） */}
       <div className="flex flex-wrap items-center gap-2 pb-3">
         {sectionSwitch}
@@ -1076,7 +1075,7 @@ export const PlanNonProductExpensePane = forwardRef<
             className="btn-toolbar-outline"
           >
             <Copy className="h-4 w-4" />
-            拡売費計画(コピー元)
+            計画引用
           </button>
           {/* 拡売費追加（右端） */}
           <button

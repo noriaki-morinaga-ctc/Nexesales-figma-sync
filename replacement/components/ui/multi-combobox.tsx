@@ -67,7 +67,7 @@ const CheckMark = ({ state }: { state: CheckState }) => (
     className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${
       state === "off"
         ? "border-gray-500 bg-white"
-        : "border-blue-500 bg-blue-500"
+        : "border-brand-blue bg-brand-blue"
     }`}
   >
     {/* 規約例外（重ね表示）：チェック枠（h-4）の中の記号のため w-3 h-3 */}

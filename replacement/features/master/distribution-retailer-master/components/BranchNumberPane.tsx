@@ -37,7 +37,7 @@ import {
 const PANE_ID_PREFIX = 'distribution-retailer-branch-number';
 // 行の編集アイコン（活性＝青、非活性＝グレー）
 const ROW_BUTTON_CLASS =
-  'inline-flex items-center justify-center rounded p-1 text-blue-600 transition-colors hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent';
+  'inline-flex items-center justify-center rounded p-1 text-brand-blue transition-colors hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent';
 
 /** 入力中の枝番（code が空なら追加、あれば名称の変更） */
 interface BranchNumberEdit {

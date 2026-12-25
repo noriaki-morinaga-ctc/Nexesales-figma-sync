@@ -29,7 +29,8 @@ import {
   GRID_COLORS,
   gridFilterContextMenuItems,
   useGridColumnState,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
   GRID_NUMBER_TEXT_FILTER,
   useChangedCells,
   withComparableCellValues,
@@ -145,11 +146,11 @@ export function AggregationPane({
   );
 
   // 列幅・並び順の永続化。案B（管理区分別）へ列構成を入れ替えたため版番号を上げる。
-  // サマリ表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
-  const summaryFit = useFitColumnsToGridWidth();
+  // サマリ表の枠を列の幅まで縮めて中央に置く（UI/UX UX-283。Figma #17 → 02 §7）
+  const summaryFrame = useCenterGridToColumns();
   const gridColumnStateProps = useGridColumnState(
     '支払詳細(商流販売店紐づけなし).支払情報サマリ.columnState.v2',
-    { onGridReady: summaryFit.onGridReady }
+    { onGridReady: summaryFrame.onGridReady }
   );
 
   // 管理項目別合計値の行データ。拡売費の管理区分マスタ（統合済み10件）を常に全行出し、
@@ -349,6 +350,11 @@ export function AggregationPane({
       ...GRID_DEFAULT_COL_DEF,
       sortable: false,
       cellDataType: false,
+      // 太字の行：列幅の自動調整が太字で測るよう、セルにも太字を付ける（→ 02 §7「集計表の幅と高さ」）
+      cellClassRules: {
+        ...GRID_DEFAULT_COL_DEF.cellClassRules,
+        'font-bold': (params) => !!params.data?.isTotalRow,
+      },
     }),
     []
   );
@@ -382,6 +388,7 @@ export function AggregationPane({
                 表示単位
               </span>
               <SegmentToggle
+                kind="option"
                 ariaLabel="表示単位"
                 options={[
                   { value: 'yen', label: '円' },
@@ -407,10 +414,12 @@ export function AggregationPane({
           </SummaryInArea>
         ) : (
           <div ref={detailHeight.detailRef} className={GRID_CARD_BODY_CLASS}>
-            {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
+            {/* 枠を列の幅まで縮めて中央に置き（useCenterGridToColumns）、高さは行の数に合わせる（UI/UX UX-188・UX-283） */}
             <div
-              className="jbr-expense-summary-grid w-full"
+              ref={summaryFrame.frameProps.ref}
+              className={`jbr-expense-summary-grid ${CENTERED_GRID_FRAME_CLASS}`}
               style={{
+                ...summaryFrame.frameStyle,
                 // 行ハイライトの配色は CSS 変数で渡し、下の <style> から参照する。
                 ['--expense-alert-bg' as string]: GRID_COLORS.alertRowBg,
                 ['--expense-total-bg' as string]: GRID_COLORS.total,

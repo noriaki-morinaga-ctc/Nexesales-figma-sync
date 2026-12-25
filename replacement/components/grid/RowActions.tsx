@@ -43,7 +43,7 @@ export interface RowAction {
 
 // 色ごとのクラス（並べるアイコン・メニューの項目）
 const INLINE_TONE_CLASS: Record<RowActionTone, string> = {
-  blue: 'text-blue-600 hover:bg-blue-50 hover:text-blue-800 focus:ring-blue-500',
+  blue: 'text-brand-blue hover:bg-blue-50 hover:text-brand-blue-dark focus:ring-blue-500',
   green:
     'text-green-600 hover:bg-green-50 hover:text-green-800 focus:ring-green-500',
   red: 'text-red-600 hover:bg-red-50 hover:text-red-800 focus:ring-red-500',
@@ -52,7 +52,7 @@ const INLINE_TONE_CLASS: Record<RowActionTone, string> = {
   gray: 'text-gray-600 hover:bg-gray-100 hover:text-gray-800 focus:ring-gray-500',
 };
 const MENU_TONE_CLASS: Record<RowActionTone, string> = {
-  blue: 'text-blue-600 focus:text-blue-600',
+  blue: 'text-brand-blue focus:text-brand-blue',
   green: 'text-green-600 focus:text-green-600',
   red: 'text-red-600 focus:text-red-600',
   orange: 'text-orange-500 focus:text-orange-500',

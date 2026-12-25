@@ -9,6 +9,7 @@ import type {
 import { CheckCircle, AlertTriangle } from 'lucide-react';
 
 import {
+  GRID_ACTION_COLUMN,
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
@@ -134,6 +135,7 @@ export function ResultList({ rowData, onDetail }: ResultListProps) {
         headerName: '操作',
         colId: 'detail',
         width: 72,
+        ...GRID_ACTION_COLUMN,
         cellRenderer: DetailButtonRenderer,
         sortable: false,
         filter: false,

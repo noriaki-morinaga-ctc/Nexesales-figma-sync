@@ -20,7 +20,8 @@ import {
   GRID_BASE_PROPS,
   gridFilterContextMenuItems,
   useGridColumnState,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
   GRID_NUMBER_TEXT_FILTER,
   formulaTooltipProps,
 } from '@/components/grid';
@@ -487,11 +488,11 @@ export function AggregationPane({
   // v2→v3：表示項目を行・情報の種類を列に置く構成へ組み替えた（→ ★支払画面集計修正）。
   // v3→v4：項目名「拡売費（NET未承認以外）」が収まるよう表示項目の列幅を広げた。
   // v4→v5：表示項目の見出しに「全展開」「折り畳み」を置くため、表示項目の列幅を広げた（UX-148）。
-  // サマリ表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
-  const summaryFit = useFitColumnsToGridWidth();
+  // サマリ表の枠を列の幅まで縮めて中央に置く（UI/UX UX-283。Figma #17 → 02 §7）
+  const summaryFrame = useCenterGridToColumns();
   const gridColumnStateProps = useGridColumnState(
     '支払詳細B.支払情報サマリ.columnState.v5',
-    { onGridReady: summaryFit.onGridReady }
+    { onGridReady: summaryFrame.onGridReady }
   );
 
   // 表示単位を反映した全項目の値（補助項目を隠していても計算式の実値行に使うため全行分持つ）。
@@ -630,6 +631,7 @@ export function AggregationPane({
             <>
               <HeaderDivider />
               <SegmentToggle
+                kind="child"
                 ariaLabel={`${summaryTab}（IN）の明細`}
                 options={inTabs.options}
                 value={inTabs.value}
@@ -677,6 +679,7 @@ export function AggregationPane({
                 表示単位
               </span>
               <SegmentToggle
+                kind="option"
                 ariaLabel="表示単位"
                 options={[
                   { value: 'yen', label: '円' },
@@ -702,8 +705,11 @@ export function AggregationPane({
           </SummaryInArea>
         ) : (
           <div ref={detailHeight.detailRef} className={GRID_CARD_BODY_CLASS}>
-            {/* 列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、高さは行の数に合わせる（UI/UX UX-188） */}
-            <div className="jbr-actual-bill-grid w-full">
+            {/* 枠を列の幅まで縮めて中央に置き（useCenterGridToColumns）、高さは行の数に合わせる（UI/UX UX-188・UX-283） */}
+            <div
+              className={`jbr-actual-bill-grid ${CENTERED_GRID_FRAME_CLASS}`}
+              {...summaryFrame.frameProps}
+            >
               {/* 罫線・ヘッダ背景・行高は共通テーマ（GRID_THEME）、見出しの寄せは
                     grid.css の共通指定（左寄せ）に委譲。
                     項目名列の左寄せは共通クラス（ag-cell-left-pinned）に委譲する。 */}

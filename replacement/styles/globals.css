@@ -17,17 +17,26 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #4979f5;
+  --primary: var(--brand-blue);
   /* 画面の配色（UI/UX分科会 決定事項21＝宮澤案。UI/UX UX-031 → 01「画面の配色」）
-     ヘッダーの濃紺＋金の下線、画面の背景グレー、カードの枠・見出しの紺。 */
-  --app-background: #e4e7ec; /* 画面の背景（カードの外） */
-  --brand-navy-950: #0f1f4d; /* ヘッダーのグラデーションの左端 */
-  --brand-navy-900: #14275e; /* ヘッダーの中間・カード見出しの文字・グリッドのヘッダーの文字 */
+     メインの色 Asahi Blue（ヘッダー・切替・青枠ボタン・リンク・選択中。UI/UX UX-285）＋金の下線、
+     画面の背景グレー、カードの枠・見出しの紺。 */
+  --brand-blue: #1d4294; /* Asahi Blue（R29 G66 B148） */
+  --brand-blue-dark: #163570; /* Asahi Blue のホバー */
+  --brand-blue-soft: #f3f6fb; /* 子の切替の地 */
+  --brand-blue-soft-hover: #dde6f6; /* 子の切替のホバー */
+  --brand-blue-soft-selected: #a1baea; /* 子の切替の選択中 */
+  --brand-blue-soft-border: #a9bde6; /* 子の切替の枠 */
+  --brand-blue-soft-divider: #c7d4ea; /* 子の切替の区切り */
+  --app-background: #ebebeb; /* 画面の背景（カードの外） */
+  --brand-navy-900: #14275e; /* カード見出しの文字・グリッドのヘッダーの文字 */
   --brand-navy-700: #3159ad; /* カード見出しの開閉アイコン */
   --brand-gold: #f5b301; /* ヘッダーの下線・画面名の区切り・メニューの選択中 */
   --brand-gold-line: #f4c542; /* カード見出しの下線（右へ薄くなる） */
   --nav-foreground: #d6e0ff; /* ヘッダーのメニューの文字 */
-  --nav-menu: #0f1f4d; /* ヘッダーのドロップダウンの背景（97% で使う） */
+  --nav-menu: var(
+    --brand-blue
+  ); /* ヘッダーのドロップダウンの背景（97% で使う） */
   --nav-menu-border: #2a4290; /* ヘッダーのドロップダウンの枠 */
   --card-border: #d5dae2; /* カードの枠 */
   --primary-foreground: oklch(1 0 0);
@@ -130,7 +139,13 @@
   --color-ring: var(--ring);
   /* 画面の配色（UI/UX UX-031） */
   --color-app-background: var(--app-background);
-  --color-brand-navy-950: var(--brand-navy-950);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-blue-dark: var(--brand-blue-dark);
+  --color-brand-blue-soft: var(--brand-blue-soft);
+  --color-brand-blue-soft-hover: var(--brand-blue-soft-hover);
+  --color-brand-blue-soft-selected: var(--brand-blue-soft-selected);
+  --color-brand-blue-soft-border: var(--brand-blue-soft-border);
+  --color-brand-blue-soft-divider: var(--brand-blue-soft-divider);
   --color-brand-navy-900: var(--brand-navy-900);
   --color-brand-navy-700: var(--brand-navy-700);
   --color-brand-gold: var(--brand-gold);
@@ -201,6 +216,28 @@ html {
 body {
   overflow: hidden;
   height: 100vh;
+}
+
+/* スクロールバーをいつも出し、その幅の場所を空ける（全画面共通。→ 01「スクロールバー」）。
+   Windows の「スクロールバーを常に表示する」がオフのPCなどでは、バーが内容に重なって出て、表の右端の金額が隠れるため。
+   ::-webkit-scrollbar に幅を付けると、ブラウザは重ねずに場所を取る（AG Grid もこの幅で列の位置を計算する）。
+   scrollbar-color・scrollbar-width を指定した要素ではこの指定が効かなくなるため、画面で書かない。 */
+::-webkit-scrollbar {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background-color: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 0.1875rem solid transparent;
+  border-radius: 0.5rem;
+  background-color: var(--color-gray-500);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-gray-600);
 }
 
 /* ============================================
@@ -356,9 +393,9 @@ input[type='number'].no-spinner {
   align-items: center;
   gap: 0.5rem;
   background-color: var(--color-white);
-  color: var(--color-blue-600);
+  color: var(--color-brand-blue);
   padding: 0.25rem 0.75rem;
-  border: 0.125rem solid var(--color-blue-600);
+  border: 0.125rem solid var(--color-brand-blue);
   border-radius: 0.5rem;
   font-size: 0.875rem;
   white-space: nowrap;
@@ -379,7 +416,7 @@ input[type='number'].no-spinner {
    例：追加口の「赤行のみ表示」UI/UX UX-170） */
 .btn-toolbar-outline[aria-pressed='true'],
 .btn-toolbar-outline[aria-pressed='true']:hover {
-  background-color: var(--color-blue-600);
+  background-color: var(--color-brand-blue);
   color: var(--color-white);
 }
 /* 非活性（btn-action-base:disabled／commonStyles の BUTTON_STYLES.disabled と同配色）。
@@ -408,16 +445,18 @@ input[type='number'].no-spinner {
     1;
 }
 
-/* 開閉の動きの速さと緩急（全画面共通。開閉カード・開閉する欄〈ExpandArea〉・表の行の開閉）。
-   右ペイン（ui/right-pane.tsx。明細追加など）の開く 0.5 秒・閉じる 0.3 秒・ease-in-out にそろえる（UI/UX UX-250） */
+/* 開閉の動きの速さと緩急（全画面共通。開閉カード・開閉する欄〈ExpandArea〉・
+   アコーディオン〈TOP のお知らせ・ToDo〉・表の行の開閉）。開く・閉じるとも 0.5 秒・ease-in-out で、閉じる動きは開く動きの逆にする
+   （UI/UX UX-250・UX-284）。閉じる時間は開く時間を参照し、別の値にしない */
 :root {
   --open-motion-duration: 0.5s;
-  --close-motion-duration: 0.3s;
+  --close-motion-duration: var(--open-motion-duration);
   --open-close-motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 折り畳みカード（ui/collapsible-card.tsx）の開閉のアニメーション（UI/UX UX-046 → 02 §10.3 CollapsibleCard）。
-   本文の高さを Radix の --radix-collapsible-content-height まで伸び縮みさせ、開くときは少し上からフェードで出す。
+   本文の高さを Radix の --radix-collapsible-content-height まで伸び縮みさせ、開くときは少し上からフェードで出し、閉じるときは逆に少し上へフェードで消す。
+   アコーディオン（ui/accordion.tsx。TOP のお知らせ・ToDo）も同じ動きを使う（高さは --radix-accordion-content-height）。
    閉じるときは Radix がアニメーションの終わりを待ってから本文を外す。最初の表示では Radix が動かさない。
    OS の「視差効果を減らす」設定のときは動かさない。 */
 @keyframes collapsible-card-open {
@@ -427,20 +466,28 @@ input[type='number'].no-spinner {
     transform: translateY(-0.625rem);
   }
   to {
-    height: var(--radix-collapsible-content-height);
+    height: var(
+      --radix-collapsible-content-height,
+      var(--radix-accordion-content-height)
+    );
     opacity: 1;
     transform: none;
   }
 }
 @keyframes collapsible-card-close {
   from {
-    height: var(--radix-collapsible-content-height, 0);
+    height: var(
+      --radix-collapsible-content-height,
+      var(--radix-accordion-content-height, 0)
+    );
     opacity: 1;
+    transform: none;
     visibility: visible;
   }
   to {
     height: 0;
     opacity: 0;
+    transform: translateY(-0.625rem);
     visibility: hidden;
   }
 }
@@ -458,14 +505,48 @@ input[type='number'].no-spinner {
   animation: collapsible-card-close var(--close-motion-duration)
     var(--open-close-motion-ease) forwards;
 }
+/* 閉じて始まるカードは、最初の表示で Radix が動きを止めるため上の forwards が効かない。
+   一度開くまでの間だけ（data-initially-closed）、高さ 0・非表示を直接指定する（UX-181） */
+.collapsible-card-content[data-state='closed'][data-initially-closed] {
+  height: 0;
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
   .collapsible-card-content[data-state] {
     animation: none;
   }
+  /* 動かさない設定では閉じる動きの最後の状態にならないため、直接隠す */
+  .collapsible-card-content[data-state='closed'] {
+    height: 0;
+    visibility: hidden;
+  }
 }
 
-/* 開閉する欄（ExpandArea。「他N件」の一覧・内訳の表・情報欄など）。開閉カード・右ペインと同じ速さ・緩急
-   （開く 0.5 秒・閉じる 0.3 秒、ease-in-out。--open-motion-duration ほか）で、行の高さ 0fr ↔ 1fr を動かす。
+/* アコーディオン（ui/accordion.tsx。shadcn の部品は改変しないためここで指定する）を開閉カードと同じ動きにする。
+   標準の動き（0.2 秒・ease-out）を置き換える。右端の矢印の回転も同じ時間にする（UI/UX UX-284） */
+[data-slot='accordion-content'][data-state='open'] {
+  animation: collapsible-card-open var(--open-motion-duration)
+    var(--open-close-motion-ease);
+}
+[data-slot='accordion-content'][data-state='closed'] {
+  animation: collapsible-card-close var(--close-motion-duration)
+    var(--open-close-motion-ease);
+}
+[data-slot='accordion-trigger'] > svg {
+  transition-duration: var(--open-motion-duration);
+  transition-timing-function: var(--open-close-motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='accordion-content'][data-state] {
+    animation: none;
+  }
+  [data-slot='accordion-trigger'] > svg {
+    transition: none;
+  }
+}
+
+/* 開閉する欄（ExpandArea。「他N件」の一覧・内訳の表・情報欄など）。開閉カードと同じ速さ・緩急
+   （開く・閉じるとも 0.5 秒、ease-in-out。--open-motion-duration ほか）で、行の高さ 0fr ↔ 1fr を動かす。
    高さを測らないため、開いてから中の表の高さが決まっても跳ねない。閉じる動きが終わったら display: none にして
    場所を取らない（親がグリッドでも行の間隔を残さない。transition-behavior: allow-discrete）。開くときは
    @starting-style の高さ 0 から動かす。閉じても中身は残す（入力・表を作り直さない）。Figma 計画詳細(NET) #18・UI/UX UX-250 */
@@ -545,7 +626,7 @@ input[type='number'].no-spinner {
   text-decoration: line-through;
 }
 .notice-editor a {
-  color: var(--color-blue-600);
+  color: var(--color-brand-blue);
   text-decoration: underline;
 }
 .notice-editor ul {

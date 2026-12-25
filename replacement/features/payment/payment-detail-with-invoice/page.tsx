@@ -54,7 +54,9 @@ import {
   additionalEntrySplitGuide,
   type AdditionalEntrySplitPaneHandle,
 } from './components/AdditionalEntrySplitPane';
+import { isExpenseOnlyRound } from '@/utils/payment/payment-detail/expenseOnlyRound';
 import {
+  changedSplitLineNos,
   hasAnySplit,
   isSplitEditable,
   type SplitAllocation,
@@ -112,6 +114,7 @@ import type {
 } from '@/types/paymentDetail';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
 import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
+import { useNoPaymentRounds } from '@/features/payment/shared/payment-detail/useNoPaymentRounds';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import type {
   DetailTableHandle,
@@ -652,11 +655,7 @@ export default function PaymentDetailWithInvoice() {
     useState(false);
   // フッターのコメント入力（差戻し理由など。支払詳細(その他)と同様）
   const [commentInput, setCommentInput] = useState('');
-  // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
-  // 行き来する（→ 20260724_第23回_共通 決定事項8）。支払全体の備考は持たないため、
-  // 理由はフッターのコメント欄へ書く。
-  const [isNoPayment, setIsNoPayment] = useState(false);
-  // 拡売費計画引用（下ペイン）
+  // 計画引用（下ペイン）
   const [isPlanSelectionPaneShown, setIsPlanSelectionPaneShown] =
     useState(false);
   // 費用振替 画面（下ペイン）。拡売費一覧の操作メニュー「振替」から開く。
@@ -699,6 +698,9 @@ export default function PaymentDetailWithInvoice() {
       })),
   });
   const invoiceCount = rounds.round;
+  // 支払無し（当月は支払が発生しない伝票）。支払回数ごとに持つ（→ useNoPaymentRounds）
+  const { isNoPayment, statusOfRound, toggleNoPayment } =
+    useNoPaymentRounds(invoiceCount);
   const activeRound = roundDataSets[invoiceCount];
   // 追加口カードからの未承認NETの連動データに、表示中の支払回数を付けて拡売費カードへ渡す。
   // 支払回数を切り替えた直後に前の回の値が残っていても、拡売費カードは別の回の値を当てない。
@@ -816,9 +818,10 @@ export default function PaymentDetailWithInvoice() {
   );
   const activeHasSplit = !!activeSplit && hasAnySplit(activeSplit.allocations);
   // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
-  const activeStatus = isNoPayment
-    ? '支払無し'
-    : (activeRound?.paymentInfo.status ?? '');
+  const activeStatus = statusOfRound(
+    invoiceCount,
+    activeRound?.paymentInfo.status ?? ''
+  );
   // フッターのボタンの活性（常に表示し、ステータスで活性を決める → 要件 55・52 のフッター）。
   const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作で操作名とその後のステータスを付けて履歴に入れる（UX-238）
@@ -884,7 +887,7 @@ export default function PaymentDetailWithInvoice() {
   // 下ペインを開いたら、関係する一覧が画面内スクロール領域の先頭
   //（ヘッダーメニュー直下）へ来るようスクロールする。下ペインが画面の下半分を使うため、
   // 親画面（一覧）が上半分・下ペインが下半分の並びになる
-  //（→ 20260821_第31回 決定事項1。計画詳細の「拡売費計画(コピー元)」ペインと同じ挙動）。
+  //（→ 20260821_第31回 決定事項1。計画詳細の「計画引用」ペインと同じ挙動）。
   //   ・販売計画選択・費用振替 … 拡売費一覧（支払回数追加（引用）は支払情報の先頭 → handleQuote）
   //   ・追加口分割                          … 追加口カード
   useEffect(() => {
@@ -950,16 +953,19 @@ export default function PaymentDetailWithInvoice() {
       {
         ...(round === invoiceCount
           ? paymentRoundSummaryOf(
-              isNoPayment ? '支払無し' : dataSet.paymentInfo.status,
+              statusOfRound(round, dataSet.paymentInfo.status),
               [activeEntryBreakdown, centerFeeBreakdown, activeExpenseBreakdown]
             )
-          : paymentRoundSummaryOf(dataSet.paymentInfo.status, [
-              computeEntryBreakdown(dataSet.entryRows),
-              computeBilledCenterFeeBreakdown(
-                dataSet.billedCenterFeeRows ?? []
-              ),
-              computeExpenseBreakdown(dataSet.expenseRows),
-            ])),
+          : paymentRoundSummaryOf(
+              statusOfRound(round, dataSet.paymentInfo.status),
+              [
+                computeEntryBreakdown(dataSet.entryRows),
+                computeBilledCenterFeeBreakdown(
+                  dataSet.billedCenterFeeRows ?? []
+                ),
+                computeExpenseBreakdown(dataSet.expenseRows),
+              ]
+            )),
         hasUnarrivedInvoice: WITH_INVOICE_UNARRIVED_ROUNDS.includes(round),
       },
     ])
@@ -1162,6 +1168,10 @@ export default function PaymentDetailWithInvoice() {
     }));
     rounds.markUnsaved();
     setIsSplitPaneShown(false);
+    // 分割が変わった明細を光らせる（明細の数字は変わらないため、どの明細に反映されたかを示す。UI/UX UX-282）
+    detailTableRef.current?.revealRows(
+      changedSplitLineNos(activeSplit?.allocations ?? [], allocations)
+    );
     toast.success(
       hasAnySplit(allocations)
         ? '追加口の分割を反映しました。保存または申請で確定します。'
@@ -1199,7 +1209,7 @@ export default function PaymentDetailWithInvoice() {
     setAddDetailTarget(target);
   };
 
-  // 拡売費計画引用ペインを開く。
+  // 計画引用ペインを開く。
   // 「選択」で計画明細の項目を設定する対象は拡売費一覧のチェックボックス列で選ぶため、
   // 当ペインへ明細は渡さない。
   const handleOpenPlanSelection = () => {
@@ -1450,6 +1460,7 @@ export default function PaymentDetailWithInvoice() {
                     {/* key に支払回数を含め、回の切替でその回のデータセットを初期値として再構築する */}
                     <PaymentDetailPane
                       key={`payment-detail-${invoiceCount}`}
+                      status={activeStatus}
                       initialValues={activeRound?.paymentInfo}
                       breakdownItems={paymentBreakdownItems}
                       hasUnarrivedInvoice={WITH_INVOICE_UNARRIVED_ROUNDS.includes(
@@ -1467,6 +1478,10 @@ export default function PaymentDetailWithInvoice() {
                       key={`detail-table-${invoiceCount}`}
                       ref={detailTableRef}
                       initialRows={activeRound?.entryRows}
+                      isExpenseOnly={isExpenseOnlyRound(
+                        activeRound?.entryRows,
+                        activeRound?.expenseRows
+                      )}
                       onOpenAddDetail={() => handleOpenAddDetail('entry')}
                       onOpenSplit={handleOpenSplit}
                       hasSplit={activeHasSplit}
@@ -1634,13 +1649,13 @@ export default function PaymentDetailWithInvoice() {
           )}
         </BottomPane>
 
-        {/* 下ペイン：拡売費計画引用。
+        {/* 下ペイン：計画引用。
             プッシュ式：親画面に被さらず中身を押し上げるため、選択エリアと支払明細を同時に視認できる。 */}
         <BottomPane
           open={isPlanSelectionPaneShown}
           onClose={() => setIsPlanSelectionPaneShown(false)}
-          title="拡売費計画引用"
-          // 拡売費明細と拡売費計画引用の表示領域が半分ずつになるよう自動調整する
+          title="計画引用"
+          // 拡売費明細と計画引用の表示領域が半分ずつになるよう自動調整する
           //（→ 20260821_第31回 決定事項1）。
           initialHeightRatio={0.5}
           minHeight={18}
@@ -1882,7 +1897,7 @@ export default function PaymentDetailWithInvoice() {
                   // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
                   void runAction('noPayment', () => {
                     handleSaveOrApply();
-                    setIsNoPayment((prev) => !prev);
+                    toggleNoPayment();
                   });
                 }}
                 disabled={!footerActions.noPayment}

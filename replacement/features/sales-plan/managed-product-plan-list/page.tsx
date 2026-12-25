@@ -29,6 +29,7 @@ import {
   formatSummaryValues,
 } from '@/components/ui/search-summary';
 import {
+  GRID_ACTION_COLUMN,
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
@@ -417,7 +418,7 @@ export default function ManagedProductPlanList({
     return (
       <button
         type="button"
-        className="cursor-pointer text-blue-600 hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        className="cursor-pointer text-brand-blue hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
         onClick={() => handleSelect(props.data)}
       >
         {props.value}
@@ -446,6 +447,7 @@ export default function ManagedProductPlanList({
       {
         headerName: '商品販売計画No',
         field: 'monthlyPlanNo',
+        ...GRID_ACTION_COLUMN,
         cellRenderer: PlanNoLinkRenderer,
         cellClass: DATA_CELL_CLASS,
       },

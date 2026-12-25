@@ -145,10 +145,10 @@ export function MonthStripPicker({
                       className={cn(
                         'relative h-8 w-12 shrink-0 px-0 text-sm font-medium',
                         // 当月は文字色を青にして目印にする（白・hover の背景でも 4.5:1 以上）
-                        isCurrentMonth && 'text-blue-700',
+                        isCurrentMonth && 'text-brand-blue',
                         // 選択中は他のボタンと同じ濃い青の塗り＋白の太字（白に対し 5.17:1）
                         isSelected &&
-                          'border-blue-600 bg-blue-600 font-bold text-white hover:bg-blue-700 hover:text-white',
+                          'border-brand-blue bg-brand-blue font-bold text-white hover:bg-brand-blue-dark hover:text-white',
                         // データの無い月はグレーにして押せなくする。title を出すためポインターは受ける
                         hasNoData &&
                           'disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 border-gray-200 bg-gray-100 text-gray-400'
@@ -161,7 +161,7 @@ export function MonthStripPicker({
                           aria-hidden="true"
                           className={cn(
                             'absolute right-1 top-1 h-1.5 w-1.5 rounded-full',
-                            isSelected ? 'bg-white' : 'bg-blue-700'
+                            isSelected ? 'bg-white' : 'bg-brand-blue'
                           )}
                         />
                       )}

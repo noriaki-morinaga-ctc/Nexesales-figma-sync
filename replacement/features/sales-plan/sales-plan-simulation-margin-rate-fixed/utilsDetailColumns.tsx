@@ -277,7 +277,7 @@ export const buildDetailColumnDefs = ({
   const codeColumns = planDetailCodeColumns(whiteCellStyle);
 
   const columnDefs: (ColDef | ColGroupDef)[] = [
-    // 凡例（左端の帯＝販売計画(コピー元)・明細コピー・新規追加）は帯を描く左端の列の見出しのツールチップで出す
+    // 凡例（左端の帯＝販売計画(コピー元)・コピー・新規）は帯を描く左端の列の見出しのツールチップで出す
     //（UI/UX分科会 第3回 決定15・UX-190）
     withLegendHeader<ColDef>(
       {

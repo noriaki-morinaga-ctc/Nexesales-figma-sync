@@ -101,7 +101,7 @@ export function ActionCellRenderer(
           e.stopPropagation();
           c?.onEdit?.(n);
         }}
-        className="p-1.5 rounded text-blue-600 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="p-1.5 rounded text-brand-blue hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
         title="編集"
         aria-label={`「${n.title}」を編集`}
       >

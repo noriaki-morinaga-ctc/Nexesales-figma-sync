@@ -421,7 +421,7 @@ export function SingleCombobox({
                       <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
                         {selected && (
                           <Check
-                            className="h-4 w-4 text-blue-600"
+                            className="h-4 w-4 text-brand-blue"
                             strokeWidth={3}
                           />
                         )}

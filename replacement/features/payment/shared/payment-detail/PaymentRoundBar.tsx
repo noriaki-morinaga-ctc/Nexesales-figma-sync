@@ -56,7 +56,7 @@ const statusChipClass = (status: string): string => {
 const TAB_BASE_CLASS =
   'flex shrink-0 flex-col items-start gap-1 px-3 pt-2 pb-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none focus-visible:ring-inset';
 const TAB_ACTIVE_CLASS =
-  'rounded-t-lg border border-b-0 border-blue-300 border-t-2 border-t-blue-600 bg-blue-50/50 font-bold text-gray-900';
+  'rounded-t-lg border border-b-0 border-blue-300 border-t-2 border-t-brand-blue bg-blue-50/50 font-bold text-gray-900';
 // 増えた回のタブの現れ方（左から滑り込む。tw-animate-css。動きを減らす設定の人には動かさない）
 const TAB_ADDED_CLASS =
   'animate-in fade-in slide-in-from-left-8 duration-500 motion-reduce:animate-none';
@@ -163,7 +163,7 @@ export function PaymentRoundBar({
         {/* 支払回数追加（タブの並びの末尾の点線のボタン） */}
         <button
           type="button"
-          className="ml-1 inline-flex self-center shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-blue-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
+          className="ml-1 inline-flex self-center shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-blue-300 bg-white px-3 py-1.5 text-sm font-bold text-brand-blue hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none"
           onClick={onAddRound}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />

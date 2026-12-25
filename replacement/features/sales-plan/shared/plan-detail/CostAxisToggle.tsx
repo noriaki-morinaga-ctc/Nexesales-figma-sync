@@ -47,6 +47,7 @@ export function CostAxisToggle({
         <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>原価軸</span>
       )}
       <SegmentToggle
+        kind="option"
         ariaLabel="原価軸"
         options={COST_AXIS_OPTIONS}
         value={value}

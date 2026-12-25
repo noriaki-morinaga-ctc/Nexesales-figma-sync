@@ -1,7 +1,8 @@
 import { useEffect, type RefObject } from 'react';
 
-// 開く動き（animationend）が来なかったときに、待つのをやめて次へ進むまでの時間（ms）
-const ANIMATION_FALLBACK_MS = 400;
+// 開く動き（animationend）が来なかったときに、待つのをやめて次へ進むまでの時間（ms）。
+// 開く動き（0.5 秒。globals.css の --open-motion-duration）より長くする
+const ANIMATION_FALLBACK_MS = 700;
 // 押したものの位置と一覧の高さが、何フレーム続けて変わらなければ「止まった」とみなすか
 const STABLE_FRAMES = 4;
 // 止まるのを待つ上限（ms）。ほかのカードが閉じる動きなどが続いても、ここで打ち切る

@@ -55,6 +55,7 @@ import type {
 } from '@/types/paymentDetail';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
 import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
+import { useNoPaymentRounds } from '@/features/payment/shared/payment-detail/useNoPaymentRounds';
 import { NextSlipButton } from '@/features/payment/shared/payment-detail/NextSlipButton';
 import { FromOtherDeptList } from '@/features/payment/shared/payment-detail/FromOtherDeptList';
 
@@ -418,6 +419,9 @@ export default function PaymentDetailUnlinked() {
     initialOptions: INVOICE_COUNT_OPTIONS,
   });
   const invoiceCount = rounds.round;
+  // 支払無し（当月は支払が発生しない伝票）。支払回数ごとに持つ（→ useNoPaymentRounds）
+  const { isNoPayment, statusOfRound, toggleNoPayment } =
+    useNoPaymentRounds(invoiceCount);
 
   // 表示中の支払回数が追加で作成したものか（真っさらな入力画面にする）
   const isNewInvoiceRound = rounds.isNewRound;
@@ -467,11 +471,13 @@ export default function PaymentDetailUnlinked() {
   // すべての右ペインを閉じるヘルパー関数
   // 販売計画選択（下ペイン）。本画面は商流販売店に紐づかない支払を扱うが、
   // 計画パターン②〜④も選択の対象に含める（→ 20260821_第31回 決定事項6）。
-  // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
-  // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
-  const [isNoPayment, setIsNoPayment] = useState(false);
-  // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
-  const activeStatus = isNoPayment ? '支払無し' : PAYMENT_DETAIL_STATUS;
+  // 回のステータス。追加した回は「未申請」、既存の回は伝票のステータスとし、支払無しを押した回は「支払無し」として扱う
+  const roundStatusOf = (round: string) =>
+    statusOfRound(
+      round,
+      INVOICE_COUNT_OPTIONS.includes(round) ? PAYMENT_DETAIL_STATUS : '未申請'
+    );
+  const activeStatus = roundStatusOf(invoiceCount);
   // フッターのボタンの活性（支払詳細(追加口請求書有・無)と同じくステータスで決める。UI/UX UX-072）。
   const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
@@ -513,16 +519,9 @@ export default function PaymentDetailUnlinked() {
   // 支払回数のタブに出す回ごとの要約（ステータス・請求方法・支払金額。UI/UX UX-168）。
   // 本画面は回ごとの保存内容を持たないため、表示中の回は拡売費一覧の通知、他の回は
   // 開いたときの明細（引用した明細・追加した回は空・既存の回はモック）から求める。
-  // ステータスは追加した回を「未申請」、既存の回を伝票のステータスとする。
   const roundSummaries = Object.fromEntries(
     rounds.roundBarProps.roundOptions.map((round) => {
       const isAdded = !INVOICE_COUNT_OPTIONS.includes(round);
-      const status =
-        round === invoiceCount && isNoPayment
-          ? '支払無し'
-          : isAdded
-            ? '未申請'
-            : PAYMENT_DETAIL_STATUS;
       const breakdown =
         round === invoiceCount && activeExpenseBreakdown?.round === round
           ? activeExpenseBreakdown.breakdown
@@ -533,7 +532,7 @@ export default function PaymentDetailUnlinked() {
       return [
         round,
         {
-          ...paymentRoundSummaryOf(status, [breakdown]),
+          ...paymentRoundSummaryOf(roundStatusOf(round), [breakdown]),
           hasUnarrivedInvoice: UNLINKED_UNARRIVED_ROUNDS.includes(round),
         },
       ];
@@ -658,6 +657,7 @@ export default function PaymentDetailUnlinked() {
                       （画面をリフレッシュして当該回の入力画面を表示する。→ 決定事項23）。 */}
                     <PaymentDetailPane
                       key={invoiceCount}
+                      status={activeStatus}
                       isNewRound={isNewInvoiceRound}
                       hasUnarrivedInvoice={UNLINKED_UNARRIVED_ROUNDS.includes(
                         invoiceCount
@@ -745,7 +745,7 @@ export default function PaymentDetailUnlinked() {
                   // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
                   void runAction('noPayment', () => {
                     rounds.resetInput();
-                    setIsNoPayment((prev) => !prev);
+                    toggleNoPayment();
                   });
                 }}
                 disabled={!footerActions.noPayment}
@@ -866,10 +866,10 @@ export default function PaymentDetailUnlinked() {
         log={commentLog}
       />
 
-      {/* 下ペイン：拡売費計画引用。拡売費一覧の「拡売費計画引用」ボタンから開き、
+      {/* 下ペイン：計画引用。拡売費一覧の「計画引用」ボタンから開き、
           「選択」で管理区分・管理コード等を一覧でチェックした明細へ設定する。
           プッシュ式：親画面に被さらず中身を押し上げるため、選択エリアと支払明細を
-          同時に視認できる。拡売費明細と拡売費計画引用の表示領域が半分ずつになるよう
+          同時に視認できる。拡売費明細と計画引用の表示領域が半分ずつになるよう
           自動調整する（→ 20260821_第31回 決定事項1・6）。
           一覧には、基本情報の対象年月・一次店・三次店・販売店・末端組織(第6階層)の上位の部署(第5階層)を
           キーに取得した拡売費計画を表示する（モックでは絞り込まない）。見出しの帯にも同じ項目を出す
@@ -877,7 +877,7 @@ export default function PaymentDetailUnlinked() {
       <BottomPane
         open={isPlanSelectionPaneShown}
         onClose={() => setIsPlanSelectionPaneShown(false)}
-        title="拡売費計画引用"
+        title="計画引用"
         initialHeightRatio={0.5}
         minHeight={18}
         headerContent={

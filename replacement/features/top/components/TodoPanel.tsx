@@ -197,7 +197,7 @@ export function TodoPanel({ todos, onComplete, onRevert }: TodoPanelProps) {
                           onClick={() =>
                             item.actionRouteId && navigate(item.actionRouteId)
                           }
-                          className="text-xs text-left text-blue-600 hover:text-blue-800 hover:underline break-all focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="text-xs text-left text-brand-blue hover:text-brand-blue-dark hover:underline break-all focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
                           {item.actionLabel ?? item.actionUrl} ›
                         </button>

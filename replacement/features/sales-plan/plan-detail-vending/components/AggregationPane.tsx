@@ -30,6 +30,7 @@ import {
 
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
+  GRID_BLUE_HEADER_CLASS,
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_EMPTY_TEXT,
@@ -39,7 +40,8 @@ import {
   gridHeaderStyle,
   withNegativeMark,
   handleAutoSizeOpenedGroupColumns,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
   useFitGridHeightToRows,
 } from '@/components/grid';
 import { FORM_LABEL_CLASS } from '@/styles/commonStyles';
@@ -68,10 +70,11 @@ const AGGREGATION_TABLE_MAX_HEIGHT_PX = 512;
 
 // 列状態（列幅・列の表示/非表示）の保存キー。画面・グリッドごとに一意にする。
 // 列構成を変えたら末尾のバージョンを上げる（旧状態だと新列が末尾に回るため）。
+// v5→v6・v7→v8：表の幅いっぱいに広げて保存された列の幅を使わないため（UX-283）。
 const SALES_SUMMARY_COLUMN_STATE_KEY =
-  'salesPlanAggregationVending.salesSummary.columnState.v5';
+  'salesPlanAggregationVending.salesSummary.columnState.v6';
 const DETAIL_COLUMN_STATE_KEY =
-  'salesPlanAggregationVending.detail.columnState.v7';
+  'salesPlanAggregationVending.detail.columnState.v8';
 
 // 列グループ（予算・前年）の開閉状態の保存キー。開閉状態は列状態（columnState）には
 // 含まれないため、AG Grid 公式の getColumnGroupState / setColumnGroupState で別に扱う。
@@ -1436,6 +1439,8 @@ export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
       // 値が無いセルの「-」をグレーにする（共通の既定列設定のルールを流用）
       cellClassRules: {
         'cell-empty': GRID_DEFAULT_COL_DEF.cellClassRules!['cell-empty'],
+        // 太字の行：列幅の自動調整はセルだけを測り、行の太字（getRowStyle）が入らないため、セルにも太字を付ける（値が欠けない）
+        'font-bold': (params) => !!params.data?.highlight,
       },
     }),
     []
@@ -1455,20 +1460,23 @@ export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
     );
   }, []);
 
-  // 売上サマリ数値・詳細の表の列を、表の幅いっぱいに広げる（右に空きを作らない。
-  // Figma 計画詳細(自販機) #54・UI/UX UX-258 → 02 §7「集計表の幅と高さ」）。
-  // 列をいったん内容に合わせた幅にし、その幅を下限にして余りを各列へ配る（共通フック）
-  const { onGridReady: fitSalesSummaryColumns } = useFitColumnsToGridWidth();
-  const { onGridReady: fitDetailColumns } = useFitColumnsToGridWidth();
+  // 売上サマリ数値・詳細の表の枠を列の幅まで縮めて中央に置く
+  //（Figma 計画詳細(自販機) #54・UI/UX UX-283 → 02 §7「集計表の幅と高さ」）
+  const {
+    onGridReady: centerSalesSummary,
+    frameStyle: salesSummaryFrameStyle,
+  } = useCenterGridToColumns({ containerRef: summaryHeight.containerRef });
+  const { onGridReady: centerDetail, frameStyle: detailFrameStyle } =
+    useCenterGridToColumns({ containerRef: detail2Height.containerRef });
 
   // 列状態（列幅・列の表示/非表示）の保存／復元（共通フック）。
   // 行タイトル列（項目）は幅を決めてあるため自動調整から外す（suppressAutoSize）。
   const handleSalesSummaryGridReady = useCallback(
     (event: GridReadyEvent) => {
       applyRowTitleDefaultWidth(event);
-      fitSalesSummaryColumns(event);
+      centerSalesSummary(event);
     },
-    [applyRowTitleDefaultWidth, fitSalesSummaryColumns]
+    [applyRowTitleDefaultWidth, centerSalesSummary]
   );
   const salesSummaryColumnStateProps = useGridColumnState(
     SALES_SUMMARY_COLUMN_STATE_KEY,
@@ -1486,13 +1494,13 @@ export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
     []
   );
 
-  // 列状態の復元に続けて、列グループの開閉状態も復元し、列を表の幅いっぱいに広げる。
+  // 列状態の復元に続けて、列グループの開閉状態も復元し、表の枠を列の幅に合わせる。
   const handleDetailGridReady = useCallback(
     (event: GridReadyEvent) => {
       handleRestoreDetailGroupState(event);
-      fitDetailColumns(event);
+      centerDetail(event);
     },
-    [handleRestoreDetailGroupState, fitDetailColumns]
+    [handleRestoreDetailGroupState, centerDetail]
   );
   const detailColumnStateProps = useGridColumnState(DETAIL_COLUMN_STATE_KEY, {
     onGridReady: handleDetailGridReady,
@@ -1745,10 +1753,15 @@ export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
             }
           `}</style>
           <div
-            className="sales-summary-grid w-full"
-            {...summaryHeight.containerProps}
+            ref={summaryHeight.containerRef}
+            className={`sales-summary-grid ${CENTERED_GRID_FRAME_CLASS}`}
+            style={{
+              ...summaryHeight.containerStyle,
+              ...salesSummaryFrameStyle,
+            }}
           >
             <AgGridReact
+              className={GRID_BLUE_HEADER_CLASS}
               {...GRID_BASE_PROPS}
               {...salesSummaryColumnStateProps}
               {...summaryHeight.gridProps}
@@ -1810,8 +1823,13 @@ export function AggregationPane({ targetYearMonth }: AggregationPaneProps) {
           ヘッダー＝タイトル行を固定する。 */}
       {detailMode === 'detail2' && (
         <div className="mb-4">
-          <div className="w-full" {...detail2Height.containerProps}>
+          <div
+            ref={detail2Height.containerRef}
+            className={CENTERED_GRID_FRAME_CLASS}
+            style={{ ...detail2Height.containerStyle, ...detailFrameStyle }}
+          >
             <AgGridReact
+              className={GRID_BLUE_HEADER_CLASS}
               ref={detailGridRef}
               {...GRID_BASE_PROPS}
               {...detailColumnStateProps}

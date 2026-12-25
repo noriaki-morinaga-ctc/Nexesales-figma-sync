@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
   Collapsible,
@@ -49,7 +49,7 @@ interface CollapsibleCardProps {
 // シェブロン（開閉状態で回転）。Radix の data-state を使うため制御／非制御どちらでも動作する。
 // 色は紺系（brand-navy-700、ホバーで brand-navy-900。UI/UX UX-031 → 01「画面の配色」）
 const Chevron = () => (
-  <ChevronDown className="h-5 w-5 text-brand-navy-700 transition-transform duration-300 ease-out group-hover:text-brand-navy-900 group-data-[state=open]:rotate-180" />
+  <ChevronDown className="h-5 w-5 text-brand-navy-700 transition-transform duration-500 ease-in-out motion-reduce:transition-none group-hover:text-brand-navy-900 group-data-[state=open]:rotate-180" />
 );
 
 // 折り畳んでいる間だけ出す要約。開閉トリガー（group）の data-state で出し分ける。
@@ -66,7 +66,7 @@ const CollapsedSummary = ({ summary }: { summary?: string }) =>
 // 余り高さいっぱいに広げるカード（fillParent）を開くときの動き。開くと同時にカードが余り高さまで伸びる
 //（data-[state=open]:flex-1）ため、本文の高さの動き（globals.css の .collapsible-card-content）が効かず一瞬で開く。
 // そこで、閉じていたときの高さ（見出しの行と枠）から開いた後の高さまで、カードの最小・最大の高さを
-// 本文の開く動きと同じ 0.5 秒・ease-in-out で動かす（右ペインと同じ。globals.css の --open-motion-duration ほか。UX-250）（Web Animations API。JS で測った値のため inline の指定。
+// 本文の開く動きと同じ 0.5 秒・ease-in-out で動かす（globals.css の --open-motion-duration ほか。UX-250）（Web Animations API。JS で測った値のため inline の指定。
 // 閉じる動きは本文の高さの動きで出る）。開閉の印（data-state）が変わった直後、描く前に測って動かす
 //（onOpenChange は非制御のとき描き直した後に呼ばれ、開く前の高さを測れないため）。
 // Figma 計画一覧 #42・UI/UX UX-228（→ 02 §10.3 CollapsibleCard）
@@ -132,10 +132,24 @@ export function CollapsibleCard({
   // 余り高さいっぱいに広げるカードを開くときの動きに使う、カードの目印（ui/collapsible は ref を受け取らないため data 属性で探す）
   const cardId = useId();
   useFillCardOpenMotion(cardId, fillParent);
+  // 閉じて始まり、まだ一度も開いていないか。最初の表示では Radix が動きを止めるため、閉じる動きの最後の状態
+  //（高さ 0・非表示）にならず中身が見えてしまう。その間だけ CSS で隠す（globals.css の data-initially-closed。UX-181）
+  // 印は、開く動きに要る本文の高さを Radix が測った後（子の layout effect の後）、描く前に付ける
+  const [startsClosed] = useState(() => !(open ?? defaultOpen));
+  const [isInitiallyClosed, setIsInitiallyClosed] = useState(false);
+  useLayoutEffect(() => {
+    if (startsClosed) setIsInitiallyClosed(true);
+  }, [startsClosed]);
+  // 制御モードで親が開いたとき（開いた後は、閉じる動きに要る高さを Radix が測れるよう印を外す）
+  if (isInitiallyClosed && open) setIsInitiallyClosed(false);
+  const handleOpenChange = (next: boolean) => {
+    if (next) setIsInitiallyClosed(false);
+    onOpenChange?.(next);
+  };
   return (
     <Collapsible
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       data-collapsible-card={cardId}
       defaultOpen={open === undefined ? defaultOpen : undefined}
       className={cn(
@@ -229,6 +243,7 @@ export function CollapsibleCard({
           その間アニメーションが止まり、開く動きがぎこちなくなるため（UX-141）。閉じた中身は CSS で高さ 0・非表示にする */}
       <CollapsibleContent
         forceMount
+        data-initially-closed={isInitiallyClosed ? '' : undefined}
         className={cn(
           'collapsible-card-content',
           // 余りの高さに広げるのは開いている間だけ。閉じている間も flex-1 だと、本文の高さの動き（高さ 0）が効かず

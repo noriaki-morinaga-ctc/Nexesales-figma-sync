@@ -27,6 +27,7 @@ import {
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { toOrgComboOptions } from '@/components/ui/use-org-cascade-search';
 import {
+  GRID_ACTION_COLUMN,
   useGridColumnState,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
@@ -509,7 +510,7 @@ const PaymentNoRenderer = (
       type="button"
       variant="link"
       size="sm"
-      className="h-auto p-0 text-blue-700"
+      className="h-auto p-0 text-brand-blue"
       onClick={() => context.onOpenPaymentDetail(data)}
       aria-label={`支払No ${data.paymentNo} の支払詳細を開く`}
     >
@@ -931,6 +932,7 @@ export default function LocationContractAmortizationList() {
         headerName: '支払No',
         field: 'paymentNo',
         cellClass: 'cell-left',
+        ...GRID_ACTION_COLUMN,
         cellRenderer: PaymentNoRenderer,
       },
       {
@@ -1238,6 +1240,7 @@ export default function LocationContractAmortizationList() {
       {
         headerName: '解約',
         colId: 'cancel',
+        ...GRID_ACTION_COLUMN,
         cellRenderer: CancellationButtonRenderer,
         // 常に右端に固定し、他列より後ろへ移動できないようにする
         pinned: 'right',
@@ -1742,7 +1745,7 @@ export default function LocationContractAmortizationList() {
                   <TabsTrigger
                     key={tab.value}
                     value={tab.value}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 text-gray-600 transition-colors rounded"
+                    className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-100 border-b-2 border-transparent data-[state=active]:bg-transparent data-[state=active]:text-brand-blue data-[state=active]:border-b-brand-blue text-gray-600 transition-colors rounded"
                   >
                     <Icon className="w-4 h-4" />
                     <span className="font-medium">{tab.label}</span>

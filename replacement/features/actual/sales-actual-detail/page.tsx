@@ -15,7 +15,8 @@ import {
   GRID_DEFAULT_COL_DEF,
   formatEmptyAsDash,
   useGridColumnState,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
   GRID_NO_FILTER_COLUMN_TYPES,
   useChangedCells,
   withComparableCellValues,
@@ -55,6 +56,7 @@ import { BasicInfoCollapsedSummary } from '@/components/shared/common/BasicInfoC
 import { FormulaGuideToggle } from '@/components/shared/common/FormulaGuideToggle';
 import { ScreenTitle } from '@/components/ui/screen-title';
 import { useBackToList } from '@/components/ui/use-list-search';
+import { createSalesActualInitialRows } from '@/mocks/actual/sales-actual-detail';
 
 // 基本情報の対象年月の初期値（旧表示「対象年度=2026年／対象月=7月」に対応）。
 // 計画詳細(自販機)の基本情報と同じ値・同じ形式（YYYY/MM）にする。
@@ -407,14 +409,14 @@ export default function SalesActualDetail() {
   // 列状態（列幅・並び順・ソート・固定・表示）の localStorage 永続化（共通フック）。
   // 保存済み状態が無い初回のみ内容フィット（autoSizeStrategy）する。
   // 数式ガイドの refreshCells 用に onGridReady で API を保持する。
-  // 表の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma 支払詳細(追加口請求書有) #17 → 02 §7）
-  const summaryFit = useFitColumnsToGridWidth();
+  // 表の枠を列の幅まで縮めて中央に置く（UI/UX UX-283。Figma 支払詳細(追加口請求書有) #17 → 02 §7）
+  const summaryFrame = useCenterGridToColumns();
   const gridColumnStateProps = useGridColumnState(
-    'actualResultsRegistration.salesPlan.columnState.v1',
+    'actualResultsRegistration.salesPlan.columnState.v2',
     {
       onGridReady: (params: any) => {
         gridApiRef.current = params.api;
-        summaryFit.onGridReady(params);
+        summaryFrame.onGridReady(params);
       },
     }
   );
@@ -660,105 +662,10 @@ export default function SalesActualDetail() {
     setSalesPlanData(newData);
   };
 
-  // 販売計画データ
-  const [salesPlanData, setSalesPlanData] = useState([
-    {
-      category: '商流販売店計',
-      col20: '200,000,000',
-      col21: '100.0%',
-      col22: '120.0%',
-      col23: '100,000',
-      col24: '25.0',
-      col25: '2,500,000',
-      col26: '',
-      col27: '',
-      col28: '2,000',
-    },
-    {
-      category: '実販',
-      col20: '198,000,000',
-      col21: '',
-      col22: '',
-      col23: '99,000',
-      col24: '25.0',
-      col25: '2,475,000',
-      col26: '',
-      col27: '',
-      col28: '2,000',
-    },
-    {
-      category: '専用機',
-      col20: '195,377,140',
-      col21: '90.0%',
-      col22: '120.0%',
-      col23: '98,051',
-      col24: '25.0',
-      col25: '2,451,378',
-      col26: '817',
-      col27: '3,000',
-      col28: '1,993',
-    },
-    {
-      category: '提携機',
-      col20: '2,400,000',
-      col21: '110.0%',
-      col22: '130.0%',
-      col23: '800',
-      col24: '25.0',
-      col25: '20,000',
-      col26: '7',
-      col27: '3,000',
-      col28: '3,000',
-    },
-    {
-      category: 'その他（手売り）',
-      col20: '50,000',
-      col21: '105.0%',
-      col22: '120.0%',
-      col23: '20',
-      col24: '25.0',
-      col25: '500',
-      col26: '',
-      col27: '',
-      col28: '2,500',
-    },
-    {
-      category: '出荷実販差',
-      col20: '6,300,000',
-      col21: '',
-      col22: '',
-      col23: '3,000',
-      col24: '25.0',
-      col25: '75,000',
-      col26: '',
-      col27: '',
-      col28: '2,100',
-    },
-    {
-      category: '前月出荷実販差',
-      col20: '4,200,000',
-      col21: '',
-      col22: '',
-      col23: '2,000',
-      col24: '25.0',
-      col25: '50,000',
-      col26: '',
-      col27: '',
-      col28: '',
-    },
-    {
-      category: 'アライアンス品',
-      col20: '172,860',
-      col21: '',
-      col22: '',
-      col23: '129',
-      col24: '24.2',
-      col25: '3,122',
-      col26: '20',
-      col27: '156',
-      col28: '1,340',
-    },
-  ]);
+  // 販売実績データ（初期値はモック → src/mocks/actual/sales-actual-detail.ts）
+  const [salesPlanData, setSalesPlanData] = useState(
+    createSalesActualInitialRows
+  );
 
   // 単位行（グリッド最上部に固定表示する pinnedTopRowData）のデータ
   const unitRowData = useMemo(
@@ -774,6 +681,7 @@ export default function SalesActualDetail() {
         col26: '本',
         col27: '台/コラム',
         col28: '円',
+        col29: '',
       },
     ],
     []
@@ -1347,6 +1255,20 @@ export default function SalesActualDetail() {
           },
         ],
       },
+      {
+        // アップロード日時：提携機・アライアンス品の実績をアップロードで更新した日時。
+        // 画面では入力しない（アップロードの処理でトランにセットする）。ほかの行は「-」。
+        // 売上高の項目ではないため「社外売上高」グループの外に置き、見出しは2段分をまたぐ。
+        headerName: 'アップロード日時',
+        field: 'col29',
+        // 日時は左寄せ（→ 02 §7「横寄せはセルの内容で決める」）
+        cellClass: 'cell-left',
+        // 秒まで出す日時の幅（アップロード履歴の登録日時と同じ）
+        minWidth: 128,
+        editable: false,
+        // 背景は共通処理に任せる（入力できないセルはグレー、商流販売店計の行は合計の色）
+        cellStyle: getCellStyle,
+      },
     ],
     // 列定義は再描画トリガとなる state のみ依存に含める（関数参照は意図的に除外）。
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 列の定義は再描画のきっかけの state だけで作り直す（関数の参照の変化では作り直さない → 02 §7.1）
@@ -1534,8 +1456,11 @@ export default function SalesActualDetail() {
             }
           >
             <div className={GRID_CARD_BODY_CLASS}>
-              {/* 列は表の幅いっぱいに広げる（useFitColumnsToGridWidth。UI/UX UX-188） */}
-              <div className="sales-plan-grid w-full overflow-x-auto">
+              {/* 枠を列の幅まで縮めて中央に置く（useCenterGridToColumns。UI/UX UX-283） */}
+              <div
+                className={`sales-plan-grid overflow-x-auto ${CENTERED_GRID_FRAME_CLASS}`}
+                {...summaryFrame.frameProps}
+              >
                 <style>{`
                     /* ヘッダー・データ行は共通テーマ(GRID_THEME / themeBalham)本来の
                        表示（背景・文字色・行/列罫線・縞模様・選択色）を

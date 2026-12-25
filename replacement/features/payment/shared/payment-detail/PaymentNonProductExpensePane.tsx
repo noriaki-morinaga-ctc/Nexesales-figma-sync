@@ -207,11 +207,11 @@ interface PaymentNonProductExpensePaneProps {
   variant?: ExpensePaneVariant;
   // 表示する拡売費明細（支払回数ごとのデータセット）。未指定時は既定データを生成する。
   initialRows?: ExpenseRow[];
-  // 拡売費計画引用ボタン押下（拡売費計画引用の下ペインを表示）。
+  // 計画引用ボタン押下（計画引用の下ペインを表示）。
   // group は押下元がどちらの一覧か（未承認NET／その他）を示す。
   // ※「選択」の設定先は当一覧のチェックボックス列で選ぶ（下ペインへは渡さない）。
   onOpenPlanSelection?: (group?: 'net' | 'other') => void;
-  // 拡売費計画引用の下ペインが開いているか。開いている間だけチェックボックス列（計画選択）を
+  // 計画引用の下ペインが開いているか。開いている間だけチェックボックス列（計画選択）を
   // 活性にし、列全体を薄い青で強調する。閉じたらチェックを外す
   //（Figma 支払詳細(追加口請求書有) #93・UI/UX UX-158 → 02 §10.4）。
   isPlanSelectionActive?: boolean;
@@ -238,7 +238,7 @@ interface PaymentNonProductExpensePaneProps {
   // 合計表（拡売費計）の変更通知。支払詳細(追加口請求書有／追加口請求書無)が通知する
   //（親が支払情報カードの合計表へ渡す）。
   onBreakdownChange?: (breakdown: AmountBreakdown) => void;
-  // コピー・明細追加した行に左端の帯（拡売費コピー＝緑／新規追加＝オレンジ）と凡例を付けるか。
+  // コピー・明細追加した行に左端の帯（コピー＝緑／新規＝オレンジ）と凡例を付けるか。
   // 既定は付けない（従来どおり）。支払詳細(追加口請求書有)・(追加口請求書無)で指定する
   //（→ 販売計画側の表現を踏襲。02 §10.1 コピー由来カラーバー）。
   showCopySourceBand?: boolean;
@@ -247,7 +247,7 @@ interface PaymentNonProductExpensePaneProps {
 // チェックボックス列（計画選択）の幅（px）。見出しの「全選択」「全解除」のボタンが収まる最小限（UX-159）。
 const PLAN_TARGET_COLUMN_WIDTH = 72;
 
-// 拡売費計画引用の下ペインが開いている間のチェックボックス列（計画選択）の色。
+// 計画引用の下ペインが開いている間のチェックボックス列（計画選択）の色。
 // 引用ペインで「拡売費明細へ反映する項目」に付ける薄い青と同じ（UX-157・UX-158）。
 const PLAN_TARGET_ACTIVE_STYLE = { backgroundColor: GRID_COLORS.appliedBg };
 // 閉じたとき：前に当てた背景色を消す（空文字で inline の指定を外す）。
@@ -415,7 +415,7 @@ export const PaymentNonProductExpensePane = forwardRef<
             values,
             nextDetailLineNo(next, 'other')
           );
-          // 明細追加した行は左端の帯（新規追加）で示す（帯を付ける画面のみ）。
+          // 明細追加した行は左端の帯（新規）で示す（帯を付ける画面のみ）。
           // 一覧の最下行に表示する（最大 No.＋1 のため。並びは sortRowsForDisplay → 02 §8・UX-112）。
           const newRow = markCopySource(
             { ...baseRow, _addedSeq: nextAddedRowSeq() },
@@ -2011,7 +2011,7 @@ export const PaymentNonProductExpensePane = forwardRef<
         // 明細行の複製は No. を採番し直す（同じ一覧の明細行の最大 No.＋1）。
         // No. をそのまま複製すると、分割の枝番の採番や販売計画選択の対象行の
         // 突き合わせが同じ No. の行を取り違えるため。
-        // コピーした行は左端の帯（拡売費コピー）で示す（帯を付ける画面のみ）。
+        // コピーした行は左端の帯（コピー）で示す（帯を付ける画面のみ）。
         // データ元は、画面の操作で作った明細であることを表すため「手入力」に変える
         // （請求EDI・AIC入力の明細をコピーしても、コピー先は請求と1対1で対応しないため）。
         const copy = markCopySource<ExpenseRow>(
@@ -2040,7 +2040,7 @@ export const PaymentNonProductExpensePane = forwardRef<
       if (idx < 0) return prev;
       const parentKey = parentLineNoOfRow(data);
       if (!parentKey) return prev;
-      // 枝番行のコピーも左端の帯（拡売費コピー）で示す（帯を付ける画面のみ）。
+      // 枝番行のコピーも左端の帯（コピー）で示す（帯を付ける画面のみ）。
       const copy = markCopySource<ExpenseRow>(
         {
           ...data,
@@ -2123,7 +2123,7 @@ export const PaymentNonProductExpensePane = forwardRef<
     setExpandedBranches((prev) => new Set([...prev, branchParentKeyOf(data)]));
   };
 
-  // 拡売費計画引用の下ペインが開いているか（ヘッダーは context を作り直さないため ref で読む）。
+  // 計画引用の下ペインが開いているか（ヘッダーは context を作り直さないため ref で読む）。
   const planSelectionActiveRef = useRef(isPlanSelectionActive);
   // 下ペインの開閉に合わせてチェックできる行を切り替える（公式 rowSelection.isRowSelectable）。
   // 合計行・グループ合計行は明細ではないため、開いている間もチェックできない。
@@ -2151,7 +2151,7 @@ export const PaymentNonProductExpensePane = forwardRef<
   // 表示中（未承認NET／その他の絞り込み後）の明細行のみを対象にする。
   const displayedPlanTargetNodes = (): IRowNode[] => {
     const api = gridApiRef.current;
-    // 拡売費計画引用の下ペインが閉じている間は対象なし（ヘッダーのアイコンも非活性）。
+    // 計画引用の下ペインが閉じている間は対象なし（ヘッダーのアイコンも非活性）。
     if (!api || !planSelectionActiveRef.current) return [];
     const nodes: IRowNode[] = [];
     for (let i = 0; i < api.getDisplayedRowCount(); i += 1) {
@@ -2282,9 +2282,9 @@ export const PaymentNonProductExpensePane = forwardRef<
         )
       }
       headerActions={
-        /* カード全体への操作（拡売費計画引用）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
+        /* カード全体への操作（計画引用）はタイトル行の右。明細追加は表のすぐ上の行の右（→ 02 §6・UX-135）。
            ※「添付資料登録」は支払明細情報のヘッダへ移動。
-           拡売費計画引用（拡売費計画引用の下ペインを表示）は、
+           計画引用（計画引用の下ペインを表示）は、
            未承認NET／その他のどちらの一覧でも活性とし、表示中の一覧を渡して開く。
            明細を選ばずにグリッド外のボタンから開始できるようにする。
            設定先は利用者がチェックボックス列で選ぶ（未承認NET一覧でも自動では
@@ -2292,10 +2292,10 @@ export const PaymentNonProductExpensePane = forwardRef<
         <button
           onClick={() => onOpenPlanSelection?.(activeExpenseGroup)}
           className="btn-toolbar-outline"
-          aria-label="拡売費計画引用"
+          aria-label="計画引用"
         >
           <Copy className="h-4 w-4" />
-          拡売費計画引用
+          計画引用
         </button>
       }
     >
@@ -2378,7 +2378,7 @@ export const PaymentNonProductExpensePane = forwardRef<
             </div>
           )}
           {/* 表のすぐ上・右寄せ：表全体の凡例 ｜ 明細追加（→ 02 §6「カードの見出しの行の左右」・UX-135）。
-              表全体の凡例（拡売費計画引用で入れた項目）は常に出す（EXPENSE_GRID_LEGEND。UX-211）。
+              表全体の凡例（計画引用で入れた項目）は常に出す（EXPENSE_GRID_LEGEND。UX-211）。
               No. 列に付く印の凡例は No. 列の見出しのツールチップで出す（expenseLegendItems。UX-190）。
               明細追加：その他選択時のみ活性、未承認NET選択時は非活性。
               未承認NETへの明細追加は行わず、追加口明細の「追加口NET」「支払NET」の
@@ -2453,7 +2453,7 @@ export const PaymentNonProductExpensePane = forwardRef<
             onCellMouseOut={handleCellMouseOut}
             // 折りたたみ機能列の左に選択チェックボックス列を置く。
             // 販売計画選択（下ペイン）の「選択」で項目を設定する対象を、この列で選ぶ。
-            // 拡売費計画引用の下ペインが開いている間だけチェックできる（閉じている間は灰色）。
+            // 計画引用の下ペインが開いている間だけチェックできる（閉じている間は灰色）。
             rowSelection={planTargetRowSelection}
             // チェックの増減に合わせてヘッダーの「計画選択」アイコンの操作内容
             //（全てチェック／全て解除）を描き替える。
@@ -2467,7 +2467,7 @@ export const PaymentNonProductExpensePane = forwardRef<
               suppressHeaderMenuButton: true,
               // ヘッダーは「計画選択」アイコン（押下で全チェック／全解除）に差し替える。
               headerComponent: PlanTargetSelectAllHeader,
-              // 拡売費計画引用の下ペインが開いている間は、チェックが要ることに気付けるよう
+              // 計画引用の下ペインが開いている間は、チェックが要ることに気付けるよう
               // 列全体（見出しを含む）を引用ペインの反映項目と同じ薄い青にする（UX-158）。
               // セルは開閉のたびに描き直すため、関数で今の開閉を読む（閉じたら色を消す）。
               cellStyle: () =>

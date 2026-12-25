@@ -302,7 +302,7 @@ export function EditableCombobox({
                     }`}
                   >
                     <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
-                      {selected && <Check className="h-4 w-4 text-blue-600" strokeWidth={3} />}
+                      {selected && <Check className="h-4 w-4 text-brand-blue" strokeWidth={3} />}
                     </span>
                     {/* 名称は折り返さず「…」で省略し、マウスを乗せると全文を出す（UX-124） */}
                     <span

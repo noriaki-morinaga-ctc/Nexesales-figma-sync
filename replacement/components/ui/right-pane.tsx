@@ -239,7 +239,7 @@ export function RightPane({
               <div className="flex h-full w-full items-center">
                 <button
                   type="button"
-                  className="pointer-events-auto flex h-16 w-7 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-600 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  className="pointer-events-auto flex h-16 w-7 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-brand-blue focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   onClick={() => setIsCollapsed(false)}
                   aria-label="ペインを展開"
                   title={title}
@@ -260,7 +260,7 @@ export function RightPane({
                 title="ドラッグで幅変更 / クリックで折り畳み・展開"
               >
                 {/* 1つの図形：円の中に左右矢印。ドラッグ＝幅調整／クリック＝折り畳み・展開 */}
-                <span className="absolute left-0 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 shadow-sm transition-colors group-hover:border-blue-400 group-hover:bg-blue-50 group-hover:text-blue-600">
+                <span className="absolute left-0 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 shadow-sm transition-colors group-hover:border-blue-400 group-hover:bg-blue-50 group-hover:text-brand-blue">
                   <MoveHorizontal className="h-4 w-4" />
                 </span>
               </div>

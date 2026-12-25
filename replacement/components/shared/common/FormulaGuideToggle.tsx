@@ -40,6 +40,7 @@ export function FormulaGuideToggle({
           数式ガイド
         </span>
         <SegmentToggle
+          kind="option"
           ariaLabel="数式ガイド"
           options={[
             { value: 'on', label: 'ON' },

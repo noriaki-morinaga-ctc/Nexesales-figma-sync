@@ -54,6 +54,8 @@ export interface PaymentDetailPaneHandle {
 }
 
 interface PaymentDetailPaneProps {
+  // 表示している支払回のステータス（支払無しを押した回は「支払無し」。UI/UX UX-279）
+  status: string;
   // ヘッダの「根拠資料」ボタン押下時のハンドラ（拡売費ヘッダから移動）
   onStoreEvidence?: () => void;
   // 表示している支払回に未着の請求書があるか（支払データの未着請求書区分）。
@@ -167,6 +169,7 @@ export const PaymentDetailPane = forwardRef<
   PaymentDetailPaneProps
 >(function PaymentDetailPane(
   {
+    status,
     onStoreEvidence,
     initialValues,
     breakdownItems,
@@ -307,10 +310,7 @@ export const PaymentDetailPane = forwardRef<
                 label: 'ステータス',
                 // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
                 value: (
-                  <StatusLabel
-                    status={initial.status}
-                    config={PAYMENT_STATUS_ICONS}
-                  />
+                  <StatusLabel status={status} config={PAYMENT_STATUS_ICONS} />
                 ),
               },
               {

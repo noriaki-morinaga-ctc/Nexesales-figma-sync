@@ -19,6 +19,7 @@ import type {
 import { SquarePen, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
+  GRID_ACTION_COLUMN,
   GRID_DATE_TEXT_FILTER,
   GRID_EMPTY_TEXT,
   GRID_MONTH_TEXT_FILTER,
@@ -81,7 +82,7 @@ const PlanUnitCodeCellRenderer = (props: ListCellParams) => {
     <div className="flex h-full items-center gap-1 overflow-hidden">
       <button
         type="button"
-        className="cursor-pointer text-blue-600 hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        className="cursor-pointer text-brand-blue hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
         onClick={() => context.onOpenPlanUnit(data.planUnitCode)}
       >
         {data.planUnitCode}
@@ -281,6 +282,7 @@ const LIST_COLUMNS: (ColDef<ListRow> | ColGroupDef<ListRow>)[] = [
   {
     headerName: '操作',
     colId: 'actions',
+    ...GRID_ACTION_COLUMN,
     cellRenderer: RetailerActionsCellRenderer,
     sortable: false,
     filter: false,

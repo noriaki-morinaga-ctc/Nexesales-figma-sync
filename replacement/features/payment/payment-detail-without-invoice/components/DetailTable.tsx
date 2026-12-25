@@ -124,12 +124,17 @@ export interface DetailTableHandle {
 interface DetailTableProps {
   // 表示する追加口明細（支払回数ごとのデータセット）。未指定時は既定データを生成する。
   initialRows?: EntryRow[];
+  // 支払対象が拡売費だけの支払回か。true ならカードを閉じて開く（→ utils/payment/payment-detail/expenseOnlyRound。UX-181）。
+  isExpenseOnly?: boolean;
   // 合計表（追加口計）の通知。親が支払情報カードの合計表へ渡す。
   onBreakdownChange?: (breakdown: AmountBreakdown) => void;
 }
 
 export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
-  function DetailTable({ initialRows, onBreakdownChange }, ref) {
+  function DetailTable(
+    { initialRows, isExpenseOnly = false, onBreakdownChange },
+    ref
+  ) {
     // AG Grid API（ハイライト再描画用）。
     const gridApiRef = useRef<GridApi | null>(null);
 
@@ -164,9 +169,9 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       }
     );
 
-    // カードの開閉状態。追加口の明細が無い（支払対象が拡売費だけの）支払回は閉じて開く
+    // カードの開閉状態。支払対象が拡売費だけの支払回に限り閉じて開く
     // （支払詳細(追加口請求書有)の追加口カードと同じ。Figma 支払詳細(追加口請求書有) #3・UI/UX UX-181）。
-    const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
+    const [isCardOpen, setIsCardOpen] = useState(!isExpenseOnly);
     // 表の高さ：行の数に合わせ、上限はカード全体が画面に収まる高さ。画面の途中の表のため、
     // 下端のつまみで高さを変えられる（→ grid/useDetailGridHeight。UI/UX分科会 第4回 決定20・22）
     const gridHeight = useDetailGridHeight({

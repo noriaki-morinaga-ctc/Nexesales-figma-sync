@@ -609,7 +609,7 @@ export default function UnamortizedProjectBillingList() {
                   <Button
                     variant="outline"
                     disabled={debitSelectedIndex === null}
-                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
+                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-brand-blue text-brand-blue hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
                     onClick={() => handleUpdateDetail('debit')}
                   >
                     明細更新
@@ -620,7 +620,7 @@ export default function UnamortizedProjectBillingList() {
                   <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
                       variant="outline"
-                      className="border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg"
+                      className="border-brand-blue text-brand-blue hover:bg-blue-50 rounded-lg"
                       onClick={() => handleAddDetail('debit')}
                     >
                       明細追加
@@ -679,7 +679,7 @@ export default function UnamortizedProjectBillingList() {
                   <Button
                     variant="outline"
                     disabled={creditSelectedIndex === null}
-                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-blue-600 text-blue-600 hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
+                    className={`${CARD_HEADER_BUTTON_HEIGHT_CLASS} border-brand-blue text-brand-blue hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-700 rounded-lg`}
                     onClick={() => handleUpdateDetail('credit')}
                   >
                     明細更新
@@ -690,7 +690,7 @@ export default function UnamortizedProjectBillingList() {
                   <div className="mb-2 flex items-center justify-end gap-2">
                     <Button
                       variant="outline"
-                      className="border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg"
+                      className="border-brand-blue text-brand-blue hover:bg-blue-50 rounded-lg"
                       onClick={() => handleAddDetail('credit')}
                     >
                       明細追加
@@ -777,7 +777,7 @@ export default function UnamortizedProjectBillingList() {
             {/* 一時保存（使用可）→ 最初に押した側の表へ保存 */}
             <Button
               variant="outline"
-              className="border-blue-600 text-blue-600 hover:bg-blue-50 rounded-lg"
+              className="border-brand-blue text-brand-blue hover:bg-blue-50 rounded-lg"
               onClick={handleDetailTempSave}
             >
               <Save className="h-4 w-4 mr-2" />

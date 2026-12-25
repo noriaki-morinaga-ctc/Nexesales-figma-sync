@@ -725,10 +725,32 @@ function hasEditableColumn(api: GridApi): boolean {
   return api.getAllDisplayedColumns().some((c) => !!c.getColDef().editable);
 }
 
-// 見出しの配色で、入力できる列を見分けられるようにする（UI/UX UX-050 → 02 §7「ヘッダーの配色」）。
-// 編集できる列があるグリッドでは、編集できない列と、配下に編集できる列が無い列グループの見出しを
-// グレーにする。編集できる列と、それを含む親の列グループの見出しは共通テーマの薄い青＋紺のまま。
-// 参照専用のグリッド（編集できる列が無い）は全列を共通テーマの色のままにする。
+// 押すと動く列（リンク・ボタンの列）の印。入力の無い一覧で、見出しを薄い青にする列の定義に
+// ...GRID_ACTION_COLUMN と書く（公式の colDef.context。→ gridHeaderStyle・02 §7「ヘッダーの配色」・UX-287）。
+// 行を開く列（agGroupCellRenderer）とチェックボックスの列は自動で見分けるため、書かない
+export const GRID_ACTION_COLUMN = {
+  context: { isActionColumn: true },
+} as const satisfies Pick<ColDef, 'context'>;
+
+// 集計表の印。<AgGridReact className={GRID_BLUE_HEADER_CLASS}> と書くと、見出しを全列とも薄い青のままにする
+// （→ styles/grid.css）。支払情報サマリなどの grid-summary-table の表は同じ色になるため書かない
+export const GRID_BLUE_HEADER_CLASS = 'grid-blue-header';
+
+// 押すと動く列か（印のある列・行を開く列・チェックボックスの列）
+const isActionColumn = (column: Column): boolean => {
+  const colDef = column.getColDef();
+  return (
+    colDef.context?.isActionColumn === true ||
+    colDef.cellRenderer === 'agGroupCellRenderer' ||
+    column.getColId().startsWith('ag-Grid-SelectionColumn')
+  );
+};
+
+// 見出しの配色で、入力できる列・押すと動く列を見分けられるようにする（UI/UX UX-050・UX-287 → 02 §7「ヘッダーの配色」）。
+//  ・編集できる列があるグリッド：編集できる列の見出しは共通テーマの薄い青＋紺、ほかの列はグレー
+//  ・編集できる列が無いグリッド（一覧など）：押すと動く列の見出しは薄い青＋紺、ほかの列はグレー
+//  ・列グループの見出し：配下に薄い青の列が1つでもあれば薄い青
+// 集計表（grid-summary-table・GRID_BLUE_HEADER_CLASS）は全列を薄い青のままにする（styles/grid.css で打ち消す）。
 // 編集できる＝colDef.editable が true か関数（行によって編集できる列も含む）。
 // 公式の headerStyle に使う。列は GRID_DEFAULT_COL_DEF、列グループはグローバルの defaultColGroupDef
 //（gridSetup.ts）で全グリッドに付く。列や列グループで headerStyle を書くときは
@@ -737,13 +759,15 @@ export function gridHeaderStyle(
   params: HeaderClassParams
 ): HeaderStyle | undefined {
   if (params.floatingFilter) return undefined;
-  if (!hasEditableColumn(params.api)) return undefined;
   const leafColumns = params.columnGroup
     ? params.columnGroup.getLeafColumns()
     : params.column
       ? [params.column]
       : [];
-  if (leafColumns.some((c) => !!c.getColDef().editable)) return undefined;
+  const isBlueColumn = hasEditableColumn(params.api)
+    ? (column: Column) => !!column.getColDef().editable
+    : isActionColumn;
+  if (leafColumns.some(isBlueColumn)) return undefined;
   return {
     backgroundColor: GRID_COLORS.headerReadonlyBackground,
     color: GRID_COLORS.headerReadonlyText,

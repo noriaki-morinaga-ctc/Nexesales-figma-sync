@@ -236,7 +236,7 @@ const ErrorFieldRenderer = (
             {jumpable ? (
               <button
                 type="button"
-                className="cursor-pointer text-blue-700 hover:underline"
+                className="cursor-pointer text-brand-blue hover:underline"
                 onClick={() =>
                   context.jumpToCell({
                     rowIndex: node.rowIndex as number,

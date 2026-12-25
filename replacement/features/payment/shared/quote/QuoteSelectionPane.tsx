@@ -24,6 +24,7 @@ import { EXPAND_COLLAPSE_COLUMN_WIDTH } from '@/components/shared/common/expandC
 import { ExpandCollapseButton } from '@/components/shared/common/ExpandCollapseButton';
 import { BUTTON_BASE, BUTTON_STYLES } from '@/styles/commonStyles';
 import {
+  GRID_ACTION_COLUMN,
   GRID_COLORS,
   totalCellStyle,
   GRID_DEFAULT_COL_DEF,
@@ -1242,7 +1243,7 @@ const detailNoValueGetter = (params: QuoteCellParams) => {
 // ── セル・ヘッダーの部品 ────────────────────────────────────
 // 伝票行の「引用」ボタン。引用元は伝票単位（明細単位では選ばせない）で、押すとその伝票の
 // 明細すべてを引用する（→ 20260814_第28回 決定事項3・4）。ラジオで選んでからペインの右上の
-// 「引用」を押す形をやめ、拡売費計画引用と同じ行ごとのボタンにした
+// 「引用」を押す形をやめ、計画引用と同じ行ごとのボタンにした
 //（Figma 支払詳細(追加口請求書有) #78・UI/UX UX-161）。
 const QuoteVoucherCellRenderer = (props: ICellRendererParams) => {
   const row = props.data as QuoteGridRow | undefined;
@@ -1524,7 +1525,7 @@ export function QuoteSelectionPane({
   const columnDefs: ColDef[] = useMemo(
     () => [
       {
-        // 引用：伝票行にだけ「引用」ボタンを出す（拡売費計画引用の「引用」と同じ形・幅）。
+        // 引用：伝票行にだけ「引用」ボタンを出す（計画引用の「引用」と同じ形・幅）。
         headerName: '',
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
@@ -1536,6 +1537,7 @@ export function QuoteSelectionPane({
         filter: false,
         resizable: false,
         suppressAutoSize: true,
+        ...GRID_ACTION_COLUMN,
         cellRenderer: QuoteVoucherCellRenderer,
         cellStyle: ownCellStyle,
       },
@@ -1554,6 +1556,7 @@ export function QuoteSelectionPane({
         filter: false,
         resizable: false,
         suppressAutoSize: true,
+        ...GRID_ACTION_COLUMN,
         cellRenderer: VoucherCollapseCellRenderer,
         cellStyle: ownCellStyle,
       },

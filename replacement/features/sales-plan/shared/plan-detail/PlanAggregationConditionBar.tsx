@@ -125,6 +125,7 @@ export function PlanAggPeriodSwitch({
     <div className="flex items-center gap-2">
       <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
       <SegmentToggle
+        kind="child"
         ariaLabel={ariaLabel}
         options={[
           // 「合計」は付けない（Figma 計画詳細(自販機) #51・UX-244）
@@ -220,6 +221,7 @@ export function PlanAggDisplayUnitToggle({
     <div className="flex items-center gap-2">
       <span className={`${FORM_LABEL_CLASS} whitespace-nowrap`}>表示単位</span>
       <SegmentToggle
+        kind="option"
         ariaLabel="表示単位"
         options={DISPLAY_UNIT_OPTIONS}
         value={value}
@@ -293,17 +295,17 @@ export function PlanAggregationConditionBar({
           type="button"
           onClick={onToggleAggFilterPane}
           aria-expanded={aggFilterPaneOpen}
-          className={`flex h-7 items-center gap-1.5 rounded-lg border-2 border-blue-600 px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+          className={`flex h-7 items-center gap-1.5 rounded-lg border-2 border-brand-blue px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none ${
             filled
-              ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'bg-white text-blue-600 hover:bg-blue-50'
+              ? 'bg-brand-blue text-white hover:bg-brand-blue-dark'
+              : 'bg-white text-brand-blue hover:bg-blue-50'
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           集計対象選択
           {/* 集計対象を指定しているかをペインを開かずに分かるようにする印 */}
           {isAggTargetSpecified && (
-            <span className="rounded-full bg-white px-1.5 text-xs font-bold text-blue-600">
+            <span className="rounded-full bg-white px-1.5 text-xs font-bold text-brand-blue">
               指定あり
             </span>
           )}
@@ -312,6 +314,7 @@ export function PlanAggregationConditionBar({
       <HeaderDivider />
       <ConditionGroup label="拡売費集計対象">
         <SegmentToggle
+          kind="option"
           ariaLabel="拡売費集計対象"
           size="sm"
           options={EXPENSE_MONTH_BASIS_OPTIONS}
@@ -325,7 +328,7 @@ export function PlanAggregationConditionBar({
         <label
           className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm whitespace-nowrap ${
             isAOnlyPromo
-              ? 'border-blue-600 bg-blue-50 text-blue-600'
+              ? 'border-brand-blue bg-blue-50 text-brand-blue'
               : 'border-gray-300 bg-white text-gray-700'
           }`}
         >

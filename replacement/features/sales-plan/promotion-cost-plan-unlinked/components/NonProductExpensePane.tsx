@@ -450,7 +450,7 @@ export const NonProductExpensePane = forwardRef<
         ...pendingCopyRow,
         no: nextNoRef.current++,
         isTotal: false,
-        // 'detail' は共有カラーバー凡例の「拡売費コピー」（緑）を指す
+        // 'detail' は共有カラーバー凡例の「コピー」（緑）を指す
         // （COPY_SOURCE_COLORS.detail）。拡売費行のコピーペイン経由の追加を表す。
         _copySource: 'detail' as const,
       };
@@ -878,7 +878,7 @@ export const NonProductExpensePane = forwardRef<
 
   const columnDefs: (ColDef | ColGroupDef)[] = useMemo(
     () => [
-      // 凡例（左端の帯＝拡売費計画(コピー元)・拡売費コピー・新規追加）は帯を描く左端の列の見出しのツールチップで出す
+      // 凡例（左端の帯＝計画引用・コピー・新規）は帯を描く左端の列の見出しのツールチップで出す
       //（UI/UX分科会 第3回 決定15・UX-190）
       withLegendHeader(
         {
@@ -911,8 +911,7 @@ export const NonProductExpensePane = forwardRef<
           onCellValueChanged: handleMetaBrandChanged,
         },
         copySourceLegendItems({
-          referenceLabel: '拡売費計画(コピー元)',
-          detailLabel: '拡売費コピー',
+          referenceLabel: '計画引用',
         })
       ),
       {
@@ -1007,7 +1006,7 @@ export const NonProductExpensePane = forwardRef<
     }
   );
 
-  // カードの開閉（拡売費計画(コピー元)を押したときに開くため、開閉の状態をこのカードで持つ）
+  // カードの開閉（計画引用を押したときに開くため、開閉の状態をこのカードで持つ）
   const [isCardOpen, setIsCardOpen] = useState(true);
 
   return (
@@ -1029,7 +1028,7 @@ export const NonProductExpensePane = forwardRef<
           className="btn-toolbar-outline"
         >
           <Copy className="h-4 w-4" />
-          拡売費計画(コピー元)
+          計画引用
         </button>
       }
     >

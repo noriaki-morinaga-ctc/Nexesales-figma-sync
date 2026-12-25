@@ -95,6 +95,8 @@ export interface DetailTableHandle {
   addFromExpense: (item: ExpenseToEntryItem) => number | undefined;
   // 「明細追加」ペインの「確定」から呼ばれ、入力値をもとに明細を1行足す。
   addManualRow: (values: EntryFormValues) => void;
+  // 指定した No. の明細まで送り、行を光らせる（追加口分割の［設定］で分割が変わった明細。UI/UX UX-282）。
+  revealRows: (lineNos: string[]) => void;
 }
 
 // 追加口カードから親へ通知する集計（合計表の追加口計と、支払情報サマリのセンターフィ額）。
@@ -120,6 +122,8 @@ interface DetailTableProps {
   // グリッドの編集は行オブジェクトへ直接反映されるため、渡した配列がそのまま
   // 当該支払回のデータとして保持される。
   initialRows?: AdditionalEntryData[];
+  // 支払対象が拡売費だけの支払回か。true ならカードを閉じて開く（→ utils/payment/payment-detail/expenseOnlyRound。UX-181）。
+  isExpenseOnly?: boolean;
   // 拡売費一覧へ連動する「未承認NET拡売費」データ（O列合計・商品名別O列）の変更通知
   // 支払回数は親が付ける（→ utils/payment/payment-detail/netUnapprovedLink）。
   onNetUnapprovedChange?: (payload: NetUnapprovedLink) => void;
@@ -414,6 +418,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       onExpProcessChange,
       onBreakdownChange,
       initialRows,
+      isExpenseOnly = false,
     }: DetailTableProps,
     ref
   ) {
@@ -431,8 +436,8 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
       resizeLabel: '追加口明細の高さを変更',
     });
 
-    // カードの開閉。追加口の明細が無い（拡売費だけの）支払回は閉じて開く（カードは回ごとに作り直す。UI/UX UX-181）
-    const [isCardOpen, setIsCardOpen] = useState(() => entryRows.length > 0);
+    // カードの開閉。支払対象が拡売費だけの支払回に限り閉じて開く（カードは回ごとに作り直す。UI/UX UX-181）
+    const [isCardOpen, setIsCardOpen] = useState(!isExpenseOnly);
 
     // 合計行のデータ。セル編集・行の増減のたびに再集計し、
     // その更新を合図にタイトル下の合計表（entryBreakdown）も集計し直す。
@@ -595,6 +600,12 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
         onNetUnapprovedChange?.(computeNetUnapproved(entryRows));
         reveal.markRows([newRow]);
         reveal.onRowDataUpdated({ api });
+      },
+      revealRows: (lineNos) => {
+        reveal.markRows(
+          entryRows.filter((row) => lineNos.includes(String(row.lineNo)))
+        );
+        reveal.onRowDataUpdated();
       },
     }));
 

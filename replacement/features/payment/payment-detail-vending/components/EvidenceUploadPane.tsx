@@ -638,7 +638,7 @@ function InvoiceMetaRow({
                       checked={slot.receiptFormat === f}
                       onChange={() => onFieldChange({ receiptFormat: f })}
                       disabled={disabled}
-                      className="h-4 w-4 accent-blue-600"
+                      className="h-4 w-4 accent-brand-blue"
                     />
                     {f}
                   </label>
@@ -723,11 +723,11 @@ function EvidenceFileBox({
           title={previewTitle}
         >
           <FileIcon
-            className={`h-4 w-4 shrink-0 ${previewable ? 'text-blue-600' : 'text-gray-500'}`}
+            className={`h-4 w-4 shrink-0 ${previewable ? 'text-brand-blue' : 'text-gray-500'}`}
             aria-hidden="true"
           />
           <span
-            className={`min-w-0 truncate text-sm font-bold ${previewable ? 'text-blue-600 hover:underline' : 'text-gray-900'}`}
+            className={`min-w-0 truncate text-sm font-bold ${previewable ? 'text-brand-blue hover:underline' : 'text-gray-900'}`}
           >
             {slot.fileName}
           </span>
@@ -896,7 +896,7 @@ function KindFileSection({
           disabled
             ? 'border-dashed border-gray-300 bg-gray-100'
             : isDragOver
-              ? 'border-solid border-blue-600 bg-blue-100'
+              ? 'border-solid border-brand-blue bg-blue-100'
               : 'border-dashed border-blue-300 bg-blue-50/50'
         }`}
         title={disabled ? disabledReason : undefined}
@@ -2041,7 +2041,7 @@ export const EvidenceUploadPane = forwardRef<
       {open && isCollapsed && (
         <button
           type="button"
-          className="fixed top-1/2 right-0 -translate-y-1/2 z-50 flex h-16 w-7 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-600 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          className="fixed top-1/2 right-0 -translate-y-1/2 z-50 flex h-16 w-7 items-center justify-center rounded-l-lg border border-r-0 border-gray-300 bg-white text-gray-600 shadow-lg transition-colors hover:bg-blue-50 hover:text-brand-blue focus:ring-2 focus:ring-blue-500 focus:outline-none"
           onClick={() => setIsCollapsed(false)}
           aria-label="支払根拠資料ペインを展開"
           aria-keyshortcuts={PANE_OPEN_SHORTCUT_ARIA}
@@ -2074,7 +2074,7 @@ export const EvidenceUploadPane = forwardRef<
         {open && !isCollapsed && (
           <button
             type="button"
-            className="absolute -left-3 top-1/2 -translate-y-1/2 z-50 flex h-8 w-8 cursor-ew-resize items-center justify-center rounded-full bg-white border border-gray-300 text-gray-500 shadow-sm hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+            className="absolute -left-3 top-1/2 -translate-y-1/2 z-50 flex h-8 w-8 cursor-ew-resize items-center justify-center rounded-full bg-white border border-gray-300 text-gray-500 shadow-sm hover:border-blue-400 hover:bg-blue-50 hover:text-brand-blue focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
             onMouseDown={handleResizeStart}
             onClick={() => {
               // ドラッグで幅を変えたときは折りたたまない
@@ -2140,7 +2140,7 @@ export const EvidenceUploadPane = forwardRef<
                   <TabsTrigger
                     value={tab}
                     disabled={isDisabled}
-                    className="h-auto flex-1 rounded-none border-0 border-b-2 border-transparent pt-[0.5625rem] pb-[0.4375rem] text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:shadow-none disabled:text-gray-400"
+                    className="h-auto flex-1 rounded-none border-0 border-b-2 border-transparent pt-[0.5625rem] pb-[0.4375rem] text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-brand-blue data-[state=active]:bg-transparent data-[state=active]:text-brand-blue data-[state=active]:shadow-none disabled:text-gray-400"
                   >
                     {tab === '登録' ? 'アップロード' : tab}
                   </TabsTrigger>
@@ -2293,10 +2293,10 @@ export const EvidenceUploadPane = forwardRef<
                               disabled={
                                 !canUseReference || isRegisteringThisRound
                               }
-                              className={`min-w-12 shrink-0 rounded-full border-2 border-blue-600 px-2.5 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ${BADGE_PAD_Y_CLASS} ${
+                              className={`min-w-12 shrink-0 rounded-full border-2 border-brand-blue px-2.5 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 ${BADGE_PAD_Y_CLASS} ${
                                 isSelected
-                                  ? 'bg-blue-600 font-bold text-white'
-                                  : 'bg-white text-blue-600 hover:bg-blue-50'
+                                  ? 'bg-brand-blue font-bold text-white'
+                                  : 'bg-white text-brand-blue hover:bg-blue-50'
                               }`}
                             >
                               {round}回
@@ -2400,11 +2400,11 @@ export const EvidenceUploadPane = forwardRef<
                                 }
                               >
                                 <Icon
-                                  className={`h-4 w-4 shrink-0 ${isPreviewable ? 'text-blue-600' : 'text-gray-500'}`}
+                                  className={`h-4 w-4 shrink-0 ${isPreviewable ? 'text-brand-blue' : 'text-gray-500'}`}
                                   aria-hidden="true"
                                 />
                                 <span
-                                  className={`min-w-0 truncate text-sm font-bold ${isPreviewable ? 'text-blue-600 hover:underline' : 'text-gray-900'}`}
+                                  className={`min-w-0 truncate text-sm font-bold ${isPreviewable ? 'text-brand-blue hover:underline' : 'text-gray-900'}`}
                                 >
                                   {ref.fileName}
                                 </span>
@@ -2465,7 +2465,7 @@ export const EvidenceUploadPane = forwardRef<
                 }
                 className="gap-0"
               >
-                <TabsList className="flex h-auto w-full rounded-none border-b-2 border-blue-600 bg-transparent p-0">
+                <TabsList className="flex h-auto w-full rounded-none border-b-2 border-brand-blue bg-transparent p-0">
                   {EVIDENCE_KIND_TABS.map((tab) => {
                     // 登録できない資料区分はタブを非活性にする（決定 No.4：検印済は請求書タブだけ活性）
                     const isDisabled = !canRegisterKind[tab.value];
@@ -2484,7 +2484,7 @@ export const EvidenceUploadPane = forwardRef<
                         <TabsTrigger
                           value={tab.value}
                           disabled={isDisabled}
-                          className="group h-auto flex-1 flex-col justify-start gap-0.5 rounded-t-md rounded-b-none border-0 border-b-[0.1875rem] border-transparent px-0.5 pt-1.5 pb-1 text-sm font-medium text-gray-500 hover:bg-slate-100 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:font-bold data-[state=active]:text-white data-[state=active]:shadow-none data-[state=active]:hover:bg-blue-600 disabled:text-gray-400 disabled:opacity-100 disabled:hover:bg-transparent"
+                          className="group h-auto flex-1 flex-col justify-start gap-0.5 rounded-t-md rounded-b-none border-0 border-b-[0.1875rem] border-transparent px-0.5 pt-1.5 pb-1 text-sm font-medium text-gray-500 hover:bg-slate-100 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-blue-700 data-[state=active]:bg-brand-blue data-[state=active]:font-bold data-[state=active]:text-white data-[state=active]:shadow-none data-[state=active]:hover:bg-brand-blue disabled:text-gray-400 disabled:opacity-100 disabled:hover:bg-transparent"
                         >
                           {/* 形・色はご提示いただいた HTML の案（選んだタブは青の塗り・下線の濃い青、ほかは灰色の文字・マウスを乗せると薄い灰色） */}
                           {/* 1 段目：資料区分名（14px）＋「必須」（請求書・見積書だけ。「任意」は出さない）。

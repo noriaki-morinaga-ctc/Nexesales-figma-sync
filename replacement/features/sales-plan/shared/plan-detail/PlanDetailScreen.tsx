@@ -207,7 +207,7 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
   //（UI/UX分科会 第2回 決定5 → usePlanTargetMonthGuard）
   const { targetYearMonth, handleTargetYearMonthChange, activity } =
     usePlanTargetMonthGuard();
-  // 拡売費計画(コピー元)の対象年月（下ペインの見出しの行で選ぶ）
+  // 計画引用の対象年月（下ペインの見出しの行で選ぶ）
   const [referencePeriod, setReferencePeriod] =
     usePlanReferencePeriod(targetYearMonth);
 
@@ -745,12 +745,12 @@ export function PlanDetailScreen({ pattern, planData }: PlanDetailScreenProps) {
 
         {/* 拡売費「参照」下ペイン：自計画（過去12か月）を表示し、コピーボタンで拡売費計画へ追加。
             プッシュ式：親画面に被さらず中身を押し上げるため、参照表と拡売費計画を同時に視認できる。
-            開くのは拡売費計画の見出しの［拡売費計画(コピー元)］だけ。閉じているときの画面下のつまみ
+            開くのは拡売費計画の見出しの［計画引用］だけ。閉じているときの画面下のつまみ
             「過去の拡売費計画からコピー」は出さず、その分の高さを販売計画のカードに回す（Figma 計画詳細(NET) #72・UX-248）。 */}
         <BottomPane
           open={isReferencePaneShown}
           onClose={() => setIsReferencePaneShown(false)}
-          title="拡売費計画(コピー元)"
+          title="計画引用"
           titleExtra={
             <PlanReferencePeriodField
               value={referencePeriod}

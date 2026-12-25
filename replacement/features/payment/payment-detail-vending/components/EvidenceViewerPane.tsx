@@ -1214,7 +1214,7 @@ export function EvidenceViewerContent({
             {!isSelectedFetched ? (
               <div className="h-full flex flex-col items-center justify-center gap-3 text-gray-500">
                 <Loader2
-                  className="h-8 w-8 animate-spin text-blue-600"
+                  className="h-8 w-8 animate-spin text-brand-blue"
                   aria-hidden="true"
                 />
                 <p className="text-sm">PDF取得中…</p>
@@ -1222,7 +1222,7 @@ export function EvidenceViewerContent({
             ) : selected.convertStatus === 'converting' || isPdfLoading ? (
               <div className="h-full flex flex-col items-center justify-center gap-3 text-gray-500">
                 <Loader2
-                  className="h-8 w-8 animate-spin text-blue-600"
+                  className="h-8 w-8 animate-spin text-brand-blue"
                   aria-hidden="true"
                 />
                 <p className="text-sm">PDF取得中…</p>

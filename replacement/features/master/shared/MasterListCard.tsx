@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 import {
+  GRID_ACTION_COLUMN,
   GRID_BASE_PROPS,
   GRID_DATE_TEXT_FILTER,
   GRID_DEFAULT_COL_DEF,
@@ -324,6 +325,7 @@ export function MasterListCard({
     cols.push({
       headerName: '操作',
       colId: 'actions',
+      ...GRID_ACTION_COLUMN,
       cellRenderer: ActionsCellRenderer,
       sortable: false,
       filter: false,

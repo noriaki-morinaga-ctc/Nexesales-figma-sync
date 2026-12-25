@@ -13,7 +13,7 @@
 //   ・項目名は請求・支払・差額の3行をまとめて1セルにする（公式のセル結合 enableCellSpan＋spanRows）
 //   ・項目の区切りは青の線、金額　計の下は青の二重線。「合計」列の左は線・右は二重線
 //   ・区分の行の背景は 請求＝薄い青／支払＝薄い灰／差額＝薄い赤
-//   ・差額は区分名・値とも赤の太字。0以外の差額のセルは濃いめの赤系の背景で目立たせる
+//   ・差額は区分名を赤の太字。マイナスの差額のセルは赤の太字と濃いめの赤系の背景で目立たせ、プラスは黒字（UI/UX UX-280）
 //     （赤字は text-red-700。背景 bg-red-100 の上でも WCAG AA のコントラスト比 4.5:1 を満たす → 06）
 import { useMemo, useState } from 'react';
 import { AgGridReact } from 'ag-grid-react';
@@ -33,7 +33,8 @@ import {
   type RowSpanRange,
   useSpannedCellRangeDrag,
   withNegativeMark,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
 } from '@/components/grid';
 import { cn } from '@/components/ui/utils';
 import {
@@ -121,6 +122,7 @@ export function BreakdownViewToggle({
 }: BreakdownViewToggleProps) {
   return (
     <SegmentToggle
+      kind="option"
       options={VIEW_OPTIONS}
       value={value}
       onChange={onChange}
@@ -141,11 +143,11 @@ const formatAmountCell = (
     ? GRID_EMPTY_TEXT
     : formatBreakdownAmount(params.value);
 
-// 差額の行で0以外のセルを強調する
+// 差額の行でマイナスのセルを強調する（プラスは黒字のまま）
 const isDiffHighlight = (params: CellClassParams<BreakdownRow>): boolean =>
   params.data?.kind === 'diff' &&
   typeof params.value === 'number' &&
-  Math.round(params.value) !== 0;
+  Math.round(params.value) < 0;
 
 // 金額の列（合計・内訳）。列の既定の cellClassRules（cell-empty・cell-negative）に差額の強調を足す（→ 02 §7.2）
 const amountColumn = (
@@ -214,8 +216,8 @@ export function PaymentAmountBreakdownTable({
 }: PaymentAmountBreakdownTableProps) {
   const [ownView, setOwnView] = useState<BreakdownView>('tax');
   const view = viewProp ?? ownView;
-  // 列を表の幅いっぱいに広げる（集計表 → 02 §7「集計表の幅と高さ」）
-  const fit = useFitColumnsToGridWidth();
+  // 表の枠を列の幅まで縮めて中央に置く（集計表 → 02 §7「集計表の幅と高さ」。UI/UX UX-283）
+  const centered = useCenterGridToColumns();
   // 項目の列（まとめたセル）から始めたドラッグでも、範囲選択を広げてコピーできるようにする
   const spannedDrag = useSpannedCellRangeDrag(itemSpanOf);
 
@@ -307,9 +309,10 @@ export function PaymentAmountBreakdownTable({
           />
         </div>
       )}
-      {/* 表は置き場所の幅いっぱいに広げ、高さは行の数に合わせる（UI/UX UX-188） */}
+      {/* 表は列の幅で中央に置き、高さは行の数に合わせる（UI/UX UX-188・UX-283） */}
       <div
-        className="payment-amount-breakdown-grid w-full"
+        className={`payment-amount-breakdown-grid ${CENTERED_GRID_FRAME_CLASS}`}
+        {...centered.frameProps}
         role="region"
         aria-label={ariaLabel}
       >
@@ -327,7 +330,7 @@ export function PaymentAmountBreakdownTable({
           // 絞り込みは付けない（defaultColDef の filter: false。型による列タイプも止める）
           columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
           {...GRID_BASE_PROPS}
-          onGridReady={fit.onGridReady}
+          onGridReady={centered.onGridReady}
           {...spannedDrag.gridProps}
         />
       </div>

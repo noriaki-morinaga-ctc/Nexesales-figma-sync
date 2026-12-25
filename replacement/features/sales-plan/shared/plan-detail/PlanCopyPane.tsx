@@ -291,7 +291,7 @@ export function PlanCopyPane({
                     <span
                       className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                         active
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-brand-blue text-white'
                           : done
                             ? 'bg-blue-100 text-blue-700'
                             : 'bg-gray-100 text-gray-500'
@@ -301,7 +301,7 @@ export function PlanCopyPane({
                     </span>
                     <span
                       className={
-                        active ? 'font-bold text-blue-700' : 'text-gray-500'
+                        active ? 'font-bold text-brand-blue' : 'text-gray-500'
                       }
                     >
                       {label}

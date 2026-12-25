@@ -168,18 +168,16 @@ interface CopySourceLegendItemsOptions {
   showReference?: boolean;
   // コピー元ペイン（青）の名前。画面のコピー元ボタンの文言に合わせる
   referenceLabel?: string;
-  // 行コピー（緑）の名前
-  detailLabel?: string;
   // 新規追加（オレンジ）を入れるか（既定: 入れる）
   showNew?: boolean;
 }
 
-// 左端の帯（コピー元ペイン＝青／行コピー＝緑／新規追加＝オレンジ）の凡例。
+// 左端の帯（コピー元ペイン＝青／コピー＝緑／新規＝オレンジ）の凡例。
+// 「コピー」「新規」は全画面で同じ文言にするため、画面から変えられない（UI/UX UX-277）。
 // 帯を描く共通の色（COPY_SOURCE_COLORS）と同じ色で作る。
 export function copySourceLegendItems({
   showReference = true,
   referenceLabel = '販売計画(コピー元)',
-  detailLabel = '明細コピー',
   showNew = true,
 }: CopySourceLegendItemsOptions = {}): CellColorLegendItem[] {
   return [
@@ -192,9 +190,9 @@ export function copySourceLegendItems({
           },
         ]
       : []),
-    { color: COPY_SOURCE_COLORS.detail, band: true, label: detailLabel },
+    { color: COPY_SOURCE_COLORS.detail, band: true, label: 'コピー' },
     ...(showNew
-      ? [{ color: COPY_SOURCE_COLORS.new, band: true, label: '新規追加' }]
+      ? [{ color: COPY_SOURCE_COLORS.new, band: true, label: '新規' }]
       : []),
   ];
 }

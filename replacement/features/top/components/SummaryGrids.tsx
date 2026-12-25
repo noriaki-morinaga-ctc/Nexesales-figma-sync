@@ -11,6 +11,7 @@ import type {
   ValueFormatterParams,
 } from 'ag-grid-community';
 import {
+  GRID_BLUE_HEADER_CLASS,
   GRID_BASE_PROPS,
   GRID_COLORS,
   GRID_DEFAULT_COL_DEF,
@@ -84,7 +85,7 @@ function CountLinkRenderer(
     <button
       type="button"
       onClick={handleClick}
-      className="text-blue-600 underline hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className="text-brand-blue underline hover:text-brand-blue-dark focus:outline-none focus:ring-2 focus:ring-blue-500"
       aria-label={`${row.category} ${p.colDef?.headerName} ${p.valueFormatted}`}
     >
       {p.valueFormatted}
@@ -273,6 +274,7 @@ export function SummaryGrids() {
     <div className="flex flex-col gap-8 overflow-auto">
       <div className="grid-unified grid-sales-plan ag-theme-quartz shadow-md">
         <AgGridReact<SummaryCountRow>
+          className={GRID_BLUE_HEADER_CLASS}
           rowData={SUMMARY_PLAN_ROWS}
           columnDefs={PLAN_COLUMN_DEFS}
           defaultColDef={SUMMARY_DEFAULT_COL_DEF}
@@ -290,6 +292,7 @@ export function SummaryGrids() {
         style={{ width: paymentGridWidth }}
       >
         <AgGridReact<SummaryCountRow>
+          className={GRID_BLUE_HEADER_CLASS}
           rowData={SUMMARY_PAYMENT_ROWS}
           columnDefs={PAYMENT_COLUMN_DEFS}
           defaultColDef={SUMMARY_DEFAULT_COL_DEF}

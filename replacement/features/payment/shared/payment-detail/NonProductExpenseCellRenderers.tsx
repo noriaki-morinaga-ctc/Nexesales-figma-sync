@@ -19,7 +19,7 @@ import { RowCountPopover } from '@/components/shared/common/RowCountPopover';
 // 選択チェックボックス列のヘッダー。「全選択」「全解除」のボタンを置き、
 // 押下で表示中の一覧の明細を全てチェック／全て解除する
 //（全てチェック済みなら解除、それ以外はすべてチェック）。
-// 拡売費計画引用の下ペインが閉じている間は非活性（UI/UX UX-158）。
+// 計画引用の下ペインが閉じている間は非活性（UI/UX UX-158）。
 export const PlanTargetSelectAllHeader = (props: IHeaderParams) => {
   // ヘッダーは生成時の params を保持し続けるため、params.context では古い関数を
   // 参照することがある。AG Grid 公式の getGridOption で常に最新の context を読む。
@@ -27,7 +27,7 @@ export const PlanTargetSelectAllHeader = (props: IHeaderParams) => {
     props.api.getGridOption('context') ?? props.context;
   const enabled = hasPlanTarget();
   const selected = enabled && isAllPlanTargetsSelected();
-  const action = `拡売費計画引用の対象を全て${selected ? '解除' : 'チェック'}`;
+  const action = `計画引用の対象を全て${selected ? '解除' : 'チェック'}`;
   // アイコンだけのボタンにせず「全選択」「全解除」の文字を出す。見た目は見出しの「全展開」「折り畳み」
   //（ExpandCollapseButton の小さい版）とそろえる（Figma 支払詳細(追加口請求書有) #97・UI/UX UX-159）。
   return (
@@ -38,7 +38,7 @@ export const PlanTargetSelectAllHeader = (props: IHeaderParams) => {
         onClick={() => onToggleAllPlanTargets()}
         className={`${enabled ? BUTTON_STYLES.cancel : BUTTON_STYLES.disabled} ${BUTTON_BASE} flex shrink-0 items-center gap-1 text-sm font-normal whitespace-nowrap ${HEADER_BUTTON_SIZE_CLASS}`}
         aria-pressed={selected}
-        title={enabled ? action : '拡売費計画引用の下ペインを開くと選べます'}
+        title={enabled ? action : '計画引用の下ペインを開くと選べます'}
       >
         <ListChecks className={HEADER_BUTTON_ICON_CLASS} />
         {selected ? '全解除' : '全選択'}

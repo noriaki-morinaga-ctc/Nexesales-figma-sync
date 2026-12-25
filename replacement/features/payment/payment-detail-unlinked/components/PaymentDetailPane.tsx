@@ -9,7 +9,6 @@ import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { MonthYearPicker } from '@/components/ui/month-year-picker';
 import { GRID_CARD_BODY_CLASS } from '@/styles/commonStyles';
 import { joinCodeName } from '@/utils/common/nameCode';
-import { PAYMENT_DETAIL_STATUS } from '@/features/payment/payment-detail-unlinked/constants';
 import { PaymentInfoFields } from '@/features/payment/shared/payment-detail/PaymentInfoFields';
 import {
   StatusLabel,
@@ -18,6 +17,8 @@ import {
 import { EvidenceButton } from '@/features/payment/shared/payment-detail/EvidenceButton';
 
 interface PaymentDetailPaneProps {
+  // 表示している支払回のステータス（支払無しを押した回は「支払無し」。UI/UX UX-279）
+  status: string;
   // ヘッダの「根拠資料」ボタン押下時のハンドラ（拡売費ヘッダから移動）
   onStoreEvidence?: () => void;
   // 表示している支払回に未着の請求書があるか（支払データの未着請求書区分）。
@@ -49,6 +50,7 @@ const PAYMENT_DESTINATION_OPTIONS = [
 
 // 支払情報エリア（支払詳細(商流販売店紐づけなし)）。基本情報とは別ファイルに分離。
 export function PaymentDetailPane({
+  status,
   onStoreEvidence,
   isNewRound = false,
   hasUnarrivedInvoice = false,
@@ -139,10 +141,7 @@ export function PaymentDetailPane({
                 label: 'ステータス',
                 // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
                 value: (
-                  <StatusLabel
-                    status={PAYMENT_DETAIL_STATUS}
-                    config={PAYMENT_STATUS_ICONS}
-                  />
+                  <StatusLabel status={status} config={PAYMENT_STATUS_ICONS} />
                 ),
               },
               {

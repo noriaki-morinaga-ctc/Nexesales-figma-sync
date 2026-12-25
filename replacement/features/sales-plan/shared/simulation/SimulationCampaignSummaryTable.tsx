@@ -13,6 +13,7 @@ import { withExpandCollapseHeader } from '@/components/shared/common/expandColla
 import { useExpandCollapseHeaderStore } from '@/components/shared/common/useExpandCollapseHeaderStore';
 import { useGridExpandAll } from '@/components/shared/common/useGridExpandAll';
 import {
+  GRID_BLUE_HEADER_CLASS,
   GRID_BASE_PROPS,
   GRID_COLORS,
   totalCellStyle,
@@ -229,9 +230,10 @@ export function SimulationCampaignSummaryTable({
     field: field as string,
     // 値は文字列で持つため、数値へ変換して数値フィルタで絞り込む
     ...GRID_NUMBER_TEXT_FILTER,
-    // 表全体の横幅いっぱいに広げる（最終列右の余白を解消・最小幅は確保）
+    // 表全体の横幅いっぱいに広げる（最終列右の余白を解消・最小幅は確保。
+    // 縦のスクロールバーが出ても、基準の横幅に全部の列が収まる幅）
     flex: 1,
-    minWidth: 88,
+    minWidth: 80,
     cellClass: 'ag-cell-right',
     cellStyle: numberCellStyle,
     valueFormatter: withNegativeMark(
@@ -457,7 +459,7 @@ export function SimulationCampaignSummaryTable({
             type="checkbox"
             checked={shouldExcludeReflected}
             onChange={(e) => onExcludeReflectedChange(e.target.checked)}
-            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+            className="w-4 h-4 text-brand-blue border-gray-300 rounded focus:ring-blue-500"
           />
           <span className="text-sm text-gray-900 font-bold">反映済を除く</span>
         </label>
@@ -466,7 +468,7 @@ export function SimulationCampaignSummaryTable({
             type="checkbox"
             checked={shouldExcludeRejected}
             onChange={(e) => onExcludeRejectedChange(e.target.checked)}
-            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+            className="w-4 h-4 text-brand-blue border-gray-300 rounded focus:ring-blue-500"
           />
           <span className="text-sm text-gray-900 font-bold">不採用を除く</span>
         </label>
@@ -474,6 +476,7 @@ export function SimulationCampaignSummaryTable({
 
       <div className="w-full" {...tableHeight.containerProps}>
         <AgGridReact
+          className={GRID_BLUE_HEADER_CLASS}
           {...GRID_BASE_PROPS}
           {...tableHeight.gridProps}
           rowData={treeRows}

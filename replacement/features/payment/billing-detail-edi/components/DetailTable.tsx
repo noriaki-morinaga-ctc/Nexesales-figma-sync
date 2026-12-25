@@ -377,7 +377,7 @@ export function DetailTable({
 
   const columnDefs = useMemo<(ColDef<BillingDetailRow> | ColGroupDef)[]>(
     () => [
-      // 凡例（左端の帯＝明細コピー）は No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定15・UX-190）
+      // 凡例（左端の帯＝コピー）は No. 列の見出しのツールチップで出す（UI/UX分科会 第3回 決定15・UX-190）
       withLegendHeader<ColDef<BillingDetailRow>>(
         {
           headerName: 'No.',

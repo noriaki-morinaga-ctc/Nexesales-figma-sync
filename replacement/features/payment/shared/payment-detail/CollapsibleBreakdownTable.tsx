@@ -1,7 +1,7 @@
 // 追加口カード・拡売費カードの合計表を開閉できるようにしたもの（UI/UX UX-171。Figma 支払詳細(追加口請求書有) #98＝梶田案）。
 // ・既定は閉じる（税率は支払処理がひととおり終わってから確かめるため、常に出しておく必要はない）
 // ・閉じているときも、合計の「請求」「支払」「差額（請求−支払）」を1行で出す
-//   （差額は 0 以外を赤・0 を緑。請求データを持たない項目〔請求書無〕は「支払」だけ）
+//   （差額はプラスを黒・マイナスを赤・0 を緑〔UI/UX UX-280〕。請求データを持たない項目〔請求書無〕は「支払」だけ）
 // ・「税率別・データ元別の内訳」で開くと、今までの合計表（PaymentAmountBreakdownTable）を出す
 // 支払情報カードの合計表（項目が複数ある表）は開閉しない（→ 02 §10.4）。
 import { useState } from 'react';
@@ -33,6 +33,12 @@ interface CollapsibleBreakdownTableProps {
 const formatChipAmount = (value: number): string =>
   Math.round(value) === 0 ? '0' : formatBreakdownAmount(value);
 
+// 差額の文字の色（プラスは既定の黒。UI/UX UX-280）
+const diffTextClass = (diff: number): string | undefined => {
+  if (diff === 0) return 'text-green-700';
+  return diff < 0 ? 'text-red-700' : undefined;
+};
+
 export function CollapsibleBreakdownTable({
   item,
   ariaLabel,
@@ -60,7 +66,7 @@ export function CollapsibleBreakdownTable({
           <AmountChip
             label="差額（請求−支払）"
             value={formatChipAmount(diff)}
-            valueClassName={diff === 0 ? 'text-green-700' : 'text-red-700'}
+            valueClassName={diffTextClass(diff)}
           />
         )}
         <button

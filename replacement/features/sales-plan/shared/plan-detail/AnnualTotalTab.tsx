@@ -17,6 +17,7 @@ import { ChevronRight, ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MonthPicker } from '@/components/ui/month-picker';
 import {
+  GRID_BLUE_HEADER_CLASS,
   GRID_BASE_PROPS,
   GRID_COLORS,
   existingFuncCellStyle,
@@ -1516,6 +1517,7 @@ ${note}`
                   表示単位
                 </label>
                 <SegmentToggle
+                  kind="option"
                   ariaLabel="表示単位"
                   options={[
                     { value: 'yen', label: '円' },
@@ -1907,6 +1909,7 @@ ${note}`
           {/* theme は指定せず、App.tsx の provideGlobalGridOptions で登録した
               共通テーマ(GRID_THEME / themeBalham)を継承する（販売計画(詳細)と統一） */}
           <AgGridReact
+            className={GRID_BLUE_HEADER_CLASS}
             {...GRID_BASE_PROPS}
             ref={gridRef}
             rowData={displayRows}

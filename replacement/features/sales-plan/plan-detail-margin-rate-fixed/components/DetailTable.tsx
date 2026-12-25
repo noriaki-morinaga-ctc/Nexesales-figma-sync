@@ -927,6 +927,7 @@ export const DetailTable = forwardRef<DetailTableHandle, DetailTableProps>(
             {/* 商品区分の切替（自販機と同じ共通部品 SegmentToggle → 02 §6・UI/UX UX-090）。
                 各区分の明細件数を名前の右に出す（ギフトは1セット1件 → 02 §6・UI/UX UX-118） */}
             <SegmentToggle
+              kind="child"
               ariaLabel="商品区分"
               options={withDetailItemCounts(
                 [

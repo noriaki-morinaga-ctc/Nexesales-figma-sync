@@ -1683,7 +1683,7 @@ export function SimulationAggregationPane({
                   type="checkbox"
                   checked={item.checked}
                   onChange={(e) => item.onChange(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  className="w-4 h-4 text-brand-blue border-gray-300 rounded focus:ring-blue-500"
                 />
                 <span className="text-sm">{item.label}</span>
               </label>
@@ -1898,6 +1898,7 @@ export function SimulationAggregationPane({
           {/* 対象期間合計／企画単位集計の切替（詳細・グラフで同じ選択を使う。以前は本文のアイコン付きタブ） */}
           <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />
           <SegmentToggle
+            kind="child"
             ariaLabel="集計の切り口"
             options={[
               { value: 'monthly', label: '対象期間合計' },

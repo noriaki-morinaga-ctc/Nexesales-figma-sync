@@ -1,5 +1,5 @@
 // 振替詳細：「検印済み明細（振替元）」カード（基本情報と振替明細の間に常時表示）。
-// 計画詳細(マージン率固定・NET入力)の「拡売費計画(コピー元)」ペイン
+// 計画詳細(マージン率固定・NET入力)の「計画引用」ペイン
 // （ReferenceTable）と同じ役割だが、後続の仕様変更が
 // 計画詳細側へ波及しないよう独立コンポーネントとして新規作成している。
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import {
 } from 'ag-grid-community';
 
 import {
+  GRID_ACTION_COLUMN,
   GRID_DEFAULT_COL_DEF,
   GRID_BASE_PROPS,
   GRID_STATUS_BAR,
@@ -738,7 +739,7 @@ const TransferCellRenderer = (props: ICellRendererParams<ReferenceRow>) => {
         className={
           transferDisabled
             ? 'px-3 py-1 rounded-full bg-white text-gray-400 border-2 border-gray-300 font-medium cursor-not-allowed text-sm whitespace-nowrap'
-            : 'px-3 py-1 rounded-full bg-white text-blue-600 border-2 border-blue-600 font-medium hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm whitespace-nowrap'
+            : 'px-3 py-1 rounded-full bg-white text-brand-blue border-2 border-brand-blue font-medium hover:bg-blue-50 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm whitespace-nowrap'
         }
         aria-label="振替処理"
         title={transferDisabled ? transferDisabledReason : '振替処理'}
@@ -1015,6 +1016,7 @@ export function ReferenceTable({
           filter: false,
           resizable: false,
           suppressAutoSize: true,
+          ...GRID_ACTION_COLUMN,
           cellRenderer: TransferCellRenderer,
           cellStyle: BUTTON_CELL_STYLE,
         },

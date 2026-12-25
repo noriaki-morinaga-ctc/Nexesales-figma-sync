@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { readStoredJson, writeStoredJson } from '@/utils/common/browserStorage';
 import {
+  GRID_BLUE_HEADER_CLASS,
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_COLORS,
@@ -38,7 +39,8 @@ import {
   useGridColumnState,
   handleAutoSizeOpenedGroupColumns,
   useFitGridHeightToRows,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
 } from '@/components/grid';
 import { formulaTooltip } from '@/components/grid/gridCommon';
 import { withExpandCollapseHeader } from '@/components/shared/common/expandCollapseHeaderDef';
@@ -535,9 +537,10 @@ ${note}`
     [formulaTooltipValueGetter, formulaCellClassRules, formulaTooltipProps]
   );
 
-  // 列を表の幅いっぱいに広げる（右に空きを作らない。Figma 計画詳細(自販機) #54・UI/UX UX-258 → 02 §7「集計表の幅と高さ」）。
-  // 列をいったん内容に合わせた幅にし、その幅を下限にして余りを各列へ配る（共通フック）
-  const { onGridReady: fitColumnsToGridWidth } = useFitColumnsToGridWidth();
+  // 表の枠を列の幅まで縮めて中央に置く（Figma 計画詳細(自販機) #54・UI/UX UX-283 → 02 §7「集計表の幅と高さ」）
+  const centered = useCenterGridToColumns({
+    containerRef: fitHeight.containerRef,
+  });
 
   // 列の状態（幅・並び・表示）を保存／復元する（タブを行き来しても引き継ぐ → 02 §7）。
   // 保存済みの状態が無い初回は、列の幅を内容に合わせる（→ 02 §7・UX-034）
@@ -547,7 +550,7 @@ ${note}`
       expandApiRef.current = e.api;
       setExpandApi(e.api);
       handleRestoreExpandState();
-      fitColumnsToGridWidth(e);
+      centered.onGridReady(e);
     },
   });
 
@@ -572,7 +575,7 @@ ${note}`
                 onClick={() => setActivePeriod(idx)}
                 className={`flex items-center justify-center gap-2 rounded border-b-2 px-4 py-3 transition-colors ${
                   active
-                    ? 'bg-transparent text-blue-600 border-b-blue-600'
+                    ? 'bg-transparent text-brand-blue border-b-brand-blue'
                     : 'bg-gray-100 text-gray-600 border-transparent'
                 }`}
               >
@@ -584,11 +587,15 @@ ${note}`
         </div>
       )}
       <div
-        ref={isFitHeight ? fitHeight.containerRef : undefined}
-        style={isFitHeight ? fitHeight.containerStyle : { height }}
-        className="w-full"
+        ref={fitHeight.containerRef}
+        style={{
+          ...(isFitHeight ? fitHeight.containerStyle : { height }),
+          ...centered.frameStyle,
+        }}
+        className={CENTERED_GRID_FRAME_CLASS}
       >
         <AgGridReact
+          className={GRID_BLUE_HEADER_CLASS}
           {...GRID_BASE_PROPS}
           // ツリー表示に必要な設定は共通設定の後ろに置いて優先する
           {...AGGREGATION_TREE_GRID_PROPS}

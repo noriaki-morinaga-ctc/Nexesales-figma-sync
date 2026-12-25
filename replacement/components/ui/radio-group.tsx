@@ -28,9 +28,9 @@ function RadioGroupItem({
       data-slot="radio-group-item"
       className={cn(
         "aspect-square size-5 shrink-0 rounded-full border-2 border-gray-400 shadow-sm transition-all outline-none",
-        "hover:border-blue-500 hover:shadow-md",
+        "hover:border-brand-blue hover:shadow-md",
         "focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2",
-        "data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600",
+        "data-[state=checked]:border-brand-blue data-[state=checked]:bg-brand-blue",
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}

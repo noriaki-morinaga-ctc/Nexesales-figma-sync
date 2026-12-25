@@ -14,8 +14,8 @@ interface ExpandAreaProps {
   children: ReactNode;
 }
 
-// 開閉する欄（「他N件」の一覧・内訳の表・情報欄など）を、開閉カード（CollapsibleCard）・右ペイン（明細追加など）と
-// 同じ速さ・緩急（ease-in-out）で開閉する。開くときは高さを 0 から中身の高さまで 0.5 秒で伸ばし、閉じるときは 0.3 秒で縮める（globals.css の .expand-motion）。
+// 開閉する欄（「他N件」の一覧・内訳の表・情報欄など）を、開閉カード（CollapsibleCard）と
+// 同じ速さ・緩急（ease-in-out）で開閉する。開くときは高さを 0 から中身の高さまで 0.5 秒で伸ばし、閉じるときも 0.5 秒で縮める（globals.css の .expand-motion）。
 // 「ぱっ」と出し入れしない（Figma 計画詳細(NET) #18・UI/UX UX-250）。
 // 高さは測らず、外側の行の高さ（grid-template-rows）を 0fr ↔ 1fr で動かす。中に AG Grid の表があって開いてから
 // 表の高さが決まっても、途中で跳ねずに追従する。閉じても中身は残し（入力・表を作り直さない）、閉じ終わったら

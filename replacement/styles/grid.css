@@ -43,7 +43,7 @@
 
 /* 行の開閉の動き（全グリッド共通。Figma 計画詳細(NET) #18・UI/UX UX-250）。
    AG Grid 標準の行の動き（animateRows）は下の行を 0.4 秒でずらすが、開いた行はその場にいきなり出るため
-   「ぱっ」と開いて見える。下の行は右ペイン・開閉カードと同じ 0.5 秒・同じ緩急（globals.css の --open-motion-duration ほか）でずらし、
+   「ぱっ」と開いて見える。下の行は開閉カードと同じ 0.5 秒・同じ緩急（globals.css の --open-motion-duration ほか）でずらし、
    開いた行（grid/rowEnterMotion が付ける grid-row-enter）は、下の行がずれ始めてから（0.17 秒後）0.33 秒で現れ、下の行と同じ 0.5 秒で動き終わるようにする。
    動きを止める指定（ag-prevent-animation）は AG Grid の !important のまま効く */
 .ag-row-animation .ag-row {
@@ -555,18 +555,19 @@
 
 /* ============================================
    Top画面ToDo一覧グリッド専用スタイル
+   見出しの色は、共通の見出しの配色（下の grid-blue-header）を !important で上書きする
    ============================================ */
 
 /* 販売計画表のヘッダー色 */
 .grid-sales-plan.ag-theme-quartz .ag-header-cell {
-  background-color: var(--grid-sales-header-bg);
-  color: white;
+  background-color: var(--grid-sales-header-bg) !important;
+  color: white !important;
 }
 
 /* 支払表のヘッダー色 */
 .grid-payment.ag-theme-quartz .ag-header-cell {
-  background-color: var(--grid-payment-header-bg);
-  color: white;
+  background-color: var(--grid-payment-header-bg) !important;
+  color: white !important;
 }
 
 /* コンパクト表示 */
@@ -590,12 +591,20 @@
 
 /* 合計の行など上下に固定した行（.ag-floating-top／.ag-floating-bottom）の右端に、縦のスクロールバーを見せない（UI/UX UX-104）。
    AG Grid は表の本体に縦のスクロールバーがあるとき、列の位置をそろえるため固定行の欄も overflow-y: scroll にし、
-   Windows では固定行の右端に中身の無いスクロールバー（▲▼）が見える。幅（右の空き）は残して列の位置をそろえたまま、
+   固定行の右端に中身の無いスクロールバーが見える。幅（右の空き）は残して列の位置をそろえたまま、
    色だけを透明にする（AG Grid の scroll／hidden の切り替えはそのまま。scrollbar-gutter で幅を取ると、本体に
    縦のスクロールバーが無いときに列がずれるため使わない）。 */
-.ag-floating-top,
-.ag-floating-bottom {
-  scrollbar-color: transparent transparent;
+.ag-floating-top::-webkit-scrollbar-thumb,
+.ag-floating-bottom::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+/* ::-webkit-scrollbar が無いブラウザ（Firefox）だけ scrollbar-color で消す（Chrome・Edge に付けると、
+   globals.css のスクロールバーの幅の指定が効かなくなり、固定行の列が本体とずれる） */
+@supports not selector(::-webkit-scrollbar) {
+  .ag-floating-top,
+  .ag-floating-bottom {
+    scrollbar-color: transparent transparent;
+  }
 }
 
 /* 件数表示を横スクロールバーと同じ行の左に置く（共通の GRID_STATUS_BAR → 02 §7。UI/UX UX-030）。
@@ -682,7 +691,7 @@
 
 /* ============================================
    分割のまとまり（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
-   枝番の No. は「└」で字下げ（No. 列の左端の帯は付けない。左端の青い帯は拡売費計画引用の行だけ → UI/UX分科会 第4回 決定6）、
+   枝番の No. は「└」で字下げ（No. 列の左端の帯は付けない。左端の青い帯は計画引用の行だけ → UI/UX分科会 第4回 決定6）、
    開いている分割の親行の上と最後の枝番行の下に 0.125rem の線（splitNoCellClassRules・splitGroupRowClassRules）。
    セルの影（box-shadow）とぶつからないよう、帯は背景の画像、線は行の疑似要素で描く。
    ============================================ */
@@ -744,21 +753,138 @@
   padding-right: var(--ag-cell-horizontal-padding);
 }
 
-/* 集計表（印のクラス grid-summary-table）の見出しは、入力できる列があっても灰色にせず、
+/* 集計表（印のクラス grid-summary-table・grid-blue-header〈GRID_BLUE_HEADER_CLASS〉）の見出しは、入力できる列があっても灰色にせず、
    全列を共通テーマの薄い青＋紺の文字にする（手売り・自販機の支払情報サマリの色味をそろえる。
    入力できる列〈差異理由など〉はセルの入力できる色で分かる。→ UI/UX分科会 20261210 追加回 決定事項17・UI/UX UX-234、
    02 §7「ヘッダーの配色」）。灰色は共通関数 gridHeaderStyle が公式の headerStyle（要素の style）で付けるため、!important で打ち消す */
 .grid-summary-table .ag-header-cell,
-.grid-summary-table .ag-header-group-cell {
+.grid-summary-table .ag-header-group-cell,
+.grid-blue-header .ag-header-cell,
+.grid-blue-header .ag-header-group-cell {
   background-color: transparent !important;
   color: var(--ag-header-text-color) !important;
 }
 
-/* 行を開いた中の表の列を一覧の列の真下にそろえる（→ grid/mirroredDetailGrid）。
-   詳細行の余白を無くし、中の表は行の数だけの高さにする（自動の高さ〔autoHeight〕の最低の高さ 150px を外す。AG Grid 公式の説明どおりの指定） */
+/* 行を開いた中の表の列を一覧の列の真下にそろえる（→ grid/mirroredDetailGrid・02 §7「行の展開で親の行と同じ項目を並べるとき」）。
+   中の表は行の数だけの高さにする（自動の高さ〔autoHeight〕の最低の高さ 150px を外す。AG Grid 公式の説明どおりの指定）。
+   見た目は Figma 計画一覧 #43・UX-288：開いた親の行は薄い青＋左端の青い帯、中の表は青い枠で囲んで親の行から矢印の線でつなぎ、
+   何も入らない部分はグレー、値のある列だけ白い表にする。枠・名前の位置（--mirrored-…）は mirroredDetailGrid.ts が入れる */
 .grid-mirrored-detail .ag-details-row {
-  padding: 0;
+  position: relative;
+  padding: 0.75rem 0 0.875rem;
 }
 .grid-mirrored-detail .ag-details-grid .ag-center-cols-viewport {
   min-height: unset !important;
+}
+/* 名前と番号を横スクロールの中で見える位置に残す（sticky）ため、スクロールの入れ物にならない切り方にする */
+.grid-mirrored-detail .ag-full-width-row {
+  overflow: clip;
+}
+.grid-mirrored-detail .ag-row-group-expanded {
+  background-color: var(--grid-opened-row-bg);
+}
+.grid-mirrored-detail .ag-row-group-expanded .ag-cell.cell-selection-disabled {
+  background-color: transparent;
+}
+.grid-mirrored-detail .ag-row-group-expanded::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 0.25rem;
+  background-color: var(--brand-blue);
+  pointer-events: none;
+}
+.mirrored-detail-frame {
+  position: absolute;
+  top: 0.375rem;
+  bottom: 0.5rem;
+  left: var(--mirrored-frame-left);
+  width: var(--mirrored-frame-width);
+  border: 1px solid var(--grid-detail-frame-border);
+  border-radius: 0.5rem;
+  background-color: var(--grid-detail-blank-bg);
+}
+/* 親の行から枠への線（縦→横）と、枠に当たる矢印の先 */
+.mirrored-detail-connector {
+  position: absolute;
+  top: 0;
+  left: 0.75rem;
+  width: calc(var(--mirrored-frame-left) - 0.75rem);
+  height: 50%;
+  border-bottom: 0.125rem solid var(--brand-blue);
+  border-left: 0.125rem solid var(--brand-blue);
+  border-bottom-left-radius: 0.5rem;
+}
+.mirrored-detail-connector::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -0.375rem;
+  width: 0.5rem;
+  height: 0.625rem;
+  background-color: var(--brand-blue);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.mirrored-detail-label {
+  position: absolute;
+  top: 0.375rem;
+  bottom: 0.5rem;
+  left: var(--mirrored-label-left);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  width: var(--mirrored-label-width);
+  color: var(--grid-header-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  pointer-events: none;
+}
+.mirrored-detail-label > div {
+  position: sticky;
+  left: 0;
+  max-width: 100%;
+  padding: 0 0.75rem;
+}
+.mirrored-detail-label p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 中の表：外枠と行の線を外して後ろの枠を見せ、値のある列だけ白い地・薄い線にする */
+.grid-mirrored-detail .ag-details-grid {
+  position: relative;
+}
+.grid-mirrored-detail
+  .ag-details-grid
+  :is(
+    .ag-root-wrapper,
+    .ag-root,
+    .ag-header,
+    .ag-body,
+    .ag-body-viewport,
+    .ag-center-cols-viewport,
+    .ag-row
+  ) {
+  border: none;
+  background-color: transparent;
+}
+.grid-mirrored-detail .ag-details-grid .ag-header-cell:not(.mirrored-spacer) {
+  background-color: var(--grid-header-background);
+}
+.grid-mirrored-detail
+  .ag-details-grid
+  .ag-cell:not(.mirrored-spacer, .ag-cell-range-selected) {
+  background-color: var(--grid-background);
+}
+.grid-mirrored-detail
+  .ag-details-grid
+  .ag-cell:not(.mirrored-spacer, .ag-cell-focus, .ag-cell-range-selected) {
+  border-bottom-color: var(--grid-grid-line);
+}
+.grid-mirrored-detail .ag-details-grid .ag-header-cell.mirrored-spacer::after {
+  display: none;
 }

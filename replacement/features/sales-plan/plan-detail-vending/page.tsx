@@ -2020,6 +2020,7 @@ export default function PlanDetailVending() {
               <>
                 {/* 実数／差分表示の切替（共通部品 SegmentToggle → 02 §6） */}
                 <SegmentToggle
+                  kind="option"
                   ariaLabel="表示値"
                   options={[
                     {
@@ -2272,6 +2273,7 @@ export default function PlanDetailVending() {
               <>
                 {/* 実数／差分表示の切替（共通部品 SegmentToggle → 02 §6） */}
                 <SegmentToggle
+                  kind="option"
                   ariaLabel="表示値"
                   options={[
                     {

@@ -32,7 +32,7 @@ const BAR_GRID_CLASS =
   'grid grid-cols-[repeat(24,minmax(0,1fr))] grid-rows-[auto_auto_1.75rem_auto]';
 // 年月送りの記号だけのボタン（名前はマウスを重ねたときと読み上げ）
 const NAV_ICON_BUTTON_CLASS =
-  'inline-flex items-center justify-center rounded p-1 text-blue-600 transition-colors hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+  'inline-flex items-center justify-center rounded p-1 text-brand-blue transition-colors hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 // 凡例の色見本
 const LEGEND_SWATCH_CLASS = 'inline-block h-4 w-4 rounded-sm';
 

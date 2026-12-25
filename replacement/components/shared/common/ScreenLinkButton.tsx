@@ -21,7 +21,7 @@ export function ScreenLinkButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1 rounded-full border border-blue-600 bg-white px-3 text-sm whitespace-nowrap text-blue-600 transition-colors hover:bg-blue-50 focus:ring-2 focus:ring-blue-500 focus:outline-none ${className}`}
+      className={`inline-flex h-8 items-center gap-1 rounded-full border border-brand-blue bg-white px-3 text-sm whitespace-nowrap text-brand-blue transition-colors hover:bg-blue-50 focus:ring-2 focus:ring-blue-500 focus:outline-none ${className}`}
     >
       {children}
       <ArrowRight className="h-4 w-4" aria-hidden="true" />

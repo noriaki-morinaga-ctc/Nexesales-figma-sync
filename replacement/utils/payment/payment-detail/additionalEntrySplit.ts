@@ -187,3 +187,27 @@ export const SPLIT_EDITABLE_STATUSES: readonly string[] = [
 // 当該ステータスの支払で分割を編集できるか。
 export const isSplitEditable = (status: string): boolean =>
   SPLIT_EDITABLE_STATUSES.includes(status);
+
+// 分割の内容（分割先ごとのケース・バラ）が前と変わった明細の No. の一覧（文字列）。
+// 0 の入力は「入力なし」と同じとみなす。［設定］の後に、変わった明細を光らせるのに使う（UI/UX UX-282）。
+export const changedSplitLineNos = (
+  before: readonly SplitAllocation[],
+  after: readonly SplitAllocation[]
+): string[] => {
+  const toMap = (allocations: readonly SplitAllocation[]) =>
+    new Map(
+      allocations
+        .filter((a) => a.cases !== 0 || a.loose !== 0)
+        .map((a) => [`${a.lineNo}::${a.destId}`, a])
+    );
+  const prev = toMap(before);
+  const next = toMap(after);
+  const changed = [...prev, ...next]
+    .filter(([key]) => {
+      const p = prev.get(key);
+      const n = next.get(key);
+      return p?.cases !== n?.cases || p?.loose !== n?.loose;
+    })
+    .map(([, a]) => String(a.lineNo));
+  return [...new Set(changed)];
+};

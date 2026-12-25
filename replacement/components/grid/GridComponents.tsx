@@ -316,7 +316,7 @@ export function HiddenColumnsNotice({ api }: HiddenColumnsNoticeProps) {
       <span>非表示の列：{hiddenCount}列</span>
       <button
         type="button"
-        className="flex items-center gap-1 text-blue-700 hover:underline"
+        className="flex items-center gap-1 text-brand-blue hover:underline"
         onClick={() => api.showColumnChooser()}
         aria-label={`列選択（非表示の列 ${hiddenCount}列）`}
       >

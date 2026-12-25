@@ -42,9 +42,9 @@ const ACCENT_CLASSES: Record<
     ripple: 'border-green-600',
   },
   blue: {
-    stroke: 'stroke-blue-600',
-    fill: 'fill-blue-600',
-    ripple: 'border-blue-600',
+    stroke: 'stroke-brand-blue',
+    fill: 'fill-brand-blue',
+    ripple: 'border-brand-blue',
   },
 };
 // オフの枠、オンでマウスを載せたときの丸の色

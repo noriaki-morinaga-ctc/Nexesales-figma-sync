@@ -105,7 +105,7 @@ export function BasicInfoCard({
                 type="button"
                 variant="link"
                 size="sm"
-                className="h-auto p-0 text-blue-700"
+                className="h-auto p-0 text-brand-blue"
                 onClick={onSalesPlanNoClick}
                 aria-label={`販売計画書No ${SALES_PLAN_NO} の計画詳細を開く`}
               >

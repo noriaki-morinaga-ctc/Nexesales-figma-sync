@@ -40,7 +40,7 @@ export const BASIC_INFO = {
   ].join(','),
   // 末端組織＝拡売費計画を担当する組織。本支払は代行入力ではないため部署と同値
   terminalOrg: joinCodeName('10002990', '首都圏営業第二部'),
-  // 担当エリア・三次店企業（基本情報には出さない）。拡売費計画引用の見出しの帯で、
+  // 担当エリア・三次店企業（基本情報には出さない）。計画引用の見出しの帯で、
   // 引用する計画を一意に特定する情報として出す（Figma 支払詳細(追加口請求書有) #65・UI/UX UX-226）
   area: joinCodeName('AR11', '東京東'),
   tertiaryCompany: joinCodeName('10863200', 'イオン株式会社'),
@@ -151,7 +151,7 @@ export function AdditionalPaymentBasicInfoPane({
                 type="button"
                 variant="link"
                 size="sm"
-                className="h-auto p-0 text-blue-700"
+                className="h-auto p-0 text-brand-blue"
                 onClick={() => setIsPlanNavigationOpen(true)}
                 aria-label={`販売計画書No ${planNoList[0]} の計画詳細を開く`}
               >

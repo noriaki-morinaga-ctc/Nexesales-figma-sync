@@ -234,7 +234,7 @@ export function CheckField({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 rounded border-gray-400 text-blue-600 focus:ring-2 focus:ring-blue-500"
+        className="h-4 w-4 rounded border-gray-400 text-brand-blue focus:ring-2 focus:ring-blue-500"
       />
       <Label htmlFor={id} className="text-sm font-medium text-gray-700">
         {label}

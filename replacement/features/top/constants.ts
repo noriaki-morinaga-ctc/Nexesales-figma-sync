@@ -39,4 +39,4 @@ export const EMPTY_MESSAGE = '該当するデータがありません。';
 
 // 並び替え切替（セグメント）の項目。選択中は青塗り（→ 01 トグル）。ToDo とお知らせで共通
 export const SORT_ITEM_CLASS =
-  'h-7 px-2.5 text-xs font-normal bg-white text-gray-600 hover:bg-gray-50 data-[state=on]:bg-blue-600 data-[state=on]:text-white';
+  'h-7 px-2.5 text-xs font-normal bg-white text-gray-600 hover:bg-gray-50 data-[state=on]:bg-brand-blue data-[state=on]:text-white';

@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import {
+  GRID_ACTION_COLUMN,
   GRID_BASE_PROPS,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
@@ -376,6 +377,7 @@ export default function NoticeAdminScreen() {
         headerName: '操作',
         colId: 'actions',
         width: 88,
+        ...GRID_ACTION_COLUMN,
         cellRenderer: ActionCellRenderer,
         sortable: false,
         filter: false,
@@ -627,7 +629,7 @@ export default function NoticeAdminScreen() {
                       }
                     />
                     {isPublishNow && (
-                      <p className="text-xs text-blue-600 mt-0.5">
+                      <p className="text-xs text-brand-blue mt-0.5">
                         「公開」ボタンを押した日時を掲載開始日時に設定します。
                       </p>
                     )}

@@ -49,6 +49,15 @@ export function setupAgGrid(): void {
   provideGlobalGridOptions({
     localeText: AG_GRID_LOCALE_JA, // 全グリッド共通の日本語ロケール
     theme: GRID_THEME, // 全画面共通グリッドテーマ
+    // 0件時の文言（→ 02 §7「0件時の表示」）。AG Grid は、画面に出さない行（グループ合計行など）を外部フィルターで
+    // 隠して0件になったときも「フィルタの条件に一致する行がありません」を出す。利用者は絞り込んでいないため、
+    // 列フィルタ・クイックフィルタが掛かっていなければ「該当するデータがありません」（noRowsToShow）を出す
+    overlayComponentSelector: (params) =>
+      params.overlayType === 'noMatchingRows' &&
+      !params.api.isColumnFilterPresent() &&
+      !params.api.isQuickFilterPresent()
+        ? { component: 'agNoRowsOverlay' }
+        : undefined,
     // 入力できる列がある表は縦罫線を引くテーマ（GRID_INPUT_THEME）に切り替える（→ grid/gridInputTheme・UX-125）。
     // 画面で onNewColumnsLoaded を渡さない（渡すとこれが効かない）。
     // あわせて、行の開閉で加わった行を下の行がずれ始めてから現れさせる動きを登録する（→ grid/rowEnterMotion・UX-250）

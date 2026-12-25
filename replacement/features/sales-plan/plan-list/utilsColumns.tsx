@@ -10,7 +10,11 @@ import { AlertCircle, CheckCircle } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { valueOrEmpty } from '@/components/ui/empty-value';
-import { GRID_EMPTY_TEXT, GRID_MONTH_TEXT_FILTER } from '@/components/grid';
+import {
+  GRID_ACTION_COLUMN,
+  GRID_EMPTY_TEXT,
+  GRID_MONTH_TEXT_FILTER,
+} from '@/components/grid';
 import { OVERDUE_BADGE_CLASS } from '@/styles/commonStyles';
 
 import { VENDING_PATTERN } from './constants';
@@ -61,7 +65,7 @@ function LinkCellRenderer(props: LinkCellParams) {
   return (
     <button
       type="button"
-      className="cursor-pointer text-blue-600 hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
+      className="cursor-pointer text-brand-blue hover:underline focus:ring-2 focus:ring-blue-500 focus:outline-none"
       onClick={() => props.onLinkClick(data)}
     >
       {props.value}
@@ -213,6 +217,7 @@ export const buildPlanListColumnDefs = ({
       // 詳細ボタンの列は設けず、このリンクで計画詳細へ遷移する（決定事項No.768）。
       headerName: '計画書番号',
       field: 'monthlyPlanNo',
+      ...GRID_ACTION_COLUMN,
       cellRenderer: LinkCellRenderer,
       cellRendererParams: { onLinkClick: onPlanClick },
       // 実績一覧（チェックボックス非表示）では先頭列になり grid.css で中央寄せが
@@ -335,6 +340,7 @@ export const buildPlanListColumnDefs = ({
       // 実績番号。押下で販売実績詳細へ遷移（決定事項No.768）
       headerName: '実績番号',
       field: 'actualNo',
+      ...GRID_ACTION_COLUMN,
       cellRenderer: LinkCellRenderer,
       cellRendererParams: { onLinkClick: onActualClick },
       cellClass: 'cell-left',

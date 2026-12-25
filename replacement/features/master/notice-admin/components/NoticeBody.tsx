@@ -69,7 +69,7 @@ export const renderInline = (seg: NoticeInline, i: number): ReactNode => {
           e.stopPropagation();
           e.preventDefault();
         }}
-        className="text-blue-600 hover:text-blue-800 underline decoration-blue-300 break-words"
+        className="text-brand-blue hover:text-brand-blue-dark underline decoration-blue-300 break-words"
       >
         {content}
       </a>

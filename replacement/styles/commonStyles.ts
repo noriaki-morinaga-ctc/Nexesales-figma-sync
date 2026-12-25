@@ -19,7 +19,7 @@ export const BUTTON_STYLES = {
   // 承認ワークフローの取戻し（申請者が自分の申請を取り下げる）＝白地・青枠（3.8 No.4）。アイコンは CornerUpLeft
   withdraw: 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
   // 標準アウトライン（子画面表示・コピー・行追加等のサブ操作）＝白地・青枠
-  outline: 'bg-white text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
+  outline: 'bg-white text-brand-blue border-2 border-brand-blue hover:bg-blue-50',
   // 取消し系（キャンセル・いいえ・クリア・閉じる・戻る）＝白地・グレー枠
   cancel: 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50',
   // 非活性
@@ -32,7 +32,7 @@ export const BUTTON_BASE =
   'rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 // フォーム項目ラベル（紺・太字／text-blue-900＝#1E3A8A）。
-// リンク（text-blue-600）と同じ明るい青だとリンクと誤解されるため、リンクより濃い紺にする（UI/UX UX-009・UX-010）。
+// リンク（text-brand-blue）と同じ明るい青だとリンクと誤解されるため、リンクより濃い紺にする（UI/UX UX-009・UX-010）。
 export const FORM_LABEL_CLASS = 'text-sm font-bold text-blue-900';
 
 // 右ペインの入力項目の並び（項目名は入力欄の上）。ペインの本文の幅（@container）に合わせて、狭いと1列・既定の幅で2列・広げたら3列

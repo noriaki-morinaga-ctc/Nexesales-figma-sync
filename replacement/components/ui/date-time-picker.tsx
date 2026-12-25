@@ -416,7 +416,7 @@ export function DateTimePicker({
                     }}
                     className={`py-2 rounded text-sm ${
                       viewYM.m === mo
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-brand-blue text-white'
                         : 'text-gray-800 hover:bg-blue-50'
                     }`}
                   >
@@ -488,7 +488,7 @@ export function DateTimePicker({
                       aria-pressed={!!isSel}
                       className={`w-8 h-8 rounded text-sm ${
                         isSel
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-brand-blue text-white'
                           : isBeforeMin
                             ? 'text-gray-300 cursor-not-allowed'
                             : 'text-gray-800 hover:bg-blue-50'

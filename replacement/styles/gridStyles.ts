@@ -59,8 +59,8 @@ export const GRID_COLORS = {
   sectionRowText: '#374151', // gray-700
   // 警告行（計画差異が大きい等）：薄い赤（red-100。行の中の赤字 red-700 とのコントラスト 4.5:1 以上 → 06。entryAlertRowBg と同じ色）
   alertRowBg: '#fee2e2',
-  // 期限超過のセルの背景：薄い赤（grid.css の .cell-overdue。UI/UX UX-028 → 02 §7「期限超過の表示」）
-  overdueBg: '#fecaca',
+  // 期限超過のセルの背景：薄い赤（grid.css の .cell-overdue。UI/UX UX-028・UX-286 → 02 §7「期限超過の表示」）
+  overdueBg: '#fee2e2',
   // 支払詳細(追加口請求書有)の追加口明細で、請求NET＜計画NET（サマリ商品の計画）・計画に無い明細の行（UI/UX UX-149）。
   // 行全体は薄い赤で示し、担当者が直す・確かめる列（支払NET〈追加口分〉・支払NET〈全体〉・
   // 拡売費バラ単価〈NET未承認〉・照合支払区分）だけをセルの内側の赤い枠で強調する（grid.css の .cell-entry-alert-frame。
@@ -69,7 +69,7 @@ export const GRID_COLORS = {
   entryAlertCellBorder: '#ef4444', // 強調する列の枠：赤（red-500。薄い赤の背景との差 3:1 以上 → 06）
   localeContractRowBg: '#dcfce7', // 読み取り専用の特例行（ロケ契約料等）：緑系
   // 分割のまとまり（UI/UX UX-168）：枝番の「└」の線と、開いている分割の親行の上・最後の枝番行の下の線
-  //（grid.css の .cell-split-〇〇・.row-split-〇〇）。No. 列の左端の帯は付けない（青い帯は拡売費計画引用だけ。UI/UX分科会 第4回 決定6）
+  //（grid.css の .cell-split-〇〇・.row-split-〇〇）。No. 列の左端の帯は付けない（青い帯は計画引用だけ。UI/UX分科会 第4回 決定6）
   splitParentBand: '#2563eb', // blue-600（枝番の「└」）
   splitGroupLine: '#60a5fa', // blue-400（主張が強すぎないよう blue-700 から薄くした → Figma 支払詳細(追加口請求書有) #49・UX-224）
   // ヘッダー（列見出し）：薄い青の背景・紺の文字・列の区切りは上下を空けた薄いグレーの線
@@ -78,7 +78,8 @@ export const GRID_COLORS = {
   headerText: '#14275e',
   headerColumnDivider: '#aeb9ca',
   // 編集できる列があるグリッドの、編集できない列・列グループの見出し：グレーの背景・グレーの文字
-  // （編集できる列の見出しは上の薄い青＋紺のまま。gridHeaderStyle で使う。UX-050）
+  // （編集できる列の見出しは上の薄い青＋紺のまま。gridHeaderStyle で使う。UX-050）。
+  // 入力の無い一覧では、押しても動かない列の見出しに使う（UX-287）
   headerReadonlyBackground: '#f3f4f6', // gray-100
   headerReadonlyText: '#4b5563', // gray-600（背景の上でコントラスト 4.5:1 以上 → 06）
   // 年間集計・拡売費集計の表（UI/UX分科会 第2回 決定11＝ASD木村の案1・UX-133）：
@@ -111,6 +112,10 @@ export const GRID_COLORS = {
   rejectedBg: '#f9fafb', // 不採用行の背景：readonly より薄い灰（gray-50。変更できる行と区別）
   treeLevel1Bg: '#f9fafb', // 集計ツリーの2階層目のラベル列：ごく薄いグレー
   treeLevel2Bg: '#f3f4f6', // 集計ツリーの3階層目のラベル列：薄いグレー
+  // 行を開いたときの見た目（grid.css の grid-mirrored-detail。Figma 計画一覧 #43・UX-288）
+  openedRowBg: '#e2ecf9', // 開いた親の行：薄い青（見出しの薄い青より少し濃い）
+  detailFrameBorder: '#60a5fa', // 中の表を囲む枠：青（blue-400）
+  detailBlankBg: '#f3f4f6', // 枠の中の何も入らない部分：グレー（gray-100）
   detailRowBg: '#f9fafb', // 展開した詳細行（masterDetail）の背景：ごく薄いグレー
   displayOnlyBg: '#f7f7f7', // 一覧の明細グリッドの表示専用の列：ごく薄いグレー
   mutedText: '#888888', // 合計行の項目名を目立たせない文字：グレー
@@ -142,7 +147,7 @@ export const GRID_COLORS = {
 // 行背景色は反映済/不採用などの状態表示に使う画面があるため、
 // 痕跡表現は背景ではなく左ボーダーに寄せて衝突を避ける。
 export const COPY_SOURCE_COLORS = {
-  reference: '#2563eb', // 拡売費計画(コピー元)＝参照ペインからのコピー：青
+  reference: '#2563eb', // 計画引用＝参照ペインからのコピー：青
   detail: '#16a34a', // グリッドのコピーアイコンによる行コピー：緑
   new: '#ea580c', // 明細追加（新規行）：オレンジ
 } as const;
@@ -344,7 +349,7 @@ export function existingFuncCellStyle(base: CellStyle = {}): CellStyle {
 // 分割のまとまりの表示（UI/UX UX-168 → 02 §7「分割した行のまとまり」）
 // ============================================
 // 分割の親行（枝番を持つ行）と枝番行（分割先）を、「└」の字下げと開いているまとまりの上下の線で1つに見せる。
-// No. 列の左端の帯は付けない（青い帯は拡売費計画引用の行だけ。UI/UX分科会 第4回 決定6）。色・形は grid.css が持つ。
+// No. 列の左端の帯は付けない（青い帯は計画引用の行だけ。UI/UX分科会 第4回 決定6）。色・形は grid.css が持つ。
 export const SPLIT_CELL_CLASS = {
   parent: 'cell-split-parent', // No. 列：分割の親行（今は見た目の指定なし。まとまりの目印）
   branch: 'cell-split-branch', // No. 列：先頭に「└」・字下げ

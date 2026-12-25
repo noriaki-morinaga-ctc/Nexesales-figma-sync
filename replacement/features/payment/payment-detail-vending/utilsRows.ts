@@ -371,7 +371,7 @@ export const detailViewOptions = (
 // 明細コピー：対象行を複製した行の一覧を返す（純粋な関数。page.tsx の handleCopyRow から呼ぶ）。
 // ・分割先行 … 同じ分割グループの最下行へ追加し、分割先のままにする。
 // ・それ以外 … コピー元のすぐ下へ追加し、分割関連（役割・グループ）をクリアして独立した行にする。
-// コピーした行は左端の帯（明細コピー）で示す（_copySource。保存で外す → 02 §10.1）
+// コピーした行は左端の帯（コピー）で示す（_copySource。保存で外す → 02 §10.1）
 export const withCopiedRow = (
   prev: ExpenseItemData[],
   row: ExpenseItemData
@@ -382,7 +382,7 @@ export const withCopiedRow = (
       row.splitGroupId
     );
     const next = [...prev];
-    // コピーした行は左端の帯（明細コピー）で示す（→ 02 §10.1）
+    // コピーした行は左端の帯（コピー）で示す（→ 02 §10.1）
     next.splice(insertIndex, 0, {
       ...row,
       id: nextId,
@@ -396,7 +396,7 @@ export const withCopiedRow = (
   const newItem: ExpenseItemData = {
     ...row,
     id: nextId,
-    // コピーした行は左端の帯（明細コピー）で示す（→ 02 §10.1）
+    // コピーした行は左端の帯（コピー）で示す（→ 02 §10.1）
     _copySource: 'detail',
     splitRole: undefined,
     splitGroupId: undefined,

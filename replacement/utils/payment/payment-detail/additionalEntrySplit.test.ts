@@ -13,6 +13,7 @@ import {
   isSplitEditable,
   type SplitAllocation,
   type SplitSourceEntry,
+  changedSplitLineNos,
 } from './additionalEntrySplit';
 
 // 仕様まとめ（20260925_追加口分割_仕様まとめ.html 2-3）の明細と入力値。
@@ -326,5 +327,34 @@ describe('isSplitEditable', () => {
     expect(isSplitEditable('承認待ち')).toBe(false);
     expect(isSplitEditable('検印待ち')).toBe(false);
     expect(isSplitEditable('検印済')).toBe(false);
+  });
+});
+
+describe('changedSplitLineNos', () => {
+  const a = (lineNo: number, destId: string, cases: number, loose = 0) => ({
+    lineNo,
+    destId,
+    cases,
+    loose,
+  });
+
+  it('増えた・変わった・無くなった明細の No. を重複なく返す', () => {
+    expect(
+      changedSplitLineNos(
+        [a(1, 'A', 10), a(2, 'A', 5), a(3, 'B', 1), a(4, 'A', 3)],
+        [
+          a(1, 'A', 10),
+          a(2, 'A', 6),
+          a(2, 'B', 1),
+          a(4, 'A', 3, 2),
+          a(5, 'C', 1),
+        ]
+      ).sort()
+    ).toEqual(['2', '3', '4', '5']);
+  });
+
+  it('変わっていないとき・0 の入力だけが違うときは空', () => {
+    expect(changedSplitLineNos([a(1, 'A', 10)], [a(1, 'A', 10)])).toEqual([]);
+    expect(changedSplitLineNos([], [a(1, 'A', 0), a(2, 'B', 0)])).toEqual([]);
   });
 });

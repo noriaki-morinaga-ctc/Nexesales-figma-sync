@@ -23,7 +23,8 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import {
   useGridColumnState,
-  useFitColumnsToGridWidth,
+  CENTERED_GRID_FRAME_CLASS,
+  useCenterGridToColumns,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
   GRID_BASE_PROPS,
@@ -54,6 +55,7 @@ import {} from '@/components/ui/resizable-panel';
 import { CommentHistoryPane } from '@/components/shared/common/CommentHistoryPane';
 // 支払回数の切替・追加（支払詳細の各画面で共通）。
 import { usePaymentDetailGuard } from '@/features/payment/shared/payment-detail/usePaymentDetailGuard';
+import { useNoPaymentRounds } from '@/features/payment/shared/payment-detail/useNoPaymentRounds';
 
 // 支払根拠資料ペイン（根拠資料表示・登録の統合ペイン）と、その表示用モック画像。
 import {
@@ -226,6 +228,9 @@ export default function PaymentDetailVending() {
   });
   // 現在表示している支払回（"1" 起点）。
   const invoiceCount = rounds.round;
+  // 支払無し（当月は支払が発生しない伝票）。支払回数ごとに持つ（→ useNoPaymentRounds）
+  const { isNoPayment, statusOfRound, toggleNoPayment } =
+    useNoPaymentRounds(invoiceCount);
 
   // ===== 支払情報の状態 =====
   const [paymentDestination, setPaymentDestination] = useState(
@@ -289,11 +294,8 @@ export default function PaymentDetailVending() {
   // 画面遷移の確認ダイアログの遷移先（null＝非表示）。
   const [pendingNavigation, setPendingNavigation] =
     useState<NavigationTarget | null>(null);
-  // 支払無し（当月は支払が発生しない伝票）。支払一覧と同じく未申請との間を
-  // 行き来する。理由はフッターのコメントへ書く（→ UI/UX分科会 20261210 追加回 決定事項7）。
-  const [isNoPayment, setIsNoPayment] = useState(false);
   // 表示している支払回のステータス。支払無しを押した回は「支払無し」として扱う
-  const activeStatus = isNoPayment ? '支払無し' : status;
+  const activeStatus = statusOfRound(invoiceCount, status);
   // フッターのボタンの活性（手売りの支払詳細と同じくステータスで決める。UI/UX UX-072）。
   const footerActions = paymentFooterActionStateOf(activeStatus);
   // 今回入力したコメントは、フッターの操作の確定で操作名とその後のステータスを付けて履歴に入れる（UX-238）
@@ -637,7 +639,7 @@ export default function PaymentDetailVending() {
           ({
             ...createEmptyForm(),
             id: String(firstId + i),
-            // 明細追加した行は左端の帯（新規追加）で示す（→ 02 §10.1）
+            // 明細追加した行は左端の帯（新規）で示す（→ 02 §10.1）
             _copySource: 'new',
           }) as ExpenseItemData
       );
@@ -1067,7 +1069,7 @@ export default function PaymentDetailVending() {
         {
           ...(stored
             ? {
-                status: stored.status,
+                status: statusOfRound(round, stored.status),
                 payTotal: sumExclTaxAmount([
                   ...stored.expenseData,
                   ...stored.prepaymentData,
@@ -1099,21 +1101,26 @@ export default function PaymentDetailVending() {
 
   // 共通プリセット GRID_DEFAULT_COL_DEF を土台に、合計グリッド固有の差分のみ上書きする（→ 02 §7）。
   // 読み取り専用の集計表のためソート・フィルターは無効にする。
-  const summaryDefaultColDef = useMemo(
+  const summaryDefaultColDef = useMemo<ColDef>(
     () => ({
       ...GRID_DEFAULT_COL_DEF,
       sortable: false,
       filter: false,
       suppressMovable: true,
+      // 太字の行：列幅の自動調整が太字で測るよう、セルにも太字を付ける（→ 02 §7「集計表の幅と高さ」）
+      cellClassRules: {
+        ...GRID_DEFAULT_COL_DEF.cellClassRules,
+        'font-bold': (params) => isExpenseAggregateRow(params.data),
+      },
     }),
     []
   );
 
-  // 管理項目別合計値の列を表の幅いっぱいに広げる（UI/UX UX-188。Figma #17 → 02 §7）
-  const summaryFit = useFitColumnsToGridWidth();
+  // 管理項目別合計値の表の枠を列の幅まで縮めて中央に置く（UI/UX UX-283。Figma #17 → 02 §7）
+  const summaryFrame = useCenterGridToColumns();
   const summaryGridColumnStateProps = useGridColumnState(
     'paymentApproval.expenseSummary.columnState.v3',
-    { onGridReady: summaryFit.onGridReady }
+    { onGridReady: summaryFrame.onGridReady }
   );
 
   // 経費明細グリッド：分割先固有列も本体列と同じ階層に並べる（2階層化しない）。
@@ -1358,6 +1365,7 @@ export default function PaymentDetailVending() {
                     表示単位
                   </span>
                   <SegmentToggle
+                    kind="option"
                     ariaLabel="表示単位"
                     options={[
                       { value: 'yen', label: '円' },
@@ -1379,37 +1387,42 @@ export default function PaymentDetailVending() {
               // 合計値の行は id を持たず全行が同じ行IDになり最後の合計行しか残らない。
               // key を分けてグリッドごと作り直す（分割（IN）と振替（IN）も列と保存先が違うので key を分ける）。
               <React.Fragment key="summary">
-                {/* 管理項目別合計値グリッド。列は表の幅いっぱいに広げ（useFitColumnsToGridWidth）、
-                    高さは行の数に合わせる（domLayout="autoHeight"。UI/UX UX-188） */}
+                {/* 管理項目別合計値グリッド。枠を列の幅まで縮めて中央に置き（useCenterGridToColumns）、
+                    高さは行の数に合わせる（domLayout="autoHeight"。UI/UX UX-188・UX-283） */}
                 <div
                   ref={summaryDetailHeight.detailRef}
                   className="expense-summary-grid w-full"
                 >
-                  {/* 規約例外（集計表）：表示項目（管理区分）ごとの行が決まっている集計表（支払情報サマリ）のため、件数表示（statusBar）は付けない */}
-                  <AgGridReact
-                    className="grid-summary-table"
-                    rowData={summaryData}
-                    getRowId={getSummaryRowId}
-                    columnDefs={summaryColumnDefsWithTooltip}
-                    defaultColDef={summaryDefaultColDef}
-                    // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
-                    columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
-                    // 行ハイライト（赤＝計画差異が大きい行／青＝集計行）。実際の配色は上の <style> 側。
-                    rowClassRules={{
-                      'expense-summary-alert': (params) =>
-                        isExpenseAlertRow(params.data),
-                      'expense-summary-aggregate': (params) =>
-                        isExpenseAggregateRow(params.data),
-                      'expense-summary-section': (params) =>
-                        isExpenseSectionRow(params.data),
-                    }}
-                    suppressMovableColumns={true}
-                    domLayout="autoHeight"
-                    // 列状態（列幅）の保存／復元（共通フック）
-                    {...summaryGridColumnStateProps}
-                    // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
-                    {...GRID_BASE_PROPS}
-                  />
+                  <div
+                    className={CENTERED_GRID_FRAME_CLASS}
+                    {...summaryFrame.frameProps}
+                  >
+                    {/* 規約例外（集計表）：表示項目（管理区分）ごとの行が決まっている集計表（支払情報サマリ）のため、件数表示（statusBar）は付けない */}
+                    <AgGridReact
+                      className="grid-summary-table"
+                      rowData={summaryData}
+                      getRowId={getSummaryRowId}
+                      columnDefs={summaryColumnDefsWithTooltip}
+                      defaultColDef={summaryDefaultColDef}
+                      // defaultColDef で filter: false のため、型によるフィルタの追加を止める（→ grid/gridCommon）
+                      columnTypes={GRID_NO_FILTER_COLUMN_TYPES}
+                      // 行ハイライト（赤＝計画差異が大きい行／青＝集計行）。実際の配色は上の <style> 側。
+                      rowClassRules={{
+                        'expense-summary-alert': (params) =>
+                          isExpenseAlertRow(params.data),
+                        'expense-summary-aggregate': (params) =>
+                          isExpenseAggregateRow(params.data),
+                        'expense-summary-section': (params) =>
+                          isExpenseSectionRow(params.data),
+                      }}
+                      suppressMovableColumns={true}
+                      domLayout="autoHeight"
+                      // 列状態（列幅）の保存／復元（共通フック）
+                      {...summaryGridColumnStateProps}
+                      // 共通基本プロパティ（Enter縦移動・テキスト選択／grid/）
+                      {...GRID_BASE_PROPS}
+                    />
+                  </div>
                 </div>
               </React.Fragment>
             ) : (
@@ -1510,7 +1523,7 @@ export default function PaymentDetailVending() {
                         // ステータスは支払一覧と同じアイコン・色（Figma 支払詳細(追加口請求書有) #100・UI/UX UX-180）
                         value: (
                           <StatusLabel
-                            status={status}
+                            status={activeStatus}
                             config={PAYMENT_STATUS_ICONS}
                           />
                         ),
@@ -1744,7 +1757,7 @@ export default function PaymentDetailVending() {
           // 支払無し：押した時点の入力内容を保存したうえで支払無しに変える（入力は消えないため確認なし・トーストだけ。第4回 決定13）
           void runAction('noPayment', () => {
             rounds.resetInput();
-            setIsNoPayment((prev) => !prev);
+            toggleNoPayment();
           });
         }}
         onBack={rounds.handleBackToList}

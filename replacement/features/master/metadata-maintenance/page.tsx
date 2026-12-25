@@ -416,7 +416,7 @@ const DetailButtonRenderer = (
     <div className="flex h-full items-center justify-center">
       <button
         type="button"
-        className="rounded-full border-2 border-blue-600 bg-white px-3 py-0.5 text-sm text-blue-600 transition-colors hover:bg-blue-50 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        className="rounded-full border-2 border-brand-blue bg-white px-3 py-0.5 text-sm text-brand-blue transition-colors hover:bg-blue-50 focus:ring-2 focus:ring-blue-500 focus:outline-none"
         onClick={() => openDetail?.(props.data!)}
         aria-label="カラム詳細を開く"
       >

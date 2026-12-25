@@ -27,6 +27,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DateMonthYearPicker } from '@/components/ui/date-month-year-picker';
 import { SingleCombobox } from '@/components/ui/single-combobox';
 import {
+  GRID_ACTION_COLUMN,
   GRID_DEFAULT_COL_DEF,
   GRID_STATUS_BAR,
   GRID_BASE_PROPS,
@@ -297,6 +298,7 @@ export default function BillingList() {
         // 見出しが空の列は列選択に出さない（空白のチェックボックスになるため → 02 §8・UX-061）
         suppressColumnsToolPanel: true,
         colId: 'entryAction',
+        ...GRID_ACTION_COLUMN,
         cellRenderer: DetailButtonRenderer,
         sortable: false,
         filter: false,
